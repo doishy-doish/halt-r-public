@@ -50,7 +50,7 @@ jobs:
             switch) EXTRA="--arm T3" ;;
             snap)   EXTRA="--arm T3 --teach snap --snapstep 1 --talpha 0.3 --ttemp 2" ;;
           esac
-          ./hr166c train $EXTRA --pos stag --opt normon --lr 0.003 --init warm --warm p1-$SEED.bin --seed $SEED --steps 300 --homsteps 600 --bin-out $NAME.bin --out $NAME.json
+          ./hr166c train $EXTRA --pos sig --opt normon --lr 0.003 --init warm --warm p1-$SEED.bin --seed $SEED --steps 300 --homsteps 600 --bin-out $NAME.bin --out $NAME.json
           ./hr166c eval $NAME.bin --arm T1 > $NAME-eval.json || echo EVAL-FAIL
       - uses: actions/upload-artifact@v4
         if: always()

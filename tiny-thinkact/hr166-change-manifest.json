@@ -111,6 +111,27 @@
     "gradcheck",
     "counts"
    ]
+  },
+  {
+   "id": "doc172-mt-hooks",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "streams",
+    "model"
+   ],
+   "claimed": "Multi-teacher hooks (doc172): (1) --arms T1,T2,T3 comma list -> per-batch-slot round-robin drawAllT arm (deterministic schedule, consumes NO rng: single-arm streams golden unmoved; evalArm stays --arm). (2) --wdigit W -> per-position loss weight W for digit tokens (ids 2..11) in lossGrad+lossOnly (w_k/sumW); WDIGIT=1.0 default = legacy path (wk=1.0*invN, sumW=nPos: bit-identical arithmetic). (3) Receipt gains arms/wdigit fields + final.byArmFresh44 per-format fresh60 evals. Weighted gradcheck cfg added (alpha300stag+wdigit8, FD vs lossOnly). Lossless class: info-lossless flag-off (bit-identical); weighted mode = tolerance-lossless experiment gated by test-gradcheck+test-fixture. Reversal: drop flags (defaults restore v10 semantics).",
+   "testsRequired": [
+    "counts",
+    "fixture",
+    "accum",
+    "polar",
+    "streams",
+    "gradcheck",
+    "optstep"
+   ]
   }
  ]
 }

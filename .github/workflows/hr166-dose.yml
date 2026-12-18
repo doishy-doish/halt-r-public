@@ -1,0 +1,84 @@
+name: HR166 dose cell (single arm, smoke or full)
+on:
+  workflow_dispatch:
+    inputs:
+      arm:
+        description: "T1|T2|T3"
+        default: "T1"
+        required: true
+      pos:
+        description: "id|sig|stag"
+        default: "stag"
+        required: true
+      opt:
+        description: "normon|adam"
+        default: "normon"
+        required: true
+      init:
+        default: "warm"
+        required: true
+      steps:
+        default: "1500"
+        required: true
+      homsteps:
+        default: "600"
+        required: true
+      qk:
+        description: "true|false"
+        default: "false"
+        required: true
+      evaln:
+        default: "60"
+        required: true
+      seeds:
+        description: JSON list
+        default: "[9201]"
+        required: true
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: ${{ fromJSON(inputs.seeds) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install torch CPU
+        run: |
+          pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.5.1
+          pip install --no-cache-dir numpy
+      - name: Stage files
+        run: cp tiny-thinkact/hr166-model.py tiny-thinkact/hr166-train.py tiny-thinkact/hr166-warm-mega9201.bin .
+      - name: py_compile
+        run: python -m py_compile hr166-model.py hr166-train.py && echo COMPILE-OK
+      - name: Run cell
+        env:
+          ARM: ${{ inputs.arm }}
+          POS: ${{ inputs.pos }}
+          OPT: ${{ inputs.opt }}
+          INIT: ${{ inputs.init }}
+          SEED: ${{ matrix.seed }}
+          STEPS: ${{ inputs.steps }}
+          HOMSTEPS: ${{ inputs.homsteps }}
+          QK: ${{ inputs.qk }}
+          EVALN: ${{ inputs.evaln }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          python hr166-train.py --arm $ARM --pos $POS --opt $OPT --init $INIT --seed $SEED --steps $STEPS --homsteps $HOMSTEPS --eval-n $EVALN $( [ "$QK" = "true" ] && echo --qk ) --out receipt-hr166-$ARM-$POS-$OPT-$INIT-s$SEED-$TAG.json --bin-out bin-hr166-$ARM-$POS-$OPT-$INIT-s$SEED-$TAG.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hr166-${{ inputs.arm }}-${{ inputs.pos }}-${{ inputs.opt }}-${{ inputs.init }}-s${{ matrix.seed }}-${{ inputs.tag }}
+          path: |
+            receipt-hr166-*.json
+            bin-hr166-*.bin

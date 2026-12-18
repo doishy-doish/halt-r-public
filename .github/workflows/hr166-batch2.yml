@@ -1,0 +1,89 @@
+name: HR166 batch2 parallel (doc187 queue: smtp confirm + loop pricing + replay@1500 binding test)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  wave:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: smtp9203, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9203 --steps 1500 --homsteps 600 --mtp 0.3"}
+          - {name: smtp9204, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9204 --steps 1500 --homsteps 600 --mtp 0.3"}
+          - {name: smtp9205, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9205 --steps 1500 --homsteps 600 --mtp 0.3"}
+          - {name: ctl9203, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9203 --steps 1500 --homsteps 600"}
+          - {name: ctl9204, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9204 --steps 1500 --homsteps 600"}
+          - {name: ctl9205, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9205 --steps 1500 --homsteps 600"}
+          - {name: loop9203, loopk: "3", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9203 --steps 1500 --homsteps 600 --loop 3"}
+          - {name: loop9204, loopk: "3", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9204 --steps 1500 --homsteps 600 --loop 3"}
+          - {name: loop9205, loopk: "3", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9205 --steps 1500 --homsteps 600 --loop 3"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train arm
+        run: |
+          ./hr166c train ${{ matrix.args }} --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop ${{ matrix.loopk }} > ${{ matrix.name }}-eval.json || echo EVAL-FAIL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-batch2-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}.json
+            ${{ matrix.name }}-eval.json
+            ${{ matrix.name }}.bin
+  chain1500:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {seed: "9201", mode: replay}
+          - {seed: "9202", mode: replay}
+          - {seed: "9203", mode: replay}
+          - {seed: "9201", mode: switch}
+          - {seed: "9202", mode: switch}
+          - {seed: "9203", mode: switch}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Phase1 + phase2@1500 chain
+        env:
+          SEED: ${{ matrix.seed }}
+          MODE: ${{ matrix.mode }}
+        run: |
+          ./hr166c train --arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed $SEED --steps 1500 --homsteps 600 --bin-out p1-$SEED.bin --out p1-$SEED.json
+          NAME=${MODE}$SEED
+          case "$MODE" in
+            replay) EXTRA="--arm T1 --arms T1,T3" ;;
+            switch) EXTRA="--arm T3" ;;
+          esac
+          ./hr166c train $EXTRA --pos sig --opt normon --lr 0.003 --init warm --warm p1-$SEED.bin --seed $SEED --steps 1500 --homsteps 600 --bin-out $NAME.bin --out $NAME.json
+          ./hr166c eval $NAME.bin --arm T1 > $NAME-eval.json || echo EVAL-FAIL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-batch2-${{ inputs.tag }}-${{ matrix.mode }}${{ matrix.seed }}
+          path: |
+            p1-${{ matrix.seed }}.json
+            ${{ matrix.mode }}${{ matrix.seed }}.json
+            ${{ matrix.mode }}${{ matrix.seed }}-eval.json
+            ${{ matrix.mode }}${{ matrix.seed }}.bin

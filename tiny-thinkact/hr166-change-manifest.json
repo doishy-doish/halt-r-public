@@ -55,14 +55,13 @@
    "files": [
     "hr166-c-train.c",
     "hr166-c-parity.sh",
-    "hr166-cdose.yml",
     "hr166-toolchain.stamp"
    ],
    "subsystems": [
     "optimizer",
     "build"
    ],
-   "claimed": "Speed catch-up to torch (profile: polar 63% of NorMuon step, fb identical across arms; runner 4 threads, LAPACK links). (1) OpenMP item-parallel lossGrad in train loop with serial pre-drawn items and fixed-order serial reduction/accumulation = trajectory-bit-exact vs serial (same FP ops/order per item). (2) OpenMP matrix-parallel NorMuon polar (disjoint slices) = bit-exact per matrix. (3) LAPACK dgesdd thin-SVD truncated polar (tol smax*1e-12, same as Jacobi) replacing Jacobi in normonStep = tolerance-lossless, gated by test-polar (fixture maxdiff + rank13 resid sqrt51); Jacobi retained for tests + info!=0 fallback. Flags -fopenmp -llapack -lblas; toolchain stamp bumped (warm-cache key invalidates).",
+   "claimed": "Speed catch-up to torch (profile: polar 63% of NorMuon step, fb identical across arms; runner 4 threads, LAPACK links). (1) OpenMP item-parallel lossGrad in train loop with serial pre-drawn items and fixed-order serial reduction/accumulation = trajectory-bit-exact vs serial (same FP ops/order per item). (2) OpenMP matrix-parallel NorMuon polar (disjoint slices) = bit-exact per matrix. (3) LAPACK dgesdd thin-SVD truncated polar (tol smax*1e-12, same as Jacobi) replacing Jacobi in normonStep = tolerance-lossless, gated by test-polar (fixture maxdiff + rank13 resid sqrt51); Jacobi retained for tests + info!=0 fallback. Flags -fopenmp -llapack -lblas; toolchain stamp bumped (warm-cache key invalidates). [gate-files fix: hr166-cdose.yml removed from diffaware file list — not staged in parity workspace; dose compile line is gated by dose dispatch itself.]",
    "testsRequired": [
     "counts",
     "fixture",
@@ -80,14 +79,13 @@
    "files": [
     "hr166-c-train.c",
     "hr166-c-parity.sh",
-    "hr166-cdose.yml",
     "hr166-toolchain.stamp"
    ],
    "subsystems": [
     "optimizer",
     "build"
    ],
-   "claimed": "Supersedes v8 LAPACK leg (no liblapack/libblas on GH runner — probe-verified; -llapack link fails). (1) OpenMP item-parallel + matrix-parallel unchanged from v8 (bit-exact classes). (2) Warm-started Jacobi polar: per-matrix cached V from previous step (cold=identity, bit-identical to v3 Jacobi), sweeps to SAME tolerances (skip1e-14/stop1e-13/trunc smax*1e-12) => same converged truncated object, tolerance-lossless; gated by test-polar + test-optstep. Flags: -fopenmp only; stamp bumped.",
+   "claimed": "Supersedes v8 LAPACK leg (no liblapack/libblas on GH runner — probe-verified; -llapack link fails). (1) OpenMP item-parallel + matrix-parallel unchanged from v8 (bit-exact classes). (2) Warm-started Jacobi polar: per-matrix cached V from previous step (cold=identity, bit-identical to v3 Jacobi), sweeps to SAME tolerances (skip1e-14/stop1e-13/trunc smax*1e-12) => same converged truncated object, tolerance-lossless; gated by test-polar + test-optstep. Flags: -fopenmp only; stamp bumped. [gate-files fix: hr166-cdose.yml removed from diffaware file list — not staged in parity workspace; dose compile line is gated by dose dispatch itself.]",
    "testsRequired": [
     "counts",
     "fixture",

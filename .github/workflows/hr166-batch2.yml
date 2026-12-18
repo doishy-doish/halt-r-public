@@ -24,6 +24,12 @@ jobs:
           - {name: loop9203, loopk: "3", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9203 --steps 1500 --homsteps 600 --loop 3"}
           - {name: loop9204, loopk: "3", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9204 --steps 1500 --homsteps 600 --loop 3"}
           - {name: loop9205, loopk: "3", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9205 --steps 1500 --homsteps 600 --loop 3"}
+          - {name: smtpb0159201, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9201 --steps 1500 --homsteps 600 --mtp 0.15"}
+          - {name: smtpb0159202, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9202 --steps 1500 --homsteps 600 --mtp 0.15"}
+          - {name: smtpb059201, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9201 --steps 1500 --homsteps 600 --mtp 0.5"}
+          - {name: smtpb059202, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9202 --steps 1500 --homsteps 600 --mtp 0.5"}
+          - {name: emaslow9201, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9201 --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2"}
+          - {name: emaslow9202, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9202 --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2"}
     steps:
       - uses: actions/checkout@v4
         with:

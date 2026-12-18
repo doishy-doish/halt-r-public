@@ -151,6 +151,7 @@ def main():
                 else: p.normal_(0.0, 0.02)
     n_params = sum(o * (i if i is not None else 1) for _, o, i in model.SPEC)
     assert n_params == 100032, n_params
+    assert all(p.dtype == torch.float64 for p in model.p.values()), 'f64 required'
 
     def build_rows(items):
         rows = []

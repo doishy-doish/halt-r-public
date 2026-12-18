@@ -29,6 +29,25 @@
     "gradcheck",
     "optstep"
    ]
+  },
+  {
+   "id": "doc171-v7-profile-timers",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "model",
+    "optimizer"
+   ],
+   "claimed": "Read-only instrumentation: PROF_FB/PROF_POLAR/PROF_OPT monotonic timers + profile fields in receipt; stale ledger polar string cubic->jacobi. No FP-semantics change. Lossless class: info-lossless (timers do not alter computation order or values).",
+   "testsRequired": [
+    "fixture",
+    "gradcheck",
+    "counts",
+    "optstep",
+    "accum"
+   ]
   }
  ]
 }

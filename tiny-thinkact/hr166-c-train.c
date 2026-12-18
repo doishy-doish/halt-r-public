@@ -451,28 +451,64 @@ static void polarJacobiTall(const double*Xin,int m,int n,double*out){
   }
   free(BC); free(VC);
 }
-// LAPACK polar (doc171): thin SVD via dgesdd_, truncate sigma <= smax*1e-12 (same tol as Jacobi).
-// Same math object (unique truncated polar), tolerance-lossless class; gated by test-polar.
-extern void dgesdd_(const char*,const int*,const int*,double*,const int*,double*,double*,const int*,double*,const int*,double*,int*,int*,int*);
-static void polarLapack(const double*Xin,int m,int n,double*out){
-  int kdim = m<n? m:n;
-  double *A=dalloc((size_t)m*n);
-  for(int i=0;i<m;i++) for(int j=0;j<n;j++) A[j*m+i]=Xin[i*n+j];
-  double *S=dalloc(kdim), *U=dalloc((size_t)m*kdim), *VT=dalloc((size_t)kdim*n);
-  int lwork=-1; double wkopt=0; int info=0;
-  dgesdd_("S",&m,&n,A,&m,S,U,&m,VT,&kdim,&wkopt,&lwork,NULL,&info);
-  lwork=(int)wkopt; if(lwork<1) lwork=1;
-  double *Wk=dalloc(lwork); int *iwk=(int*)calloc((size_t)8*kdim+16,sizeof(int));
-  dgesdd_("S",&m,&n,A,&m,S,U,&m,VT,&kdim,Wk,&lwork,iwk,&info);
-  if(info!=0){ free(A); free(S); free(U); free(VT); free(Wk); free(iwk); polarJacobi(Xin,m,n,out); return; }
-  double smax=S[0]; double tol=smax*1e-12;
-  for(int i=0;i<m*n;i++) out[i]=0;
-  for(int j=0;j<kdim;j++){
-    if(S[j]<=tol) continue;
-    const double* restrict u=U+(size_t)j*m; const double* restrict vt=VT+(size_t)j*n;
-    for(int i=0;i<m;i++){ double uu=u[i]; if(uu==0) continue; double* restrict o=out+i*n; for(int c=0;c<n;c++) o[c]+=uu*vt[c]; }
+// Warm-started Jacobi polar (doc171 v9): previous step's V per Normuon matrix is cached;
+// init BC=A*Vprev, VC=Vprev, sweep to the SAME tolerances => same converged truncated object
+// (tolerance-lossless), fewer sweeps. LAPACK dropped: runner has no liblapack (probe-verified).
+static void polarJacobi(const double*Xin,int rows0,int cols0,double*out);
+static double *VCACHE[16];
+static int VCINIT[16];
+static void polarJacobiTallWarm(const double*Xin,int m,int n,double*out,double*Vcache,int useWarm){
+  double *BC=dalloc((size_t)m*n), *VC=dalloc((size_t)n*n);
+  if(useWarm && Vcache){
+    for(int j=0;j<n;j++) for(int i=0;i<m;i++){ double s=0; for(int k=0;k<n;k++) s+=Xin[i*n+k]*Vcache[k*n+j]; BC[j*m+i]=s; }
+    memcpy(VC,Vcache,(size_t)n*n*sizeof(double));
+  } else {
+    for(int j=0;j<n;j++) for(int i=0;i<m;i++) BC[j*m+i]=Xin[i*n+j];
+    for(int i=0;i<n*n;i++) VC[i]=0; for(int j=0;j<n;j++) VC[j*n+j]=1.0;
   }
-  free(A); free(S); free(U); free(VT); free(Wk); free(iwk);
+  for(int sweep=0;sweep<20;sweep++){
+    double maxOff=0;
+    for(int p=0;p<n;p++) for(int q=p+1;q<n;q++){
+      const double* restrict bp=BC+p*m; const double* restrict bq=BC+q*m;
+      double alpha=0,beta=0,gamma=0;
+      for(int i=0;i<m;i++){ double xp=bp[i], xq=bq[i]; alpha+=xp*xp; beta+=xq*xq; gamma+=xp*xq; }
+      if(alpha==0||beta==0) continue;
+      double ratio=fabs(gamma)/sqrt(alpha*beta);
+      if(ratio>maxOff) maxOff=ratio;
+      if(ratio<1e-14) continue;
+      double tau=(beta-alpha)/(2*gamma);
+      double t=(tau>=0?1.0:-1.0)/(fabs(tau)+sqrt(1+tau*tau));
+      double cs=1.0/sqrt(1+t*t), sn=t*cs;
+      double* restrict wp=BC+p*m; double* restrict wq=BC+q*m;
+      for(int i=0;i<m;i++){ double xp=wp[i], xq=wq[i]; wp[i]=cs*xp-sn*xq; wq[i]=sn*xp+cs*xq; }
+      double* restrict vp=VC+p*n; double* restrict vq=VC+q*n;
+      for(int i=0;i<n;i++){ double xp=vp[i], xq=vq[i]; vp[i]=cs*xp-sn*xq; vq[i]=sn*xp+cs*xq; }
+    }
+    if(maxOff<1e-13) break;
+  }
+  if(Vcache){ memcpy(Vcache,VC,(size_t)n*n*sizeof(double)); }
+  double sig[512]; double smax=0;
+  for(int j=0;j<n;j++){ double s=0; const double* restrict b=BC+j*m; for(int i=0;i<m;i++) s+=b[i]*b[i]; sig[j]=sqrt(s); if(sig[j]>smax) smax=sig[j]; }
+  for(int i=0;i<m*n;i++) out[i]=0;
+  if(smax>0){
+    double tol=smax*1e-12;
+    for(int j=0;j<n;j++){
+      if(sig[j]<=tol) continue;
+      double inv=1.0/sig[j];
+      const double* restrict b=BC+j*m; const double* restrict v=VC+j*n;
+      for(int i=0;i<m;i++){ double u=b[i]*inv; if(u==0) continue; double* restrict o=out+i*n; for(int k=0;k<n;k++) o[k]+=u*v[k]; }
+    }
+  }
+  free(BC); free(VC);
+}
+static void polarWarm(int mi,const double*Xin,int rows0,int cols0,double*out){
+  double *Vc=VCACHE[mi]; int useWarm=VCINIT[mi];
+  if(rows0>=cols0){ polarJacobiTallWarm(Xin,rows0,cols0,out,Vc,useWarm); VCINIT[mi]=1; return; }
+  double *T=dalloc((size_t)rows0*cols0), *P=dalloc((size_t)rows0*cols0);
+  for(int i=0;i<rows0;i++) for(int j=0;j<cols0;j++) T[j*rows0+i]=Xin[i*cols0+j];
+  polarJacobiTallWarm(T,cols0,rows0,P,Vc,useWarm); VCINIT[mi]=1;
+  for(int i=0;i<rows0;i++) for(int j=0;j<cols0;j++) out[i*cols0+j]=P[j*rows0+i];
+  free(T); free(P);
 }
 static void polarJacobi(const double*Xin,int rows0,int cols0,double*out){
   if(rows0>=cols0){ polarJacobiTall(Xin,rows0,cols0,out); return; }
@@ -502,6 +538,7 @@ static void init_opt_state(void){
   }
   BUFs=dalloc(NPARAM); mA=dalloc(NPARAM); vA=dalloc(NPARAM);
   memset(VROW,0,sizeof(VROW));
+  for(int mi=0;mi<16;mi++){ int nn=MATS[mi].cols<MATS[mi].rows?MATS[mi].cols:MATS[mi].rows; VCACHE[mi]= nn>0? dalloc((size_t)nn*nn):NULL; }
 }
 static void adamNonHidden(const double*g,int step,double lr,double*W){
   double b1c=1.0-pow(0.9,step), b2c=1.0-pow(0.999,step);
@@ -527,7 +564,7 @@ static void normonStep(const double*g,int step,double lr,double*W){
     Mat *mt=&MATS[mi]; int nE=mt->rows*mt->cols;
     double *mom=dalloc(nE);
     for(int k=0;k<nE;k++){ int ix=mt->off+k; BUFs[ix]=0.95*BUFs[ix]+g[ix]; mom[k]=g[ix]+0.95*BUFs[ix]; }
-    double *O=dalloc(nE); double _tp=nowSec(); polarLapack(mom,mt->rows,mt->cols,O); PROF_POLAR+=nowSec()-_tp; free(mom);
+    double *O=dalloc(nE); double _tp=nowSec(); polarWarm(mi,mom,mt->rows,mt->cols,O); PROF_POLAR+=nowSec()-_tp; free(mom);
     double *vr=VROW[mi];
     for(int i=0;i<mt->rows;i++){ double s=0; for(int j=0;j<mt->cols;j++){ double v=O[i*mt->cols+j]; s+=v*v; } vr[i]=0.95*vr[i]+0.05*(s/mt->cols); }
     double *U=dalloc(nE);

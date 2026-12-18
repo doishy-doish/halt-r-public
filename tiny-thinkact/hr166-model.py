@@ -59,18 +59,28 @@ class TinyLM(torch.nn.Module):
         self.qknorm = qknorm
         self.SPEC = spec(E, layers, H, F)
         self.p = {}
-        _plist = []
         for name, o, i in self.SPEC:
             shape = (o,) if i is None else (o, i)
-            # f64 at creation + REGISTRATION via ModuleList: plain-dict params are NOT
-            # traversed by Module.double()/.zero_grad()/.parameters() (parity v1 ran f32;
-            # v2 grads accumulated across items because zero_grad() was a no-op).
-            _plist.append(torch.nn.Parameter(torch.zeros(shape, dtype=torch.float64)))
-        self.param_names = [name for name, _, _ in self.SPEC]
-        self.p_list = torch.nn.ModuleList(_plist)
-        self.p = {name: self.p_list[i] for i, name in enumerate(self.param_names)}
+            # f64 at creation. Plain-dict params are NOT traversed by Module.double()/.zero_grad()
+            # (parity v1 ran f32; v2 grads accumulated) — see _apply/zero_grad overrides below.
+            self.p[name] = torch.nn.Parameter(torch.zeros(shape, dtype=torch.float64))
         j = torch.arange(self.D // 2, dtype=torch.float64)
         self.register_buffer('thetaT', 10000.0 ** (-2 * j / self.D))  # [D/2] float64; cast in forward to param dtype
+
+    def _apply(self, fn, recurse=True):
+        # Plain-dict params: swap .data in-place (identity preserved, dict stays valid).
+        for p in self.p.values():
+            p.data = fn(p.data)
+        if 'thetaT' in self._buffers:
+            self._buffers['thetaT'] = fn(self._buffers['thetaT'])
+        return self
+
+    def zero_grad(self, set_to_none=True):
+        for p in self.p.values():
+            if set_to_none:
+                p.grad = None
+            elif p.grad is not None:
+                p.grad.zero_()
 
     def load_bin(self, path):
         import numpy as np

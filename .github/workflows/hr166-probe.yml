@@ -1,0 +1,45 @@
+name: HR166 probe (libs + profile timing)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v7probe"
+        required: true
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Libs and toolchain probe
+        run: |
+          nproc; lscpu | grep -E 'Model name|^CPU\(s\)' | head -3
+          ldconfig -p | grep -E 'lapack|openblas|libgomp|libomp' | head -20
+          ls /usr/lib/x86_64-linux-gnu/ | grep -E '^lib(lapack|blas|openblas)' | head
+          printf '#include <omp.h>\n#include <stdio.h>\nint main(){printf("ompmax=%%d\\n",omp_get_max_threads());return 0;}\n' > omp_hello.c
+          cc -O2 -fopenmp omp_hello.c -o omp_hello && ./omp_hello || echo OMP-FAIL
+          printf 'extern void dgesdd_(const char*,const char*,const int*,const int*,double*,const int*,double*,double*,const int*,double*,const int*,double*,const int*,int*);\nint main(){return 0;}\n' > lap_hello.c
+          cc -O2 lap_hello.c -o lap_hello -llapack -lblas 2>&1 | head -3 && echo LAPACK-LINK-OK || { cc -O2 lap_hello.c -o lap_hello -l:liblapack.so.3 -l:libblas.so.3 && echo LAPACK-LINK-SO3-OK || echo LAPACK-LINK-FAIL; }
+      - name: Stage + compile trainer
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Profile run normon 300 steps T1 stag
+        run: |
+          time ./hr166c train --arm T1 --pos stag --opt normon --init warm --seed 9201 --steps 300 --homsteps 600 --lr 0.003 --bin-out prof-normon.bin --out prof-normon.json
+          cat prof-normon.json
+      - name: Profile run adam 300 steps T1 stag
+        run: |
+          time ./hr166c train --arm T1 --pos stag --opt adam --init warm --seed 9201 --steps 300 --homsteps 600 --lr 0.001 --bin-out prof-adam.bin --out prof-adam.json
+          cat prof-adam.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-probe-${{ inputs.tag }}
+          path: |
+            prof-normon.json
+            prof-adam.json

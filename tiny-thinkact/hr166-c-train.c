@@ -164,10 +164,13 @@ typedef struct {
 typedef struct {
   int S; LayerCache lc[2];
   double *xFinal,*xnF,*rF,*logits;
+  double *tca,*tsa; // doc175 trig cache: [S*16] cos/sin(eff*THETA[j]) per (pos,pair), layer-independent; identical expressions hoisted (bit-identical)
 } FwdCache;
 static double *dalloc(size_t n){ double*p=(double*)calloc(n?n:1,sizeof(double)); if(!p){fprintf(stderr,"OOM\n"); exit(2);} return p; }
 static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){
   fc->S=S;
+  fc->tca=dalloc((size_t)S*16); fc->tsa=dalloc((size_t)S*16); // doc175: hoist cos/sin (fwd Hx + bwd Hx recomputation -> once per (p,j); same eff expression, bit-identical)
+  for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); fc->tca[p*16+j]=cos(eff*THETA[j]); fc->tsa[p*16+j]=sin(eff*THETA[j]); } }
   double *x=dalloc((size_t)S*E);
   int tokOff=OFFV[0];
   for(int p=0;p<S;p++){ int b=tokOff+ids[p]*E; for(int i=0;i<E;i++) x[p*E+i]=W[b+i]; }
@@ -197,10 +200,8 @@ static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){
       memcpy(c->qn,c->qRaw,(size_t)S*E*sizeof(double)); memcpy(c->kn,c->kRaw,(size_t)S*E*sizeof(double));
     }
     for(int p=0;p<S;p++){
-      double sig=posSig(p,ids,S);
       for(int h=0;h<H;h++) for(int j=0;j<D/2;j++){
-        double eff=p + ALPHA[j]*(sig-p);
-        double ca=cos(eff*THETA[j]), sa=sin(eff*THETA[j]);
+        double ca=fc->tca[p*16+j], sa=fc->tsa[p*16+j];
         int b=(p*H+h)*D+2*j;
         double e=c->qn[b], o=c->qn[b+1];
         c->qRo[b]=e*ca-o*sa; c->qRo[b+1]=e*sa+o*ca;
@@ -251,7 +252,7 @@ static void freeFwd(FwdCache*fc){
     free(c->qn); free(c->kn); free(c->rq); free(c->rk); free(c->qRo); free(c->kRo);
     free(c->vA); free(c->attn); free(c->z); free(c->x1); free(c->r2); free(c->yn);
     free(c->gate); free(c->up); free(c->hid); free(c->xOut); }
-  free(fc->xnF); free(fc->rF); free(fc->logits);
+  free(fc->xnF); free(fc->rF); free(fc->logits); free(fc->tca); free(fc->tsa);
   memset(fc,0,sizeof(*fc));
 }
 static double lossOnly(const double*W,const int*ids,int S,const int*lossPos,const int*lossTok,int nPos){
@@ -339,10 +340,8 @@ static double lossGrad(const double*W,const int*ids,int S,const int*lossPos,cons
     // rope backward into normed-space grads, then optional qknorm backward
     double *dqn=dalloc((size_t)S*E), *dkn=dalloc((size_t)S*E);
     for(int p=0;p<S;p++){
-      double sig=posSig(p,ids,S);
       for(int h=0;h<H;h++) for(int j=0;j<D/2;j++){
-        double eff=p + ALPHA[j]*(sig-p);
-        double ca=cos(eff*THETA[j]), sa=sin(eff*THETA[j]);
+        double ca=fc->tca[p*16+j], sa=fc->tsa[p*16+j];
         int b=(p*H+h)*D+2*j;
         double da=dqRo[b], db=dqRo[b+1];
         dqn[b]=da*ca+db*sa; dqn[b+1]=-da*sa+db*ca;

@@ -310,6 +310,23 @@
     "polar"
    ],
    "baseRolled": "2026-12-18 after v19filt suite PASS both lanes (haltR 50409471595, duck 50409474814; pass=true 7/7 fresh, diffaware PASS 0 problems) + succab 50409477795 (LT + finals identical 5/5 arms)"
+  },
+  {
+   "id": "doc189-filtv2-scale",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "optimizer"
+   ],
+   "claimed": "Filter v2: --filtscale D divides momentum sigma by D inside phi (default 1 = v1 bit-exact behavior). Binding-condition test for HR198 scale-mismatch hypothesis (fits measured on grad sigma, momentum ~20x). Lossless class: flag-off trajectory-bit-exact vs predecessor 203dbb4d; filt arms L1 training-objective. Reversal: --filtscale 1 / --opt normon / restore predecessor.",
+   "testsRequired": [
+    "optstep",
+    "polar",
+    "gradcheck",
+    "counts"
+   ]
   }
  ]
 }

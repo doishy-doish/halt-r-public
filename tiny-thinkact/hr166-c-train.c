@@ -559,12 +559,13 @@ static void adamAll(const double*g,int step,double lr,double*W){
 static void normonStep(const double*g,int step,double lr,double*W){
   adamNonHidden(g,step,lr,W);
   double bc=1.0-pow(0.95,step);
-#pragma omp parallel for schedule(dynamic,1) reduction(+:PROF_POLAR)
+  double _tpn=nowSec();
+#pragma omp parallel for schedule(dynamic,1)
   for(int mi=0;mi<NMATS;mi++){
     Mat *mt=&MATS[mi]; int nE=mt->rows*mt->cols;
     double *mom=dalloc(nE);
     for(int k=0;k<nE;k++){ int ix=mt->off+k; BUFs[ix]=0.95*BUFs[ix]+g[ix]; mom[k]=g[ix]+0.95*BUFs[ix]; }
-    double *O=dalloc(nE); double _tp=nowSec(); polarWarm(mi,mom,mt->rows,mt->cols,O); PROF_POLAR+=nowSec()-_tp; free(mom);
+    double *O=dalloc(nE); polarWarm(mi,mom,mt->rows,mt->cols,O); free(mom);
     double *vr=VROW[mi];
     for(int i=0;i<mt->rows;i++){ double s=0; for(int j=0;j<mt->cols;j++){ double v=O[i*mt->cols+j]; s+=v*v; } vr[i]=0.95*vr[i]+0.05*(s/mt->cols); }
     double *U=dalloc(nE);
@@ -576,6 +577,7 @@ static void normonStep(const double*g,int step,double lr,double*W){
     for(int k=0;k<nE;k++) W[mt->off+k]-=scale*U[k];
     free(O); free(U);
   }
+  PROF_POLAR+=nowSec()-_tpn;
 }
 static double clipGrad(double*g){
   double gn=0; for(int i=0;i<NPARAM;i++) gn+=g[i]*g[i]; gn=sqrt(gn);
@@ -917,7 +919,7 @@ static int train_main(int argc,char**argv){
   Item *batchItems=malloc(sizeof(Item)*(size_t)bs); double *gAll=dalloc((size_t)bs*NPARAM); double *losses=dalloc((size_t)bs);
   double firstLoss=0; int haveFirst=0;
   double lossTrace[64]; int nTrace=0;
-  clock_t t0=clock();
+  double t0w=nowSec();
   const int marks[]={300,600,1000,1500,2000,2500,3000};
   for(int step=1;step<=steps;step++){
     alphaVec(step,homsteps,pos,ALPHA);
@@ -949,7 +951,7 @@ static int train_main(int argc,char**argv){
       printf("mark snap step=%d own44=%d own55=%d\n",step,a,b55); fflush(stdout);
     }
   }
-  double trainSec=(double)(clock()-t0)/CLOCKS_PER_SEC;
+  double trainSec=(nowSec()-t0w);
   alphaVec(steps,homsteps,pos,ALPHA);
   armSetBin(arm,4,30,4242,set44); armSetBin(arm,5,30,4242,set55);
   Item *fresh60=malloc(sizeof(Item)*60); armSetBin(arm,4,60,2026,fresh60);

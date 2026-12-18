@@ -1,4 +1,4 @@
-name: HR166 batch2 parallel (doc187 queue: smtp confirm + loop pricing + replay@1500 binding test)
+name: HR166 batch2 parallel (doc187 queue smtp confirm + loop pricing + replay@1500 binding test)
 on:
   workflow_dispatch:
     inputs:

@@ -1,4 +1,4 @@
-// hr166-c-train.c — in-house C f64 trainer for HALT-R hr166 (replaces torch/python GH port).
+// hr166-c-train.c  in-house C f64 trainer for HALT-R hr166 (replaces torch/python GH port).
 // Semantics mirror the JS oracle (hr166-sweep.js: forwardAll/lossGrad/trainC/drawAllT) exactly:
 // exact-length sequences, mean-of-item-mean-token CE, JS LCG streams (makeRng 1664525/1013904223),
 // staggered per-pair alpha RoPE, converged-cubic rank-truncated polar, NorMuon-hybrid / Adam.
@@ -261,7 +261,7 @@ static double lossOnly(const double*W,const int*ids,int S,const int*lossPos,cons
   return loss/nPos;
 }
 // gradOut: if accum==0 overwrite semantics are caller's via zeroGrad before; here always ADDS into gradOut
-// (caller zeroGr­ads first — the accumulation discipline is itself under test in test-accum).
+// (caller zeroGrads first  the accumulation discipline is itself under test in test-accum).
 static double lossGrad(const double*W,const int*ids,int S,const int*lossPos,const int*lossTok,int nPos,double*grad){
   FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
   double invN=1.0/nPos, loss=0;

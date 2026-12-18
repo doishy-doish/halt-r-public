@@ -45,7 +45,10 @@ async function diffAwareCheck(manifest) {
   const files = new Set();
   for (const c of manifest.changes || []) (c.files || []).forEach(f => files.add(f));
   const cur = {};
-  for (const f of files) { cur[f] = await sha256Hex(await readBytes(f)); }
+  for (const f of files) {
+    try { cur[f] = await sha256Hex(await readBytes(f)); }
+    catch (e) { problems.push("UNREADABLE " + f + ": " + String((e && e.message) || e) + " (gate files must be staged in the parity workspace)"); cur[f] = ""; }
+  }
   for (const c of manifest.changes || []) {
     for (const f of c.files || []) {
       const base = manifest.baseShas && manifest.baseShas[f];

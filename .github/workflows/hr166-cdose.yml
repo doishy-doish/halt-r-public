@@ -46,7 +46,7 @@ jobs:
       - name: Stage + compile
         run: |
           cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
-          cc -O3 -march=native -fno-math-errno -std=c11 -Wall -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
       - name: Train arm
         run: |
           ./hr166c train --arm ${{ matrix.arm }} --pos ${{ matrix.pos }} --opt ${{ matrix.opt }} --init ${{ matrix.init }} ${{ matrix.qk }} --seed ${{ matrix.seed }} --steps ${{ matrix.steps }} --homsteps ${{ matrix.hom }} --lr ${{ matrix.lr }} --bin-out out.bin --out receipt.json

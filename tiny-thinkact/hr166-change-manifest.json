@@ -3,7 +3,7 @@
  "created": "2026-12-18",
  "rule": "baseShas = sha256 BEFORE the listed changes. diffAwareCheck FAILs (THEATER) if a claimed-changed file still equals its base. After a change is proven by suite PASS on both lanes, roll baseShas forward to the proven shas (new manifest version).",
  "baseShas": {
-  "hr166-c-train.c": "4f745fc393d6f0739124aa943baf1b14228a66a9707a60607b40b9c5bf734dd7",
+  "hr166-c-train.c": "deea4b0ccee890c93c646cff200f4911683c4b55d48b4dc776c9469453f8ac03",
   "hr166-c-parity.sh": "d42edc647811256046d100f07fb3cbf4b491bf8cb6b5bf18509f46ea9cea4e15",
   "hr166-cparity.yml": "477a6a0340807937ada388dc085ccfd82853007f47091a509bec8aeca8b0bf13",
   "hr166-c-compare.py": "b15414c4b06a114b53c90de15ffd4a4c84653e7d448c1b46336892802c8ba11d"
@@ -265,7 +265,29 @@
     "accum",
     "counts"
    ],
-   "baseRolled": null
+   "baseRolled": "2026-12-18 after v18marks suite PASS both lanes fresh-compile (haltR run50386838023, duck run50386853190; tests=all7, diffaware PASS)"
+  },
+  {
+   "id": "doc187-runall-flags",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "model",
+    "optimizer"
+   ],
+   "claimed": "Run-all flag build: --loop K tied passes+injection+deep supervision+blend homotopy (L0 at init), --mtp shared-head aux, --imtp independent aux head (transient 832p declared), --teach ema|born|snap soft distillation, eval subcommand (own44+width span). Defaults off = predecessor deea4b0c bit-exact (original forwardAll/lossGrad untouched; generalized path dispatch-only). Lossless classes per MODE: loop L0-at-init+flag-off trajectory-bit-exact; mtp/imtp/teach L1 training-objective; eval read-only. Reversal: flags default off / restore predecessor file.",
+   "testsRequired": [
+    "fixture",
+    "gradcheck",
+    "counts",
+    "optstep",
+    "accum",
+    "streams",
+    "polar"
+   ],
+   "baseRolled": false
   }
  ]
 }

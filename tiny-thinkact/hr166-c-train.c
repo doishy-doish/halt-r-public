@@ -47,6 +47,20 @@ static double ALPHA[16];
 static int QKNORM=0;
 static double WDIGIT=1.0; // doc172: per-position loss weight for digit tokens (ids 2..11); 1.0 = legacy uniform (bit-identical path)
 static inline double posWeight(int tok){ return (tok>=2&&tok<=11)?WDIGIT:1.0; }
+
+// ---- doc187 run-all flags (defaults = predecessor path bit-exact) ----
+static int LOOPK=1; static double LOOPA_CUR=1.0; static int LOOP_HOM=600;
+static void loopWeights(int K,double*w){ if(K==2){w[0]=0.4;w[1]=0.6;} else if(K==3){w[0]=0.2;w[1]=0.3;w[2]=0.5;} else if(K==4){w[0]=0.1;w[1]=0.2;w[2]=0.3;w[3]=0.4;} else { int i; for(i=0;i<K;i++) w[i]=1.0/K; } }
+static double MTPBETA=0.0, IMTPBETA=0.0;
+static double *W2G=NULL; static const int NPARAM2=832;
+static int TEACHMODE=0;
+static double TEACH_ALPHA=0.3, TEACH_TEMP=2.0, EMA_DECAY=0.999;
+static double *WtG=NULL; static long long PROC_BYTES187=0;
+static int SNAP_STEP=600;
+static int flagsOff187(){ return LOOPK==1 && MTPBETA==0 && IMTPBETA==0 && TEACHMODE==0; }
+typedef struct { LayerCache lc[2]; double *xnF,*rF,*logits,*xout; } PassCache;
+static void itemToIds(const Item*it,int*ids,int*lossPos,int*lossTok,int*outS,int*outPLen,int*outNPos);
+
 static double *Wglob=NULL;
 
 // ---- RNG (JS makeRng/makeRngObj exact) ----
@@ -380,6 +394,448 @@ static double lossGrad(const double*W,const int*ids,int S,const int*lossPos,cons
   return loss;
 }
 static void zeroGrad(double*g){ memset(g,0,(size_t)NPARAM*sizeof(double)); }
+
+
+static double* blocksBackwardG(const double*W,LayerCache*lc,const double*tca,const double*tsa,int S,double*dx_final,double*grad){
+  double INV=1.0/sqrt((double)D);
+  double *dx=dx_final;
+    LayerCache *c=&lc[li]; int base=3+li*7;
+    double *dmlp=dalloc((size_t)S*E); for(int i=0;i<S*E;i++) dmlp[i]=dx[i];
+    double *dhid=dalloc((size_t)S*F);
+    double dE_[64];
+    for(int p=0;p<S;p++){ for(int i=0;i<E;i++) dE_[i]=dmlp[p*E+i]; mvB(W,OFFV[base+6],F,E,c->hid,p*F,dE_,grad,dhid,p*F); }
+    free(dmlp);
+    double *dgate=dalloc((size_t)S*F), *dup=dalloc((size_t)S*F);
+    for(int i=0;i<S*F;i++){ dup[i]=dhid[i]*silu(c->gate[i]); dgate[i]=dhid[i]*c->up[i]*dsilu(c->gate[i]); }
+    free(dhid);
+    double *dyn=dalloc((size_t)S*E);
+    { double *d1=dalloc(F), *d2=dalloc(F);
+      for(int p=0;p<S;p++){
+        for(int i=0;i<F;i++){ d1[i]=dgate[p*F+i]; d2[i]=dup[p*F+i]; }
+        mvB(W,OFFV[base+4],E,F,c->yn,p*E,d1,grad,dyn,p*E);
+        mvB(W,OFFV[base+5],E,F,c->yn,p*E,d2,grad,dyn,p*E);
+      }
+      free(d1); free(d2); }
+    free(dgate); free(dup);
+    double *dx1fromYn=dalloc((size_t)S*E);
+    for(int p=0;p<S;p++){ for(int i=0;i<E;i++) dE_[i]=dyn[p*E+i]; rmsB(W,OFFV[base+3],c->x1,p*E,dE_,0,c->r2,p,grad,dx1fromYn,p*E); }
+    free(dyn);
+    double *dx1=dalloc((size_t)S*E);
+    for(int i=0;i<S*E;i++) dx1[i]=dx[i]+dx1fromYn[i];
+    free(dx1fromYn); free(dx);
+    double *dz=dalloc((size_t)S*E);
+    for(int p=0;p<S;p++){ for(int i=0;i<E;i++) dE_[i]=dx1[p*E+i]; mvB(W,OFFV[base+2],E,E,c->z,p*E,dE_,grad,dz,p*E); }
+    double *dqRo=dalloc((size_t)S*E), *dkRo=dalloc((size_t)S*E), *dvA=dalloc((size_t)S*E);
+    double *dA=dalloc(S);
+    for(int h=0;h<H;h++){
+      for(int i=0;i<S;i++){
+        double dot=0;
+        for(int j=0;j<=i;j++){ double s=0; for(int d=0;d<D;d++) s+=dz[i*E+h*D+d]*c->vA[(j*H+h)*D+d]; dA[j]=s; dot+=c->attn[(h*S+i)*S+j]*s; }
+        for(int j=0;j<=i;j++){
+          double a=c->attn[(h*S+i)*S+j]; double ds=a*(dA[j]-dot);
+          for(int d=0;d<D;d++){
+            dvA[(j*H+h)*D+d]+=a*dz[i*E+h*D+d];
+            dqRo[(i*H+h)*D+d]+=INV*ds*c->kRo[(j*H+h)*D+d];
+            dkRo[(j*H+h)*D+d]+=INV*ds*c->qRo[(i*H+h)*D+d];
+          }
+        }
+      }
+    }
+    free(dA);
+    double *dqRaw=dalloc((size_t)S*E), *dkRaw=dalloc((size_t)S*E);
+    // rope backward into normed-space grads, then optional qknorm backward
+    double *dqn=dalloc((size_t)S*E), *dkn=dalloc((size_t)S*E);
+    for(int p=0;p<S;p++){
+      for(int h=0;h<H;h++) for(int j=0;j<D/2;j++){
+        double ca=tca[p*16+j], sa=tsa[p*16+j];
+        int b=(p*H+h)*D+2*j;
+        double da=dqRo[b], db=dqRo[b+1];
+        dqn[b]=da*ca+db*sa; dqn[b+1]=-da*sa+db*ca;
+        double ea=dkRo[b], eb=dkRo[b+1];
+        dkn[b]=ea*ca+eb*sa; dkn[b+1]=-ea*sa+eb*ca;
+      }
+    }
+    free(dqRo); free(dkRo);
+    if(QKNORM){
+      for(int p=0;p<S;p++) for(int h=0;h<H;h++){
+        int b=(p*H+h)*D;
+        double sq=0, sk=0; for(int d=0;d<D;d++){ sq+=dqn[b+d]*c->qRaw[b+d]; sk+=dkn[b+d]*c->kRaw[b+d]; }
+        double rq=c->rq[p*H+h], rk=c->rk[p*H+h];
+        for(int d=0;d<D;d++){
+          dqRaw[b+d]=rq*dqn[b+d] - c->qRaw[b+d]*(rq*rq*rq/D)*sq;
+          dkRaw[b+d]=rk*dkn[b+d] - c->kRaw[b+d]*(rk*rk*rk/D)*sk;
+        }
+      }
+    } else { memcpy(dqRaw,dqn,(size_t)S*E*sizeof(double)); memcpy(dkRaw,dkn,(size_t)S*E*sizeof(double)); }
+    free(dqn); free(dkn);
+    double *dqkv=dalloc((size_t)S*3*E);
+    for(int p=0;p<S;p++) for(int i=0;i<E;i++){ dqkv[p*3*E+i]=dqRaw[p*E+i]; dqkv[p*3*E+E+i]=dkRaw[p*E+i]; dqkv[p*3*E+2*E+i]=dvA[p*E+i]; }
+    free(dqRaw); free(dkRaw); free(dvA);
+    double *dxn=dalloc((size_t)S*E);
+    for(int p=0;p<S;p++){ double *d=dalloc(3*E); for(int i=0;i<3*E;i++) d[i]=dqkv[p*3*E+i]; mvB(W,OFFV[base+1],E,3*E,c->xn,p*E,d,grad,dxn,p*E); free(d); }
+    free(dqkv);
+    double *dxIn=dalloc((size_t)S*E);
+    for(int i=0;i<S*E;i++) dxIn[i]=dx1[i];
+    for(int p=0;p<S;p++){ for(int i=0;i<E;i++) dE_[i]=dxn[p*E+i]; rmsB(W,OFFV[base+0],c->xIn,p*E,dE_,0,c->r1,p,grad,dxIn,p*E); }
+    free(dxn); free(dx1); free(dz);
+    dx=dxIn;
+  }
+  return dx;
+}
+static double* blocksForwardG(const double*W,double*x_in,LayerCache*lc,const double*tca,const double*tsa,int S){
+  double *x=x_in;
+    LayerCache *c=&lc[l]; int base=3+l*7;
+    c->xIn=x;
+    c->r1=dalloc(S); c->xn=dalloc((size_t)S*E);
+    for(int p=0;p<S;p++) rmsF(W,OFFV[base+0],x,p*E,c->xn,p*E,c->r1,p);
+    c->qkv=dalloc((size_t)S*3*E);
+    for(int p=0;p<S;p++) mvF(W,OFFV[base+1],E,3*E,c->xn,p*E,c->qkv,p*3*E);
+    c->qRaw=dalloc((size_t)S*E); c->kRaw=dalloc((size_t)S*E); c->vA=dalloc((size_t)S*E);
+    c->qn=dalloc((size_t)S*E); c->kn=dalloc((size_t)S*E);
+    c->rq=dalloc((size_t)S*H); c->rk=dalloc((size_t)S*H);
+    c->qRo=dalloc((size_t)S*E); c->kRo=dalloc((size_t)S*E);
+    for(int p=0;p<S;p++) for(int i=0;i<E;i++){
+      c->qRaw[p*E+i]=c->qkv[p*3*E+i]; c->kRaw[p*E+i]=c->qkv[p*3*E+E+i]; c->vA[p*E+i]=c->qkv[p*3*E+2*E+i];
+    }
+    if(QKNORM){
+      for(int p=0;p<S;p++) for(int h=0;h<H;h++){
+        double sq=0,sk=0; int b=(p*H+h)*D;
+        for(int d=0;d<D;d++){ sq+=c->qRaw[b+d]*c->qRaw[b+d]; sk+=c->kRaw[b+d]*c->kRaw[b+d]; }
+        double rq=1.0/sqrt(sq/D+1e-6), rk=1.0/sqrt(sk/D+1e-6);
+        c->rq[p*H+h]=rq; c->rk[p*H+h]=rk;
+        for(int d=0;d<D;d++){ c->qn[b+d]=c->qRaw[b+d]*rq; c->kn[b+d]=c->kRaw[b+d]*rk; }
+      }
+    } else {
+      memcpy(c->qn,c->qRaw,(size_t)S*E*sizeof(double)); memcpy(c->kn,c->kRaw,(size_t)S*E*sizeof(double));
+    }
+    for(int p=0;p<S;p++){
+      for(int h=0;h<H;h++) for(int j=0;j<D/2;j++){
+        double ca=tca[p*16+j], sa=tsa[p*16+j];
+        int b=(p*H+h)*D+2*j;
+        double e=c->qn[b], o=c->qn[b+1];
+        c->qRo[b]=e*ca-o*sa; c->qRo[b+1]=e*sa+o*ca;
+        e=c->kn[b]; o=c->kn[b+1];
+        c->kRo[b]=e*ca-o*sa; c->kRo[b+1]=e*sa+o*ca;
+      }
+    }
+    c->attn=dalloc((size_t)H*S*S); c->z=dalloc((size_t)S*E);
+    double *scores=dalloc(S);
+    double INV=1.0/sqrt((double)D);
+    for(int h=0;h<H;h++) for(int i=0;i<S;i++){
+      double mx=-1e300;
+      for(int j=0;j<=i;j++){ double s=0; int qb=(i*H+h)*D, kb=(j*H+h)*D;
+        for(int d=0;d<D;d++) s+=c->qRo[qb+d]*c->kRo[kb+d]; s*=INV; scores[j]=s; if(s>mx) mx=s; }
+      double sum=0; for(int j=0;j<=i;j++){ scores[j]=exp(scores[j]-mx); sum+=scores[j]; }
+      for(int j=0;j<=i;j++){ double a=scores[j]/sum; c->attn[(h*S+i)*S+j]=a; int vb=(j*H+h)*D;
+        for(int d=0;d<D;d++) c->z[i*E+h*D+d]+=a*c->vA[vb+d]; }
+    }
+    free(scores);
+    double *attnout=dalloc((size_t)S*E);
+    for(int p=0;p<S;p++) mvF(W,OFFV[base+2],E,E,c->z,p*E,attnout,p*E);
+    c->x1=dalloc((size_t)S*E);
+    for(int i=0;i<S*E;i++) c->x1[i]=x[i]+attnout[i];
+    free(attnout);
+    c->r2=dalloc(S); c->yn=dalloc((size_t)S*E);
+    for(int p=0;p<S;p++) rmsF(W,OFFV[base+3],c->x1,p*E,c->yn,p*E,c->r2,p);
+    c->gate=dalloc((size_t)S*F); c->up=dalloc((size_t)S*F); c->hid=dalloc((size_t)S*F);
+    for(int p=0;p<S;p++){
+      int yb=p*E;
+      for(int o=0;o<F;o++){ double sg=0,su=0; int ro=o*E;
+        for(int i=0;i<E;i++){ double xv=c->yn[yb+i]; sg+=W[OFFV[base+4]+ro+i]*xv; su+=W[OFFV[base+5]+ro+i]*xv; }
+        c->gate[p*F+o]=sg; c->up[p*F+o]=su; c->hid[p*F+o]=silu(sg)*su; }
+    }
+    double *mlpout=dalloc((size_t)S*E);
+    for(int p=0;p<S;p++) mvF(W,OFFV[base+6],F,E,c->hid,p*F,mlpout,p*E);
+    double *xn2=dalloc((size_t)S*E);
+    for(int i=0;i<S*E;i++) xn2[i]=c->x1[i]+mlpout[i];
+    free(mlpout);
+    c->xOut=xn2; x=xn2;
+  }
+  return x;
+}
+static void freePassG(PassCache*pc){
+  int l; for(l=0;l<2;l++){ LayerCache*c=&pc->lc[l];
+    free(c->r1);free(c->xn);free(c->qkv);free(c->qRaw);free(c->kRaw);free(c->qn);free(c->kn);free(c->rq);free(c->rk);free(c->qRo);free(c->kRo);
+    free(c->vA);free(c->attn);free(c->z);free(c->x1);free(c->r2);free(c->yn);free(c->gate);free(c->up);free(c->hid);free(c->xOut); }
+  free(pc->xnF); free(pc->rF); free(pc->logits); memset(pc,0,sizeof(*pc));
+}
+static void trigBuildG(const int*ids,int S,double**tcaOut,double**tsaOut){
+  double *tca=dalloc((size_t)S*16), *tsa=dalloc((size_t)S*16);
+  for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); tca[p*16+j]=cos(eff*THETA[j]); tsa[p*16+j]=sin(eff*THETA[j]); } }
+  *tcaOut=tca; *tsaOut=tsa;
+}
+static double* embedG(const double*W,const int*ids,int S){
+  double *x=dalloc((size_t)S*E); int tokOff=OFFV[0];
+  for(int p=0;p<S;p++){ int b=tokOff+ids[p]*E; for(int i=0;i<E;i++) x[p*E+i]=W[b+i]; }
+  return x;
+}
+static void forwardPassG(const double*W,double*xin,PassCache*pc,const double*tca,const double*tsa,int S){
+  pc->xout=blocksForwardG(W,xin,pc->lc,tca,tsa,S);
+  pc->rF=dalloc(S); pc->xnF=dalloc((size_t)S*E); pc->logits=dalloc((size_t)S*V);
+  for(int p=0;p<S;p++){ rmsF(W,OFFV[1],pc->xout,p*E,pc->xnF,p*E,pc->rF,p); mvF(W,OFFV[2],E,V,pc->xnF,p*E,pc->logits,p*V); }
+}
+static void finalHeadG(const double*W,const double*h,int S,double**xnOut,double**rOut,double**logitsOut){
+  double *rF=dalloc(S), *xnF=dalloc((size_t)S*E), *lg=dalloc((size_t)S*V);
+  for(int p=0;p<S;p++){ rmsF(W,OFFV[1],h,p*E,xnF,p*E,rF,p); mvF(W,OFFV[2],E,V,xnF,p*E,lg,p*V); }
+  *xnOut=xnF; *rOut=rF; *logitsOut=lg;
+}
+static void forwardDeliverG(const double*W,const int*ids,int S,double*logitsOut){
+  double *tca,*tsa; trigBuildG(ids,S,&tca,&tsa);
+  double *x0=embedG(W,ids,S);
+  if(LOOPK<=1){
+    PassCache pc; memset(&pc,0,sizeof(pc)); forwardPassG(W,x0,&pc,tca,tsa,S);
+    memcpy(logitsOut,pc.logits,(size_t)S*V*sizeof(double)); freePassG(&pc);
+  } else {
+    int K=LOOPK; if(K>4) K=4;
+    PassCache pcs[4]; double *xins[4]; int p;
+    double *xin=x0; xins[0]=x0;
+    for(p=0;p<K;p++){ memset(&pcs[p],0,sizeof(pcs[p])); forwardPassG(W,xin,&pcs[p],tca,tsa,S);
+      if(p<K-1){ double *nx=dalloc((size_t)S*E); for(int i=0;i<S*E;i++) nx[i]=pcs[p].xout[i]+x0[i]; xins[p+1]=nx; xin=nx; } }
+    double *hd=dalloc((size_t)S*E);
+    for(int i=0;i<S*E;i++) hd[i]=(1.0-LOOPA_CUR)*pcs[0].xout[i]+LOOPA_CUR*pcs[K-1].xout[i];
+    double *xnF,*rF,*lg; finalHeadG(W,hd,S,&xnF,&rF,&lg);
+    memcpy(logitsOut,lg,(size_t)S*V*sizeof(double));
+    free(xnF); free(rF); free(lg); free(hd);
+    for(p=0;p<K;p++){ freePassG(&pcs[p]); free(xins[p]); }
+    x0=NULL;
+  }
+  free(x0); free(tca); free(tsa);
+}
+static int greedyExactG(const double*W,const Item*it){
+  int ids[512]; int S=0;
+  for(int i=0;it->prompt[i];i++) ids[S++]=tok_of_char(it->prompt[i]);
+  int tl=strlen(it->target);
+  double *lg=dalloc((size_t)512*V);
+  for(int s=0;s<tl;s++){
+    forwardDeliverG(W,ids,S,lg);
+    int row=(S-1)*V, best=0; double bv=lg[row];
+    for(int t=1;t<V;t++) if(lg[row+t]>bv){ bv=lg[row+t]; best=t; }
+    if(VOCAB_STR[best]!=it->target[s]){ free(lg); return 0; }
+    ids[S++]=best;
+  }
+  free(lg); return 1;
+}
+static int exactOnSetG(const double*W,Item*set,int n){ int c=0; for(int i=0;i<n;i++) if(greedyExactG(W,&set[i])) c++; return c; }
+static int exactEval(const double*W,Item*set,int n){ return LOOPK>1?exactOnSetG(W,set,n):exactOnSet(W,set,n); }
+static double tfLossDeliver(const double*W,const int*ids,int S,const int*lossPos,const int*lossTok,int nPos){
+  double *lg=dalloc((size_t)S*V); forwardDeliverG(W,ids,S,lg);
+  double loss=0,sumW=0;
+  for(int k=0;k<nPos;k++){ int pos=lossPos[k],tok=lossTok[k]; double wk=posWeight(tok); sumW+=wk; double mx=-1e300;
+    for(int t=0;t<V;t++) if(lg[pos*V+t]>mx) mx=lg[pos*V+t];
+    double sum=0; for(int t=0;t<V;t++) sum+=exp(lg[pos*V+t]-mx);
+    loss+=wk*(-(lg[pos*V+tok]-mx-log(sum))); }
+  free(lg); return loss/sumW;
+}
+static double tfOnSetG(const double*W,Item*set,int n){
+  double s=0;
+  for(int i=0;i<n;i++){ int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&set[i],ids,lp,lt,&S,&pl,&np); s+=tfLossDeliver(W,ids,S,lp,lt,np); }
+  return s/n;
+}
+static double tfEval(const double*W,Item*set,int n){ return LOOPK>1?tfOnSetG(W,set,n):tfOnSet(W,set,n); }
+static double ceOf(const double*logits,int pos,int tok){
+  double mx=-1e300; for(int t=0;t<V;t++) if(logits[pos*V+t]>mx) mx=logits[pos*V+t];
+  double sum=0; for(int t=0;t<V;t++) sum+=exp(logits[pos*V+t]-mx);
+  return -(logits[pos*V+tok]-mx-log(sum));
+}
+static double lossOnlyG(const double*W,const int*ids,int S,const int*lossPos,const int*lossTok,int nPos,const double*teachLogits){
+  if(flagsOff187()) return lossOnly(W,ids,S,lossPos,lossTok,nPos);
+  double *tca,*tsa; trigBuildG(ids,S,&tca,&tsa);
+  double *x0=embedG(W,ids,S);
+  double sumW=0; for(int k=0;k<nPos;k++) sumW+=posWeight(lossTok[k]);
+  double loss=0;
+  if(LOOPK>1){
+    int K=LOOPK; if(K>4) K=4;
+    double w[4]; loopWeights(K,w);
+    PassCache pcs[4]; double *xins[4]; int p;
+    double *xin=x0; xins[0]=x0;
+    for(p=0;p<K;p++){ memset(&pcs[p],0,sizeof(pcs[p])); forwardPassG(W,xin,&pcs[p],tca,tsa,S);
+      if(p<K-1){ double *nx=dalloc((size_t)S*E); for(int i=0;i<S*E;i++) nx[i]=pcs[p].xout[i]+x0[i]; xins[p+1]=nx; xin=nx; } }
+    double *hd=dalloc((size_t)S*E);
+    for(int i=0;i<S*E;i++) hd[i]=(1.0-LOOPA_CUR)*pcs[0].xout[i]+LOOPA_CUR*pcs[K-1].xout[i];
+    double *xnF,*rF,*lgD; finalHeadG(W,hd,S,&xnF,&rF,&lgD);
+    for(p=0;p<K-1;p++){
+      double ce=0; for(int k=0;k<nPos;k++) ce+=posWeight(lossTok[k])*ceOf(pcs[p].logits,lossPos[k],lossTok[k]);
+      loss+=w[p]*(ce/sumW);
+    }
+    { double ce=0; for(int k=0;k<nPos;k++) ce+=posWeight(lossTok[k])*ceOf(lgD,lossPos[k],lossTok[k]); loss+=w[K-1]*(ce/sumW); }
+    free(xnF); free(rF); free(lgD); free(hd);
+    for(p=0;p<K;p++){ freePassG(&pcs[p]); free(xins[p]); }
+    x0=NULL;
+  } else {
+    PassCache pc; memset(&pc,0,sizeof(pc)); forwardPassG(W,x0,&pc,tca,tsa,S);
+    double numH=0,auxSumW=0,numA=0,numAi=0;
+    for(int k=0;k<nPos;k++){
+      int pos=lossPos[k]; double wk=posWeight(lossTok[k]);
+      numH+=wk*ceOf(pc.logits,pos,lossTok[k]);
+      if(pos+2<S){ auxSumW+=wk; if(MTPBETA>0) numA+=wk*ceOf(pc.logits,pos,ids[pos+2]); }
+    }
+    if(IMTPBETA>0){
+      double *lg2=dalloc((size_t)S*V);
+      for(int p=0;p<S;p++) for(int t=0;t<V;t++){ double s=0; for(int e=0;e<E;e++) s+=pc.xnF[p*E+e]*W2G[t*E+e]; lg2[p*V+t]=s; }
+      for(int k=0;k<nPos;k++){ int pos=lossPos[k]; if(pos+2<S) numAi+=posWeight(lossTok[k])*ceOf(lg2,pos,ids[pos+2]); }
+      free(lg2);
+    }
+    double den=sumW + MTPBETA*auxSumW + IMTPBETA*auxSumW;
+    double hard=(numH + MTPBETA*numA + IMTPBETA*numAi)/den;
+    loss=hard;
+    if(TEACHMODE){
+      double numS=0; double T=TEACH_TEMP;
+      for(int k=0;k<nPos;k++){
+        int pos=lossPos[k]; double wk=posWeight(lossTok[k]);
+        double pt[13],ps[13]; double mt=-1e300,ms=-1e300;
+        for(int t=0;t<V;t++){ if(teachLogits[pos*V+t]/T>mt) mt=teachLogits[pos*V+t]/T; if(pc.logits[pos*V+t]/T>ms) ms=pc.logits[pos*V+t]/T; }
+        double st=0,ss=0; for(int t=0;t<V;t++){ pt[t]=exp(teachLogits[pos*V+t]/T-mt); st+=pt[t]; ps[t]=exp(pc.logits[pos*V+t]/T-ms); ss+=ps[t]; }
+        for(int t=0;t<V;t++) pt[t]/=st;
+        double ces=0; for(int t=0;t<V;t++) ces+=-pt[t]*(pc.logits[pos*V+t]/T-ms-log(ss));
+        numS+=wk*ces;
+      }
+      loss=(1.0-TEACH_ALPHA)*hard + TEACH_ALPHA*(numS/sumW);
+    }
+    freePassG(&pc);
+  }
+  free(x0); free(tca); free(tsa);
+  return loss;
+}
+static double lossGradG(const double*W,const int*ids,int S,const int*lossPos,const int*lossTok,int nPos,double*grad,double*grad2,const double*teachLogits){
+  if(flagsOff187()) return lossGrad(W,ids,S,lossPos,lossTok,nPos,grad);
+  double *tca,*tsa; trigBuildG(ids,S,&tca,&tsa);
+  double *x0=embedG(W,ids,S);
+  double sumW=0; for(int k=0;k<nPos;k++) sumW+=posWeight(lossTok[k]);
+  double loss=0;
+  if(LOOPK>1){
+    int K=LOOPK; if(K>4) K=4;
+    double w[4]; loopWeights(K,w);
+    PassCache pcs[4]; double *xins[4]; int p;
+    double *xin=x0; xins[0]=x0;
+    for(p=0;p<K;p++){ memset(&pcs[p],0,sizeof(pcs[p])); forwardPassG(W,xin,&pcs[p],tca,tsa,S);
+      if(p<K-1){ double *nx=dalloc((size_t)S*E); for(int i=0;i<S*E;i++) nx[i]=pcs[p].xout[i]+x0[i]; xins[p+1]=nx; xin=nx; } }
+    double *hd=dalloc((size_t)S*E);
+    for(int i=0;i<S*E;i++) hd[i]=(1.0-LOOPA_CUR)*pcs[0].xout[i]+LOOPA_CUR*pcs[K-1].xout[i];
+    double *xnFd,*rFd,*lgD; finalHeadG(W,hd,S,&xnFd,&rFd,&lgD);
+    double *dxout[4];
+    for(p=0;p<K;p++){ dxout[p]=dalloc((size_t)S*E); memset(dxout[p],0,(size_t)S*E*sizeof(double)); }
+    double invN=1.0/sumW;
+    {
+      double *dl=dalloc((size_t)S*V); memset(dl,0,(size_t)S*V*sizeof(double));
+      double ce=0;
+      for(int k=0;k<nPos;k++){ int pos=lossPos[k],tok=lossTok[k]; double wk=posWeight(tok)*invN*w[K-1];
+        double mx=-1e300; for(int t=0;t<V;t++) if(lgD[pos*V+t]>mx) mx=lgD[pos*V+t];
+        double sum=0; for(int t=0;t<V;t++) sum+=exp(lgD[pos*V+t]-mx);
+        ce+=posWeight(tok)* (-(lgD[pos*V+tok]-mx-log(sum)));
+        for(int t=0;t<V;t++) dl[pos*V+t]+=(exp(lgD[pos*V+t]-mx)/sum)*wk;
+        dl[pos*V+tok]-=wk; }
+      loss+=w[K-1]*(ce/sumW);
+      double *dxnFd=dalloc((size_t)S*E); double *dh=dalloc((size_t)S*E);
+      memset(dxnFd,0,(size_t)S*E*sizeof(double)); memset(dh,0,(size_t)S*E*sizeof(double));
+      for(int pp=0;pp<S;pp++){ double dlr[13]; for(int t=0;t<V;t++) dlr[t]=dl[pp*V+t]; mvB(W,OFFV[2],E,V,xnFd,pp*E,dlr,grad,dxnFd,pp*E); }
+      free(dl);
+      for(int pp=0;pp<S;pp++) rmsB(W,OFFV[1],hd,pp*E,dxnFd,pp*E,rFd,pp,grad,dh,pp*E);
+      free(dxnFd);
+      for(int i=0;i<S*E;i++){ dxout[0][i]+=(1.0-LOOPA_CUR)*dh[i]; dxout[K-1][i]+=LOOPA_CUR*dh[i]; }
+      free(dh);
+    }
+    for(p=0;p<K-1;p++){
+      double *dl=dalloc((size_t)S*V); memset(dl,0,(size_t)S*V*sizeof(double));
+      double ce=0;
+      for(int k=0;k<nPos;k++){ int pos=lossPos[k],tok=lossTok[k]; double wk=posWeight(tok)*invN*w[p];
+        double mx=-1e300; for(int t=0;t<V;t++) if(pcs[p].logits[pos*V+t]>mx) mx=pcs[p].logits[pos*V+t];
+        double sum=0; for(int t=0;t<V;t++) sum+=exp(pcs[p].logits[pos*V+t]-mx);
+        ce+=posWeight(tok)* (-(pcs[p].logits[pos*V+tok]-mx-log(sum)));
+        for(int t=0;t<V;t++) dl[pos*V+t]+=(exp(pcs[p].logits[pos*V+t]-mx)/sum)*wk;
+        dl[pos*V+tok]-=wk; }
+      loss+=w[p]*(ce/sumW);
+      double *dxnFp=dalloc((size_t)S*E); memset(dxnFp,0,(size_t)S*E*sizeof(double));
+      for(int pp=0;pp<S;pp++){ double dlr[13]; for(int t=0;t<V;t++) dlr[t]=dl[pp*V+t]; mvB(W,OFFV[2],E,V,pcs[p].xnF,pp*E,dlr,grad,dxnFp,pp*E); }
+      free(dl);
+      for(int pp=0;pp<S;pp++) rmsB(W,OFFV[1],pcs[p].xout,pp*E,dxnFp,pp*E,pcs[p].rF,pp,grad,dxout[p],pp*E);
+      free(dxnFp);
+    }
+    free(xnFd); free(rFd); free(lgD); free(hd);
+    for(p=K-1;p>=0;p--){
+      double *dxin=blocksBackwardG(W,pcs[p].lc,tca,tsa,S,dxout[p],grad);
+      for(int pp=0;pp<S;pp++) for(int i=0;i<E;i++) grad[OFFV[0]+ids[pp]*E+i]+=dxin[pp*E+i];
+      if(p>0){ for(int i=0;i<S*E;i++) dxout[p-1][i]+=dxin[i]; }
+      free(dxin);
+      free(xins[p]);
+    }
+    for(p=0;p<K;p++) freePassG(&pcs[p]);
+    x0=NULL;
+  } else {
+    PassCache pc; memset(&pc,0,sizeof(pc)); forwardPassG(W,x0,&pc,tca,tsa,S);
+    double auxSumW=0; for(int k=0;k<nPos;k++){ int pos=lossPos[k]; if(pos+2<S) auxSumW+=posWeight(lossTok[k]); }
+    double den=sumW + MTPBETA*auxSumW + IMTPBETA*auxSumW;
+    double invDen=1.0/den;
+    double *dlogits=dalloc((size_t)S*V); memset(dlogits,0,(size_t)S*V*sizeof(double));
+    double numH=0;
+    for(int k=0;k<nPos;k++){
+      int pos=lossPos[k],tok=lossTok[k]; double wk=posWeight(tok)*invDen; double mx=-1e300;
+      for(int t=0;t<V;t++) if(pc.logits[pos*V+t]>mx) mx=pc.logits[pos*V+t];
+      double sum=0; for(int t=0;t<V;t++) sum+=exp(pc.logits[pos*V+t]-mx);
+      numH+=posWeight(tok)*(-(pc.logits[pos*V+tok]-mx-log(sum)));
+      for(int t=0;t<V;t++) dlogits[pos*V+t]+=(exp(pc.logits[pos*V+t]-mx)/sum)*wk;
+      dlogits[pos*V+tok]-=wk;
+      if(MTPBETA>0 && pos+2<S){
+        int tok2=ids[pos+2]; double wk2=posWeight(tok)*invDen*MTPBETA;
+        for(int t=0;t<V;t++) dlogits[pos*V+t]+=(exp(pc.logits[pos*V+t]-mx)/sum)*wk2;
+        dlogits[pos*V+tok2]-=wk2;
+      }
+    }
+    double *dxnF=dalloc((size_t)S*E); memset(dxnF,0,(size_t)S*E*sizeof(double));
+    double numAi=0;
+    if(IMTPBETA>0){
+      double *lg2=dalloc((size_t)S*V);
+      for(int p2=0;p2<S;p2++) for(int t=0;t<V;t++){ double s=0; for(int e=0;e<E;e++) s+=pc.xnF[p2*E+e]*W2G[t*E+e]; lg2[p2*V+t]=s; }
+      for(int k=0;k<nPos;k++){
+        int pos=lossPos[k]; if(pos+2>=S) continue;
+        int tok2=ids[pos+2]; double wk=posWeight(lossTok[k]); double w2=wk*invDen*IMTPBETA;
+        double mx=-1e300; for(int t=0;t<V;t++) if(lg2[pos*V+t]>mx) mx=lg2[pos*V+t];
+        double sum=0; for(int t=0;t<V;t++) sum+=exp(lg2[pos*V+t]-mx);
+        numAi+=wk*(-(lg2[pos*V+tok2]-mx-log(sum)));
+        for(int t=0;t<V;t++){
+          double g=(exp(lg2[pos*V+t]-mx)/sum)*w2;
+          if(t==tok2) g-=w2;
+          for(int e=0;e<E;e++) dxnF[pos*E+e]+=g*W2G[t*E+e];
+          if(grad2){ double *gr2row=grad2+t*E; double *xrow=pc.xnF+pos*E; for(int e=0;e<E;e++) gr2row[e]+=g*xrow[e]; }
+        }
+      }
+      free(lg2);
+    }
+    double numA=0;
+    if(MTPBETA>0){ for(int k=0;k<nPos;k++){ int pos=lossPos[k]; if(pos+2<S) numA+=posWeight(lossTok[k])*ceOf(pc.logits,pos,ids[pos+2]); } }
+    double hard=(numH + MTPBETA*numA + IMTPBETA*numAi)/den;
+    loss=hard;
+    if(TEACHMODE){
+      double sca=(1.0-TEACH_ALPHA);
+      for(int i=0;i<S*V;i++) dlogits[i]*=sca;
+      for(int i=0;i<S*E;i++) dxnF[i]*=sca;
+      if(grad2){ for(int i=0;i<NPARAM2;i++) grad2[i]*=sca; }
+      double T=TEACH_TEMP; double numS=0;
+      for(int k=0;k<nPos;k++){
+        int pos=lossPos[k]; double wk=posWeight(lossTok[k]);
+        double pt[13],ps[13]; double mt=-1e300,ms=-1e300;
+        for(int t=0;t<V;t++){ if(teachLogits[pos*V+t]/T>mt) mt=teachLogits[pos*V+t]/T; if(pc.logits[pos*V+t]/T>ms) ms=pc.logits[pos*V+t]/T; }
+        double st=0,ss=0; for(int t=0;t<V;t++){ pt[t]=exp(teachLogits[pos*V+t]/T-mt); st+=pt[t]; ps[t]=exp(pc.logits[pos*V+t]/T-ms); ss+=ps[t]; }
+        for(int t=0;t<V;t++){ pt[t]/=st; ps[t]/=ss; }
+        double ces=0; for(int t=0;t<V;t++) ces+=-pt[t]*(pc.logits[pos*V+t]/T-ms-log(ss));
+        numS+=wk*ces;
+        double cf=TEACH_ALPHA*wk/sumW/T;
+        for(int t=0;t<V;t++) dlogits[pos*V+t]+=cf*(ps[t]-pt[t]);
+      }
+      loss=sca*hard + TEACH_ALPHA*(numS/sumW);
+    }
+    for(int pp=0;pp<S;pp++){ double dlr[13]; for(int t=0;t<V;t++) dlr[t]=dlogits[pp*V+t]; mvB(W,OFFV[2],E,V,pc.xnF,pp*E,dlr,grad,dxnF,pp*E); }
+    free(dlogits);
+    double *dx=dalloc((size_t)S*E);
+    for(int pp=0;pp<S;pp++) rmsB(W,OFFV[1],pc.xout,pp*E,dxnF,pp*E,pc.rF,pp,grad,dx,pp*E);
+    free(dxnF);
+    double *dxIn=blocksBackwardG(W,pc.lc,tca,tsa,S,dx,grad);
+    for(int pp=0;pp<S;pp++) for(int i=0;i<E;i++) grad[OFFV[0]+ids[pp]*E+i]+=dxIn[pp*E+i];
+    free(dxIn);
+    freePassG(&pc);
+  }
+  free(x0); free(tca); free(tsa);
+  return loss;
+}
 
 // ---- cubic polar (mirror JS polarCubic) ----
 static void mm(const double*A,int m,int k,const double*B,int n,double*C){
@@ -832,32 +1288,60 @@ static int test_gradcheck(const char*warmPath){
   double *W=dalloc(NPARAM); if(loadWarm(warmPath,W)!=0){ printf("loadWarm FAIL\n"); return 1; }
   int fail=0;
   double *grad=dalloc(NPARAM);
-  const char*cfgs[4]={"alpha0","alpha300stag","alpha300stag+qknorm","alpha300stag+wdigit8"};
-  for(int cfg=0;cfg<4;cfg++){
+  double *grad2=dalloc(NPARAM2); memset(grad2,0,(size_t)NPARAM2*sizeof(double));
+  if(!W2G){ W2G=dalloc(NPARAM2); Rng r2={777}; for(int i=0;i<NPARAM2;i++) W2G[i]=rng_next(&r2)*0.04-0.02; }
+  const char*cfgs[9]={"alpha0","alpha300stag","alpha300stag+qknorm","alpha300stag+wdigit8","loopK3a05","loopK3a0","mtpB03","imtpB03","teachA03T2"};
+  for(int cfg=0;cfg<9;cfg++){
+    LOOPK=1; LOOPA_CUR=1.0; MTPBETA=0; IMTPBETA=0; TEACHMODE=0; WDIGIT=1.0;
     if(cfg==0){ for(int j=0;j<16;j++) ALPHA[j]=0.0; QKNORM=0; }
     else if(cfg==1){ alphaVec(300,600,"stag",ALPHA); QKNORM=0; }
     else if(cfg==2){ alphaVec(300,600,"stag",ALPHA); QKNORM=1; }
-    else { alphaVec(300,600,"stag",ALPHA); QKNORM=0; WDIGIT=8.0; }
+    else if(cfg==3){ alphaVec(300,600,"stag",ALPHA); QKNORM=0; WDIGIT=8.0; }
+    else if(cfg==4){ alphaVec(300,600,"stag",ALPHA); QKNORM=0; LOOPK=3; LOOPA_CUR=0.5; }
+    else if(cfg==5){ alphaVec(300,600,"stag",ALPHA); QKNORM=0; LOOPK=3; LOOPA_CUR=0.0; }
+    else if(cfg==6){ alphaVec(300,600,"stag",ALPHA); QKNORM=0; MTPBETA=0.3; }
+    else if(cfg==7){ alphaVec(300,600,"stag",ALPHA); QKNORM=0; IMTPBETA=0.3; }
+    else { alphaVec(300,600,"stag",ALPHA); QKNORM=0; TEACHMODE=1; TEACH_ALPHA=0.3; TEACH_TEMP=2.0;
+      if(!WtG) WtG=dalloc(NPARAM); memcpy(WtG,W,(size_t)NPARAM*sizeof(double)); }
     double worst=0;
     for(int it=0;it<3;it+=2){ // bin44 and tern
       const FixItem*fi=&FIXITEMS[it];
-      zeroGrad(grad);
-      lossGrad(W,fi->ids,fi->S,fi->lossPos,fi->tgt,fi->nPos,grad);
+      double *teachBuf=NULL;
+      if(TEACHMODE){
+        FwdCache fct; memset(&fct,0,sizeof(fct)); forwardAll(WtG,fi->ids,fi->S,&fct);
+        teachBuf=dalloc((size_t)fi->S*V); memcpy(teachBuf,fct.logits,(size_t)fi->S*V*sizeof(double)); freeFwd(&fct);
+      }
+      zeroGrad(grad); memset(grad2,0,(size_t)NPARAM2*sizeof(double));
+      lossGradG(W,fi->ids,fi->S,fi->lossPos,fi->tgt,fi->nPos,grad,grad2,teachBuf);
       double h=1e-6;
       for(int gi=0;gi<11;gi++){
         int ix=GCIDX[gi]; double orig=W[ix];
-        W[ix]=orig+h; double lp=lossOnly(W,fi->ids,fi->S,fi->lossPos,fi->tgt,fi->nPos);
-        W[ix]=orig-h; double lm=lossOnly(W,fi->ids,fi->S,fi->lossPos,fi->tgt,fi->nPos);
+        W[ix]=orig+h; double lp=lossOnlyG(W,fi->ids,fi->S,fi->lossPos,fi->tgt,fi->nPos,teachBuf);
+        W[ix]=orig-h; double lm=lossOnlyG(W,fi->ids,fi->S,fi->lossPos,fi->tgt,fi->nPos,teachBuf);
         W[ix]=orig;
         double fd=(lp-lm)/(2*h);
         double scaled=fabs(grad[ix]-fd)/(1e-7+1e-4*fabs(fd));
         if(scaled>worst) worst=scaled;
+      }
+      free(teachBuf);
+      if(cfg==7){
+        int ix2s[3]={0,400,831};
+        for(int gi=0;gi<3;gi++){
+          int ix=ix2s[gi]; double orig=W2G[ix];
+          W2G[ix]=orig+h; double lp=lossOnlyG(W,fi->ids,fi->S,fi->lossPos,fi->tgt,fi->nPos,NULL);
+          W2G[ix]=orig-h; double lm=lossOnlyG(W,fi->ids,fi->S,fi->lossPos,fi->tgt,fi->nPos,NULL);
+          W2G[ix]=orig;
+          double fd=(lp-lm)/(2*h);
+          double scaled=fabs(grad2[ix]-fd)/(1e-7+1e-4*fabs(fd));
+          if(scaled>worst) worst=scaled;
+        }
       }
     }
     printf("gradcheck %s: scaledMax=%.6g (gate <1.0)\n",cfgs[cfg],worst);
     if(!(worst<1.0)) fail=1;
   }
   QKNORM=0; WDIGIT=1.0;
+  LOOPK=1; LOOPA_CUR=1.0; MTPBETA=0; IMTPBETA=0; TEACHMODE=0;
   free(grad); free(W);
   printf("test-gradcheck %s\n", fail?"FAIL":"PASS");
   return fail;
@@ -900,6 +1384,27 @@ static const char* getArg(int argc,char**argv,const char*name,const char*def){
   return def;
 }
 static int hasArg(int argc,char**argv,const char*name){ for(int i=0;i<argc;i++) if(strcmp(argv[i],name)==0) return 1; return 0; }
+static int eval_main(int argc,char**argv){
+  const char*binPath = argc>1?argv[1]:"";
+  LOOPK=atoi(getArg(argc,argv,"--loop","1"));
+  LOOPA_CUR=1.0;
+  for(int j=0;j<16;j++) ALPHA[j]=1.0;
+  const char*arm=getArg(argc,argv,"--arm","T1");
+  double *W=dalloc(NPARAM);
+  if(loadWarm(binPath,W)!=0){ printf("eval load FAIL %s\n",binPath); return 1; }
+  printf("{");
+  { Item *set0=malloc(sizeof(Item)*30); armSetBin(arm,4,30,4242,set0);
+    int c0=exactEval(W,set0,30); printf("\"own44\":%d",c0); free(set0); }
+  for(int Wd=4;Wd<=8;Wd++){
+    Item *set=malloc(sizeof(Item)*60); armSetBin(arm,Wd,60,2026,set);
+    int c=exactEval(W,set,60);
+    printf(",\"W%d\":%d", Wd, c);
+    free(set);
+  }
+  printf("}\n");
+  free(W);
+  return 0;
+}
 static int train_main(int argc,char**argv){
   const char*arm=getArg(argc,argv,"--arm","T1");
   const char*armsCsv=getArg(argc,argv,"--arms",""); // doc172: comma list e.g. T1,T2,T3 -> per-batch-slot round-robin draw (no RNG consumed by schedule)
@@ -924,22 +1429,43 @@ static int train_main(int argc,char**argv){
   int bs=atoi(getArg(argc,argv,"--bs","16"));
   double lr=atof(getArg(argc,argv,"--lr","0.003"));
   QKNORM=hasArg(argc,argv,"--qk")?1:0;
+  LOOPK=atoi(getArg(argc,argv,"--loop","1"));
+  LOOP_HOM=atoi(getArg(argc,argv,"--loopa","600"));
+  MTPBETA=atof(getArg(argc,argv,"--mtp","0"));
+  IMTPBETA=atof(getArg(argc,argv,"--imtp","0"));
+  TEACH_ALPHA=atof(getArg(argc,argv,"--talpha","0.3"));
+  TEACH_TEMP=atof(getArg(argc,argv,"--ttemp","2"));
+  EMA_DECAY=atof(getArg(argc,argv,"--ema","0.999"));
+  SNAP_STEP=atoi(getArg(argc,argv,"--snapstep","600"));
+  { const char*tm=getArg(argc,argv,"--teach","");
+    if(!strcmp(tm,"ema")) TEACHMODE=1; else if(!strcmp(tm,"born")) TEACHMODE=2; else if(!strcmp(tm,"snap")) TEACHMODE=3;
+    else if(tm[0]){ printf("bad --teach %s\n",tm); return 1; } }
+  if(LOOPK<1||LOOPK>4){ printf("bad --loop\n"); return 1; }
+  if(LOOPK>1 && (MTPBETA>0||IMTPBETA>0||TEACHMODE)){ printf("combo loop+aux unsupported this wave\n"); return 1; }
   const char*outPath=getArg(argc,argv,"--out","receipt.json");
   const char*binOut=getArg(argc,argv,"--bin-out","");
   double *W=dalloc(NPARAM);
   if(strcmp(init,"warm")==0){ if(loadWarm(warmPath,W)!=0){ printf("warm load FAIL %s\n",warmPath); return 1; } }
   else freshInit(W,(uint32_t)seed);
+  if(IMTPBETA>0){ W2G=dalloc(NPARAM2); Rng r2={777}; for(int i=0;i<NPARAM2;i++) W2G[i]=rng_next(&r2)*0.04-0.02; PROC_BYTES187+=NPARAM2*8; }
+  if(TEACHMODE){ WtG=dalloc(NPARAM); PROC_BYTES187+=(long long)NPARAM*8;
+    if(TEACHMODE==2){ if(loadWarm(warmPath,WtG)!=0){ printf("teacher warm load FAIL\n"); return 1; } }
+    else memcpy(WtG,W,(size_t)NPARAM*sizeof(double)); }
+  if(LOOPK>1) LOOPA_CUR=0.0;
+  printf("loopK=%d mtpB=%g imtpB=%g teachMode=%d procBytes=%lld\n",LOOPK,MTPBETA,IMTPBETA,TEACHMODE,PROC_BYTES187); fflush(stdout);
   if(NPARAM!=100032){ printf("NPARAM!=100032\n"); return 1; }
   Item *set44=malloc(sizeof(Item)*60), *set55=malloc(sizeof(Item)*60), *setT=malloc(sizeof(Item)*60), *setT50=malloc(sizeof(Item)*50);
   // traj snap helper data (function-like inline)
   double alpha0[16]; alphaVec(0,homsteps,pos,alpha0); memcpy(ALPHA,alpha0,sizeof(ALPHA));
   armSetBin(arm,4,30,4242,set44); armSetBin(arm,5,30,4242,set55);
-  int s0_44=exactOnSet(W,set44,30), s0_55=exactOnSet(W,set55,30);
+  int s0_44=exactEval(W,set44,30), s0_55=exactEval(W,set55,30);
   printf("step0 snap own44=%d/30 own55=%d/30\n",s0_44,s0_55); fflush(stdout);
   char trajBuf[8192]; int trajLen=0;
   trajLen+=snprintf(trajBuf+trajLen,sizeof(trajBuf)-trajLen,"{\"step\":0,\"ownBin44_30\":%d,\"ownBin55_30\":%d}",s0_44,s0_55);
   Rng rng={(uint32_t)seed};
   double *gAcc=dalloc(NPARAM), *gi=dalloc(NPARAM);
+  double *g2Acc=NULL,*g2All=NULL,*m2A=NULL,*v2A=NULL;
+  if(IMTPBETA>0){ g2Acc=dalloc(NPARAM2); g2All=dalloc((size_t)bs*NPARAM2); m2A=dalloc(NPARAM2); v2A=dalloc(NPARAM2); }
   Item *batchItems=malloc(sizeof(Item)*(size_t)bs); double *gAll=dalloc((size_t)bs*NPARAM); double *losses=dalloc((size_t)bs);
   double firstLoss=0; int haveFirst=0;
   double lossTrace[64]; int nTrace=0;
@@ -947,7 +1473,10 @@ static int train_main(int argc,char**argv){
   int isMark=0; // doc177 marks-q100: snap own44/own55 every 100 steps for trajectory fits (eval read-only, no training-state mutation)
   for(int step=1;step<=steps;step++){
     alphaVec(step,homsteps,pos,ALPHA);
+    LOOPA_CUR = LOOP_HOM>0 ? ((double)step/(double)LOOP_HOM<1.0?(double)step/(double)LOOP_HOM:1.0) : 1.0;
+    if(TEACHMODE==3 && step==SNAP_STEP) memcpy(WtG,W,(size_t)NPARAM*sizeof(double));
     zeroGrad(gAcc);
+    if(IMTPBETA>0) memset(g2Acc,0,(size_t)NPARAM2*sizeof(double));
     double batchLoss=0;
     double _tfb=nowSec();
     for(int b=0;b<bs;b++) drawAllT(&rng, nArms?armsList[b%nArms]:arm, &batchItems[b]);
@@ -956,9 +1485,16 @@ static int train_main(int argc,char**argv){
       int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&batchItems[b],ids,lp,lt,&S,&pl,&np);
       double *gi_b=gAll+(size_t)b*NPARAM;
       zeroGrad(gi_b);
-      losses[b]=lossGrad(W,ids,S,lp,lt,np,gi_b);
+      double *teachBuf=NULL;
+      if(TEACHMODE){
+        FwdCache fct; memset(&fct,0,sizeof(fct)); forwardAll(WtG,ids,S,&fct);
+        teachBuf=dalloc((size_t)S*V); memcpy(teachBuf,fct.logits,(size_t)S*V*sizeof(double)); freeFwd(&fct);
+      }
+      losses[b]=lossGradG(W,ids,S,lp,lt,np,gi_b, IMTPBETA>0?(g2All+(size_t)b*NPARAM2):NULL, teachBuf);
+      free(teachBuf);
     }
     for(int b=0;b<bs;b++){ batchLoss+=losses[b]/bs; double *gi_b=gAll+(size_t)b*NPARAM; for(int i=0;i<NPARAM;i++) gAcc[i]+=gi_b[i]/bs; }
+    if(IMTPBETA>0){ for(int b=0;b<bs;b++){ double *g2_b=g2All+(size_t)b*NPARAM2; for(int i=0;i<NPARAM2;i++) g2Acc[i]+=g2_b[i]/bs; } }
     PROF_FB+=nowSec()-_tfb;
     if(step==1){ firstLoss=batchLoss; haveFirst=1; }
     clipGrad(gAcc);
@@ -967,29 +1503,38 @@ static int train_main(int argc,char**argv){
     else if(strcmp(opt,"lion")==0) lionAll(gAcc,step,lr,W);
     else adamAll(gAcc,step,lr,W);
     PROF_OPT+=nowSec()-_to;
+    if(TEACHMODE==1){ for(int i=0;i<NPARAM;i++) WtG[i]=EMA_DECAY*WtG[i]+(1.0-EMA_DECAY)*W[i]; }
+    if(IMTPBETA>0){
+      double b1c=1.0-pow(0.9,step), b2c=1.0-pow(0.999,step);
+      for(int i=0;i<NPARAM2;i++){
+        m2A[i]=0.9*m2A[i]+0.1*g2Acc[i]; v2A[i]=0.999*v2A[i]+0.001*g2Acc[i]*g2Acc[i];
+        W2G[i]-=lr*(m2A[i]/b1c)/(sqrt(v2A[i]/b2c)+1e-8);
+      }
+    }
     if(step%100==0){ if(nTrace<64) lossTrace[nTrace++]=batchLoss; printf("step %d/%d loss %.4f\n",step,steps,batchLoss); fflush(stdout); }
     isMark = (step%100==0);
     if(isMark){
       armSetBin(arm,4,30,4242,set44); armSetBin(arm,5,30,4242,set55);
-      int a=exactOnSet(W,set44,30), b55=exactOnSet(W,set55,30);
+      int a=exactEval(W,set44,30), b55=exactEval(W,set55,30);
       trajLen+=snprintf(trajBuf+trajLen,sizeof(trajBuf)-trajLen,",{\"step\":%d,\"ownBin44_30\":%d,\"ownBin55_30\":%d}",step,a,b55);
       printf("mark snap step=%d own44=%d own55=%d\n",step,a,b55); fflush(stdout);
     }
   }
   double trainSec=(nowSec()-t0w);
   alphaVec(steps,homsteps,pos,ALPHA);
+  LOOPA_CUR=1.0;
   armSetBin(arm,4,30,4242,set44); armSetBin(arm,5,30,4242,set55);
   Item *fresh60=malloc(sizeof(Item)*60); armSetBin(arm,4,60,2026,fresh60);
   armSetTern(arm,60,2026,setT); armSetTern(arm,50,888001,setT50);
-  int f44=exactOnSet(W,set44,30), f55=exactOnSet(W,set55,30), fFresh=exactOnSet(W,fresh60,60), fTern=exactOnSet(W,setT,60);
-  double tf44=tfOnSet(W,fresh60,60), tfT=tfOnSet(W,setT50,50);
+  int f44=exactEval(W,set44,30), f55=exactEval(W,set55,30), fFresh=exactEval(W,fresh60,60), fTern=exactEval(W,setT,60);
+  double tf44=tfEval(W,fresh60,60), tfT=tfEval(W,setT50,50);
   double tl=0; int tn=0;
   for(int i=0;i<60;i++){ tl+=strlen(fresh60[i].target); tn++; }
   for(int i=0;i<60;i++){ tl+=strlen(setT[i].target); tn++; }
   double meanTgt=tl/tn;
   // doc172: per-format fresh44 evals (joint arms: competence per teacher format, same n=60 seed2026 sets)
   int byArmFresh[4]; const char* byArmNames[4];
-  for(int a=0;a<nArms;a++){ Item tmp60[60]; armSetBin(armsList[a],4,60,2026,tmp60); byArmFresh[a]=exactOnSet(W,tmp60,60); byArmNames[a]=armsList[a]; }
+  for(int a=0;a<nArms;a++){ Item tmp60[60]; armSetBin(armsList[a],4,60,2026,tmp60); byArmFresh[a]=exactEval(W,tmp60,60); byArmNames[a]=armsList[a]; }
   if(binOut && binOut[0]) writeBinF32(binOut,W);
   FILE*rf=fopen(outPath,"w");
   if(rf){
@@ -997,8 +1542,8 @@ static int train_main(int argc,char**argv){
     for(int i=0;i<nTrace;i++) fprintf(rf,"%s%.4f",i?",":"",lossTrace[i]);
     fprintf(rf,"],\"trainSec\":%.1f,\"profile\":{\"fbSec\":%.3f,\"polarSec\":%.3f,\"optSec\":%.3f},\"trajMarks\":[%s],\"final\":{\"ownBin44_30\":%d,\"ownBin55_30\":%d,\"ownBin44fresh60\":%d,\"ownTern60\":%d,\"tfBin44fresh60\":%.4f,\"tfTern50\":%.4f,\"meanTargetLen\":%.2f,\"byArmFresh44\":{",trainSec,PROF_FB,PROF_POLAR,PROF_OPT,trajBuf,f44,f55,fFresh,fTern,tf44,tfT,meanTgt);
     for(int a=0;a<nArms;a++) fprintf(rf,"%s\"%s\":%d",a?",":"",byArmNames[a],byArmFresh[a]);
-    fprintf(rf,"}},\"ledger\":{\"trainableParams\":%d,\"dtype\":\"float64\",\"streams\":\"JS-LCG\",\"polar\":\"jacobi-rank-truncated\",\"impl\":\"hr166-c\"}}",
-      NPARAM);
+    fprintf(rf,"}},\"ledger\":{\"trainableParams\":%d,\"dtype\":\"float64\",\"streams\":\"JS-LCG\",\"polar\":\"jacobi-rank-truncated\",\"impl\":\"hr166-c\",\"loopK\":%d,\"loopA\":%.3f,\"mtpBeta\":%g,\"imtpBeta\":%g,\"teachMode\":%d,\"teachAlpha\":%g,\"procBytes\":%lld}}",
+      NPARAM,LOOPK,LOOPA_CUR,MTPBETA,IMTPBETA,TEACHMODE,TEACH_ALPHA,PROC_BYTES187);
     fclose(rf);
   }
   printf("{\"arm\":\"%s\",\"pos\":\"%s\",\"opt\":\"%s\",\"final\":{\"ownBin44_30\":%d,\"ownBin55_30\":%d,\"ownBin44fresh60\":%d,\"ownTern60\":%d,\"tfBin44fresh60\":%.4f,\"tfTern50\":%.4f},\"trainSec\":%.1f}\n",arm,pos,opt,f44,f55,fFresh,fTern,tf44,tfT,trainSec);
@@ -1014,6 +1559,7 @@ int main(int argc,char**argv){
   init_opt_state();
   if(argc<2) return train_main(argc,argv);
   const char*mode=argv[1];
+  if(strcmp(mode,"eval")==0) return eval_main(argc-1,argv+1);
   if(strcmp(mode,"test-counts")==0) return test_counts();
   if(strcmp(mode,"test-fixture")==0) return test_fixture(argc>2?argv[2]:"hr166-warm-mega9201.bin", argc>3?argv[3]:"fixture-dump.txt");
   if(strcmp(mode,"test-accum")==0) return test_accum(argc>2?argv[2]:"hr166-warm-mega9201.bin");

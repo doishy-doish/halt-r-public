@@ -966,6 +966,7 @@ static void polarJacobiTallWarm(const double*Xin,int m,int n,double*out,double*V
 }
 // ---- derived spectral filter (doc187 rung4 fits, HR194): polar gains 1 -> phi(sigma)=sigma/(a*sigma^b+mu) per matrix (specIdx-keyed, measured on grad blocks mega9201 batch16). Downstream NorMuon row-norm + RMS rescale unchanged (absolute scale cancels). Cold Jacobi only.
 static int FILTMODE=0;
+static double FILTSIGDIV=1.0; // doc189 filt v2: divide momentum sigma by this inside phi (fits measured on grad sigma; mom ~20x grad)
 static int TEACH_HOLD=0;
 static void filtFit(int specIdx,double*fa,double*fb,double*fmu){
   switch(specIdx){
@@ -1013,7 +1014,8 @@ static void filtJacobiTall(const double*Xin,int m,int n,double*out,double fa,dou
     double tol=smax*1e-12;
     for(int j=0;j<n;j++){
       if(sig[j]<=tol) continue;
-      double phi=sig[j]/(fa*pow(sig[j],fb)+fmu);
+      double sg=sig[j]/FILTSIGDIV;
+      double phi=sg/(fa*pow(sg,fb)+fmu);
       if(!(phi>0)) continue;
       double cf=phi/sig[j];
       const double* restrict b=BC+j*m; const double* restrict v=VC+j*n;
@@ -1495,6 +1497,8 @@ static int train_main(int argc,char**argv){
   const char*pos=getArg(argc,argv,"--pos","stag");
   const char*opt=getArg(argc,argv,"--opt","normon");
   FILTMODE = !strcmp(opt,"filt");
+  FILTSIGDIV=atof(getArg(argc,argv,"--filtscale","1"));
+  if(!(FILTSIGDIV>0)){ printf("bad --filtscale\n"); return 1; }
   const char*init=getArg(argc,argv,"--init","warm");
   const char*warmPath=getArg(argc,argv,"--warm","hr166-warm-mega9201.bin");
   int seed=atoi(getArg(argc,argv,"--seed","9201"));

@@ -409,38 +409,43 @@ static void polarCubic(const double*Xin,int rows0,int cols0,double*out){
 // ---- Jacobi SVD polar (rank-truncated; same math object as cubic, ~20x fewer flops) ----
 // One-sided Jacobi orthogonalization on the tall orientation, then P = sum_{sigma_j > smax*1e-12} u_j v_j^T.
 static void polarJacobiTall(const double*Xin,int m,int n,double*out){
-  double *B=dalloc((size_t)m*n); memcpy(B,Xin,(size_t)m*n*sizeof(double));
-  double *Vv=dalloc((size_t)n*n); for(int i=0;i<n*n;i++) Vv[i]=0; for(int i=0;i<n;i++) Vv[i*n+i]=1.0;
-  for(int sweep=0;sweep<30;sweep++){
+  // Column-major work copies BC (n cols x m) and VC (n cols x n): contiguous dots/rotations.
+  double *BC=dalloc((size_t)m*n), *VC=dalloc((size_t)n*n);
+  for(int j=0;j<n;j++){ for(int i=0;i<m;i++) BC[j*m+i]=Xin[i*n+j]; }
+  for(int i=0;i<n*n;i++) VC[i]=0; for(int j=0;j<n;j++) VC[j*n+j]=1.0;
+  for(int sweep=0;sweep<20;sweep++){
     double maxOff=0;
     for(int p=0;p<n;p++) for(int q=p+1;q<n;q++){
+      const double* restrict bp=BC+p*m; const double* restrict bq=BC+q*m;
       double alpha=0,beta=0,gamma=0;
-      for(int i=0;i<m;i++){ double bp=B[i*n+p], bq=B[i*n+q]; alpha+=bp*bp; beta+=bq*bq; gamma+=bp*bq; }
+      for(int i=0;i<m;i++){ double xp=bp[i], xq=bq[i]; alpha+=xp*xp; beta+=xq*xq; gamma+=xp*xq; }
       if(alpha==0||beta==0) continue;
-      double denom=sqrt(alpha*beta);
-      double ratio=fabs(gamma)/denom;
+      double ratio=fabs(gamma)/sqrt(alpha*beta);
       if(ratio>maxOff) maxOff=ratio;
-      if(ratio<1e-15) continue;
+      if(ratio<1e-13) continue;
       double tau=(beta-alpha)/(2*gamma);
       double t=(tau>=0?1.0:-1.0)/(fabs(tau)+sqrt(1+tau*tau));
       double cs=1.0/sqrt(1+t*t), sn=t*cs;
-      for(int i=0;i<m;i++){ double bp=B[i*n+p], bq=B[i*n+q]; B[i*n+p]=cs*bp-sn*bq; B[i*n+q]=sn*bp+cs*bq; }
-      for(int i=0;i<n;i++){ double vp=Vv[i*n+p], vq=Vv[i*n+q]; Vv[i*n+p]=cs*vp-sn*vq; Vv[i*n+q]=sn*vp+cs*vq; }
+      double* restrict wp=BC+p*m; double* restrict wq=BC+q*m;
+      for(int i=0;i<m;i++){ double xp=wp[i], xq=wq[i]; wp[i]=cs*xp-sn*xq; wq[i]=sn*xp+cs*xq; }
+      double* restrict vp=VC+p*n; double* restrict vq=VC+q*n;
+      for(int i=0;i<n;i++){ double xp=vp[i], xq=vq[i]; vp[i]=cs*xp-sn*xq; vq[i]=sn*xp+cs*xq; }
     }
-    if(maxOff<1e-14) break;
+    if(maxOff<1e-12) break;
   }
   double sig[512]; double smax=0;
-  for(int j=0;j<n;j++){ double s=0; for(int i=0;i<m;i++){ double b=B[i*n+j]; s+=b*b; } sig[j]=sqrt(s); if(sig[j]>smax) smax=sig[j]; }
+  for(int j=0;j<n;j++){ double s=0; const double* restrict b=BC+j*m; for(int i=0;i<m;i++) s+=b[i]*b[i]; sig[j]=sqrt(s); if(sig[j]>smax) smax=sig[j]; }
   for(int i=0;i<m*n;i++) out[i]=0;
   if(smax>0){
     double tol=smax*1e-12;
     for(int j=0;j<n;j++){
       if(sig[j]<=tol) continue;
       double inv=1.0/sig[j];
-      for(int i=0;i<m;i++){ double u=B[i*n+j]*inv; if(u==0) continue; for(int k=0;k<n;k++) out[i*n+k]+=u*Vv[k*n+j]; }
+      const double* restrict b=BC+j*m; const double* restrict v=VC+j*n;
+      for(int i=0;i<m;i++){ double u=b[i]*inv; if(u==0) continue; double* restrict o=out+i*n; for(int k=0;k<n;k++) o[k]+=u*v[k]; }
     }
   }
-  free(B); free(Vv);
+  free(BC); free(VC);
 }
 static void polarJacobi(const double*Xin,int rows0,int cols0,double*out){
   if(rows0>=cols0){ polarJacobiTall(Xin,rows0,cols0,out); return; }

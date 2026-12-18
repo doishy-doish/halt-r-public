@@ -3,7 +3,7 @@
  "created": "2026-12-18",
  "rule": "baseShas = sha256 BEFORE the listed changes. diffAwareCheck FAILs (THEATER) if a claimed-changed file still equals its base. After a change is proven by suite PASS on both lanes, roll baseShas forward to the proven shas (new manifest version).",
  "baseShas": {
-  "hr166-c-train.c": "4f745fc393d6f0739124aa943baf1b14228a66a9707a60607b40b9c5bf734dd7",
+  "hr166-c-train.c": "adfa74a7abf48ddb967e7088ce437ddd6bc661bb7df64e336667cfb58ba212d8",
   "hr166-c-parity.sh": "d42edc647811256046d100f07fb3cbf4b491bf8cb6b5bf18509f46ea9cea4e15",
   "hr166-cparity.yml": "477a6a0340807937ada388dc085ccfd82853007f47091a509bec8aeca8b0bf13",
   "hr166-c-compare.py": "b15414c4b06a114b53c90de15ffd4a4c84653e7d448c1b46336892802c8ba11d"
@@ -224,6 +224,27 @@
     "gradcheck",
     "accum",
     "counts"
+   ],
+   "baseRolled": "2026-12-18 after v16pool suite PASS both lanes (haltR run50385626003, duck run50385630442; tests=all7, diffaware PASS, compile fresh; receipts hr166-cparity-v16pool-{haltR,duck}.json)"
+  },
+  {
+   "id": "doc177-s3revert",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "model"
+   ],
+   "claimed": "REVERT doc177-s3buffer pools: same-job A/B (hr166-s3ab run50386230903, one runner Xeon 6975P AVX512) proved pools bit-exact (ndiffWords=0/100032 all arms, bin sha identical) but SLOWER fb (+0.4% adam, +1.1% lion, +2.9% normon) — pre-registered wall -10-25% FALSIFIED (Luna <10% falsifier also hit). Allocation was not the bottleneck (memset-on-acquire touches pages calloc skips). Restores exact pre-pool sha 4f745fc393d6 (v15lion-proven code). S3b poison canary cancelled (no pools to canary). Lossless class: info-lossless restore of proven sha. Reversal: reapply pools from doc177 record if a future alloc-bound regime appears.",
+   "testsRequired": [
+    "fixture",
+    "optstep",
+    "gradcheck",
+    "accum",
+    "counts",
+    "polar",
+    "streams"
    ],
    "baseRolled": null
   }

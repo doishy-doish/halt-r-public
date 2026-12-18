@@ -483,7 +483,7 @@ static void freshInit(double*W,uint32_t seed){
       int n=LENV[k];
       for(int i=0;i<n;i+=2){
         double u1=rng_next(&r); if(u1<=0) u1=1e-12; double u2=rng_next(&r);
-        double z1=sqrt(-2.0*log(u1))*cos(2*M_PI*u2), z2=sqrt(-2.0*log(u1))*sin(2*M_PI*u2);
+        double z1=sqrt(-2.0*log(u1))*cos(2*3.14159265358979323846*u2), z2=sqrt(-2.0*log(u1))*sin(2*3.14159265358979323846*u2);
         W[OFFV[k]+i]=0.02*z1; if(i+1<n) W[OFFV[k]+i+1]=0.02*z2;
       }
     }

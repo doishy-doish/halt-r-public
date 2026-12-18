@@ -10,7 +10,7 @@
 #   optstep   optimizer mirror end-to-end (1 JS trainC step, 111 sampled weights + checksum)
 set -u
 FAIL=0
-cc -O3 -march=native -fno-math-errno -std=c11 -Wall -o hr166c hr166-c-train.c -lm || { echo COMPILE-FAIL; exit 1; }
+cc -O3 -march=native -ffast-math -std=c11 -Wall -o hr166c hr166-c-train.c -lm || { echo COMPILE-FAIL; exit 1; }
 echo COMPILE-OK
 run() { echo "== $*"; "$@" || FAIL=1; }
 run ./hr166c test-counts

@@ -964,6 +964,72 @@ static void polarJacobiTallWarm(const double*Xin,int m,int n,double*out,double*V
   }
   free(BC); free(VC);
 }
+// ---- derived spectral filter (doc187 rung4 fits, HR194): polar gains 1 -> phi(sigma)=sigma/(a*sigma^b+mu) per matrix (specIdx-keyed, measured on grad blocks mega9201 batch16). Downstream NorMuon row-norm + RMS rescale unchanged (absolute scale cancels). Cold Jacobi only.
+static int FILTMODE=0;
+static int TEACH_HOLD=0;
+static void filtFit(int specIdx,double*fa,double*fb,double*fmu){
+  switch(specIdx){
+    case 4: *fa=1.2095; *fb=1.421; *fmu=0.3592; break;
+    case 5: *fa=0.5196; *fb=1.936; *fmu=0.0561; break;
+    case 7: *fa=0.51477; *fb=1.967; *fmu=0.0545; break;
+    case 8: *fa=0.049353; *fb=1.062; *fmu=0.0106; break;
+    case 9: *fa=0.18591; *fb=1.319; *fmu=0.0254; break;
+    case 11: *fa=0.30897; *fb=1.753; *fmu=0.0751; break;
+    case 12: *fa=0.68171; *fb=1.841; *fmu=0.0122; break;
+    case 14: *fa=0.14425; *fb=1.221; *fmu=0.0132; break;
+    case 15: *fa=0.27282; *fb=1.994; *fmu=0.0063; break;
+    case 16: *fa=0.048136; *fb=0.556; *fmu=0.0083; break;
+    default: *fa=0.5; *fb=1.5; *fmu=0.05; break;
+  }
+}
+static void filtJacobiTall(const double*Xin,int m,int n,double*out,double fa,double fb,double fmu){
+  double *BC=dalloc((size_t)m*n), *VC=dalloc((size_t)n*n);
+  for(int j=0;j<n;j++){ for(int i=0;i<m;i++) BC[j*m+i]=Xin[i*n+j]; }
+  for(int i=0;i<n*n;i++) VC[i]=0; for(int j=0;j<n;j++) VC[j*n+j]=1.0;
+  for(int sweep=0;sweep<20;sweep++){
+    double maxOff=0;
+    for(int p=0;p<n;p++) for(int q=p+1;q<n;q++){
+      const double* restrict bp=BC+p*m; const double* restrict bq=BC+q*m;
+      double alpha=0,beta=0,gamma=0;
+      for(int i=0;i<m;i++){ double xp=bp[i], xq=bq[i]; alpha+=xp*xp; beta+=xq*xq; gamma+=xp*xq; }
+      if(alpha==0||beta==0) continue;
+      double ratio=fabs(gamma)/sqrt(alpha*beta);
+      if(ratio>maxOff) maxOff=ratio;
+      if(ratio<1e-14) continue;
+      double tau=(beta-alpha)/(2*gamma);
+      double t=(tau>=0?1.0:-1.0)/(fabs(tau)+sqrt(1+tau*tau));
+      double cs=1.0/sqrt(1+t*t), sn=t*cs;
+      double* restrict wp=BC+p*m; double* restrict wq=BC+q*m;
+      for(int i=0;i<m;i++){ double xp=wp[i], xq=wq[i]; wp[i]=cs*xp-sn*xq; wq[i]=sn*xp+cs*xq; }
+      double* restrict vp=VC+p*n; double* restrict vq=VC+q*n;
+      for(int i=0;i<n;i++){ double xp=vp[i], xq=vq[i]; vp[i]=cs*xp-sn*xq; vq[i]=sn*xp+cs*xq; }
+    }
+    if(maxOff<1e-13) break;
+  }
+  double sig[512]; double smax=0;
+  for(int j=0;j<n;j++){ double s=0; const double* restrict b=BC+j*m; for(int i=0;i<m;i++) s+=b[i]*b[i]; sig[j]=sqrt(s); if(sig[j]>smax) smax=sig[j]; }
+  for(int i=0;i<m*n;i++) out[i]=0;
+  if(smax>0){
+    double tol=smax*1e-12;
+    for(int j=0;j<n;j++){
+      if(sig[j]<=tol) continue;
+      double phi=sig[j]/(fa*pow(sig[j],fb)+fmu);
+      if(!(phi>0)) continue;
+      double cf=phi/sig[j];
+      const double* restrict b=BC+j*m; const double* restrict v=VC+j*n;
+      for(int i=0;i<m;i++){ double u=b[i]*cf; if(u==0) continue; double* restrict o=out+i*n; for(int k=0;k<n;k++) o[k]+=u*v[k]; }
+    }
+  }
+  free(BC); free(VC);
+}
+static void filtJacobi(const double*Xin,int rows0,int cols0,double*out,double fa,double fb,double fmu){
+  if(rows0>=cols0){ filtJacobiTall(Xin,rows0,cols0,out,fa,fb,fmu); return; }
+  double *T=dalloc((size_t)rows0*cols0), *P=dalloc((size_t)rows0*cols0);
+  for(int i=0;i<rows0;i++) for(int j=0;j<cols0;j++) T[j*rows0+i]=Xin[i*cols0+j];
+  filtJacobiTall(T,cols0,rows0,P,fa,fb,fmu);
+  for(int i=0;i<rows0;i++) for(int j=0;j<cols0;j++) out[i*cols0+j]=P[j*rows0+i];
+  free(T); free(P);
+}
 static void polarWarm(int mi,const double*Xin,int rows0,int cols0,double*out){
   double *Vc=VCACHE[mi]; int useWarm=COLDPOLAR?0:VCINIT[mi];
   if(rows0>=cols0){ polarJacobiTallWarm(Xin,rows0,cols0,out,Vc,useWarm); VCINIT[mi]=1; return; }
@@ -1036,7 +1102,10 @@ static void normonStep(const double*g,int step,double lr,double*W){
     Mat *mt=&MATS[mi]; int nE=mt->rows*mt->cols;
     double *mom=dalloc(nE);
     for(int k=0;k<nE;k++){ int ix=mt->off+k; BUFs[ix]=0.95*BUFs[ix]+g[ix]; mom[k]=g[ix]+0.95*BUFs[ix]; }
-    double *O=dalloc(nE); polarWarm(mi,mom,mt->rows,mt->cols,O); free(mom);
+    double *O=dalloc(nE);
+    if(FILTMODE){ double fa,fb,fmu; filtFit(mt->specIdx,&fa,&fb,&fmu); filtJacobi(mom,mt->rows,mt->cols,O,fa,fb,fmu); }
+    else polarWarm(mi,mom,mt->rows,mt->cols,O);
+    free(mom);
     double *vr=VROW[mi];
     for(int i=0;i<mt->rows;i++){ double s=0; for(int j=0;j<mt->cols;j++){ double v=O[i*mt->cols+j]; s+=v*v; } vr[i]=0.95*vr[i]+0.05*(s/mt->cols); }
     double *U=dalloc(nE);
@@ -1425,6 +1494,7 @@ static int train_main(int argc,char**argv){
   printf("arms=%s wdigit=%g evalArm=%s\n", armsCsv[0]?armsCsv:"(single)", WDIGIT, arm); fflush(stdout);
   const char*pos=getArg(argc,argv,"--pos","stag");
   const char*opt=getArg(argc,argv,"--opt","normon");
+  FILTMODE = !strcmp(opt,"filt");
   const char*init=getArg(argc,argv,"--init","warm");
   const char*warmPath=getArg(argc,argv,"--warm","hr166-warm-mega9201.bin");
   int seed=atoi(getArg(argc,argv,"--seed","9201"));
@@ -1440,6 +1510,7 @@ static int train_main(int argc,char**argv){
   TEACH_ALPHA=atof(getArg(argc,argv,"--talpha","0.3"));
   TEACH_TEMP=atof(getArg(argc,argv,"--ttemp","2"));
   EMA_DECAY=atof(getArg(argc,argv,"--ema","0.999"));
+  TEACH_HOLD=atoi(getArg(argc,argv,"--teachhold","0"));
   SNAP_STEP=atoi(getArg(argc,argv,"--snapstep","600"));
   { const char*tm=getArg(argc,argv,"--teach","");
     if(!strcmp(tm,"ema")) TEACHMODE=1; else if(!strcmp(tm,"born")) TEACHMODE=2; else if(!strcmp(tm,"snap")) TEACHMODE=3;
@@ -1503,11 +1574,11 @@ static int train_main(int argc,char**argv){
     if(step==1){ firstLoss=batchLoss; haveFirst=1; }
     clipGrad(gAcc);
     double _to=nowSec();
-    if(strcmp(opt,"normon")==0) normonStep(gAcc,step,lr,W);
+    if(strcmp(opt,"normon")==0||strcmp(opt,"filt")==0) normonStep(gAcc,step,lr,W);
     else if(strcmp(opt,"lion")==0) lionAll(gAcc,step,lr,W);
     else adamAll(gAcc,step,lr,W);
     PROF_OPT+=nowSec()-_to;
-    if(TEACHMODE==1){ for(int i=0;i<NPARAM;i++) WtG[i]=EMA_DECAY*WtG[i]+(1.0-EMA_DECAY)*W[i]; }
+    if(TEACHMODE==1 && step>TEACH_HOLD){ for(int i=0;i<NPARAM;i++) WtG[i]=EMA_DECAY*WtG[i]+(1.0-EMA_DECAY)*W[i]; }
     if(IMTPBETA>0){
       double b1c=1.0-pow(0.9,step), b2c=1.0-pow(0.999,step);
       for(int i=0;i<NPARAM2;i++){

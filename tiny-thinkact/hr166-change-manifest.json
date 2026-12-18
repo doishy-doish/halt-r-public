@@ -151,6 +151,24 @@
     "gradcheck"
    ],
    "baseRolled": "2026-12-18 after v12cold suite PASS both lanes (haltR run50374302054 job success, duck run50374307188 job success)"
+  },
+  {
+   "id": "doc172-cold-default",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "optimizer"
+   ],
+   "claimed": "Cold polar becomes DEFAULT (COLDPOLAR=1; --warmpolar opts back to warm V-cache). Evidence: mt wave warm-polar stag arms 0/8 + v10probe pre-hooks 0/0/0 vs mt2 cold T1stagCold 18/11/29 (s9201) + 25/26/54 (s9202) recovery and mt3 joint cold stable 21-23/fresh45-46; wall-equal (cold 21.5s vs warm 22.2s T1stag 1500). Warm-start was tolerance-lossless per-step but trajectory-poisonous over 1500 steps — suite 1-step gates cannot see it (optstep step1 warm==cold identity). New standing lesson: optimizer changes need a 1500-step recovery arm in the gate set. Reversal: --warmpolar or COLDPOLAR=0.",
+   "testsRequired": [
+    "polar",
+    "optstep",
+    "fixture",
+    "gradcheck",
+    "accum"
+   ]
   }
  ]
 }

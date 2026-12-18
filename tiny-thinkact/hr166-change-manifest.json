@@ -170,6 +170,24 @@
     "accum"
    ],
    "baseRolled": "2026-12-18 after v13colddef suite PASS both lanes (haltR run50375282227 job success, duck run50375286474 job success)"
+  },
+  {
+   "id": "doc175-trigcache",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "model"
+   ],
+   "claimed": "Trig cache (doc147 C3, deferred since JS era; adopted now): forwardAll precomputes cos/sin(eff*THETA[j]) once per (pos,pair) into fc->tca/tsa [S*16] using the IDENTICAL eff expression; fwd (2 layers x H heads) and bwd loops (previously recomputing cos/sin 4x per (p,j) plus posSig 2x) now read the table. ALPHA-keyed per call (table built per forwardAll from current ALPHA — staggered schedule safe). Lossless class: trajectory-bit-exact (same cos() arguments, same values; enforcement = fixture+optstep goldens must pass unchanged). Reversal: inline cos/sin again.",
+   "testsRequired": [
+    "fixture",
+    "optstep",
+    "gradcheck",
+    "accum",
+    "counts"
+   ]
   }
  ]
 }

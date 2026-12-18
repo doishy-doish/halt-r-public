@@ -58,8 +58,6 @@ static double TEACH_ALPHA=0.3, TEACH_TEMP=2.0, EMA_DECAY=0.999;
 static double *WtG=NULL; static long long PROC_BYTES187=0;
 static int SNAP_STEP=600;
 static int flagsOff187(){ return LOOPK==1 && MTPBETA==0 && IMTPBETA==0 && TEACHMODE==0; }
-typedef struct { LayerCache lc[2]; double *xnF,*rF,*logits,*xout; } PassCache;
-static void itemToIds(const Item*it,int*ids,int*lossPos,int*lossTok,int*outS,int*outPLen,int*outNPos);
 
 static double *Wglob=NULL;
 
@@ -180,6 +178,10 @@ typedef struct {
   double *xFinal,*xnF,*rF,*logits;
   double *tca,*tsa; // doc175 trig cache: [S*16] cos/sin(eff*THETA[j]) per (pos,pair), layer-independent; identical expressions hoisted (bit-identical)
 } FwdCache;
+typedef struct { LayerCache lc[2]; double *xnF,*rF,*logits,*xout; } PassCache;
+static void itemToIds(const Item*it,int*ids,int*lossPos,int*lossTok,int*outS,int*outPLen,int*outNPos);
+static int exactOnSet(const double*W,Item*set,int n);
+static double tfOnSet(const double*W,Item*set,int n);
 static double *dalloc(size_t n){ double*p=(double*)calloc(n?n:1,sizeof(double)); if(!p){fprintf(stderr,"OOM\n"); exit(2);} return p; }
 static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){
   fc->S=S;
@@ -399,6 +401,7 @@ static void zeroGrad(double*g){ memset(g,0,(size_t)NPARAM*sizeof(double)); }
 static double* blocksBackwardG(const double*W,LayerCache*lc,const double*tca,const double*tsa,int S,double*dx_final,double*grad){
   double INV=1.0/sqrt((double)D);
   double *dx=dx_final;
+  for(int li=1;li>=0;li--){
     LayerCache *c=&lc[li]; int base=3+li*7;
     double *dmlp=dalloc((size_t)S*E); for(int i=0;i<S*E;i++) dmlp[i]=dx[i];
     double *dhid=dalloc((size_t)S*F);
@@ -484,6 +487,7 @@ static double* blocksBackwardG(const double*W,LayerCache*lc,const double*tca,con
 }
 static double* blocksForwardG(const double*W,double*x_in,LayerCache*lc,const double*tca,const double*tsa,int S){
   double *x=x_in;
+  for(int l=0;l<2;l++){
     LayerCache *c=&lc[l]; int base=3+l*7;
     c->xIn=x;
     c->r1=dalloc(S); c->xn=dalloc((size_t)S*E);

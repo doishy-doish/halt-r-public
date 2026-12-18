@@ -944,7 +944,7 @@ static int train_main(int argc,char**argv){
   double firstLoss=0; int haveFirst=0;
   double lossTrace[64]; int nTrace=0;
   double t0w=nowSec();
-  const int marks[]={300,600,1000,1500,2000,2500,3000};
+  int isMark=0; // doc177 marks-q100: snap own44/own55 every 100 steps for trajectory fits (eval read-only, no training-state mutation)
   for(int step=1;step<=steps;step++){
     alphaVec(step,homsteps,pos,ALPHA);
     zeroGrad(gAcc);
@@ -968,7 +968,7 @@ static int train_main(int argc,char**argv){
     else adamAll(gAcc,step,lr,W);
     PROF_OPT+=nowSec()-_to;
     if(step%100==0){ if(nTrace<64) lossTrace[nTrace++]=batchLoss; printf("step %d/%d loss %.4f\n",step,steps,batchLoss); fflush(stdout); }
-    int isMark=0; for(int m=0;m<7;m++) if(marks[m]==step) isMark=1;
+    isMark = (step%100==0);
     if(isMark){
       armSetBin(arm,4,30,4242,set44); armSetBin(arm,5,30,4242,set55);
       int a=exactOnSet(W,set44,30), b55=exactOnSet(W,set55,30);

@@ -460,6 +460,7 @@ static void polarJacobiTall(const double*Xin,int m,int n,double*out){
 static void polarJacobi(const double*Xin,int rows0,int cols0,double*out);
 static double *VCACHE[16];
 static int VCINIT[16];
+static int COLDPOLAR=0; // doc172 followup: 1 = ignore warm V cache every step (cold identity init, v3-style trajectory discriminator)
 static void polarJacobiTallWarm(const double*Xin,int m,int n,double*out,double*Vcache,int useWarm){
   double *BC=dalloc((size_t)m*n), *VC=dalloc((size_t)n*n);
   if(useWarm && Vcache){
@@ -505,7 +506,7 @@ static void polarJacobiTallWarm(const double*Xin,int m,int n,double*out,double*V
   free(BC); free(VC);
 }
 static void polarWarm(int mi,const double*Xin,int rows0,int cols0,double*out){
-  double *Vc=VCACHE[mi]; int useWarm=VCINIT[mi];
+  double *Vc=VCACHE[mi]; int useWarm=COLDPOLAR?0:VCINIT[mi];
   if(rows0>=cols0){ polarJacobiTallWarm(Xin,rows0,cols0,out,Vc,useWarm); VCINIT[mi]=1; return; }
   double *T=dalloc((size_t)rows0*cols0), *P=dalloc((size_t)rows0*cols0);
   for(int i=0;i<rows0;i++) for(int j=0;j<cols0;j++) T[j*rows0+i]=Xin[i*cols0+j];
@@ -903,6 +904,7 @@ static int train_main(int argc,char**argv){
       nArms++; p+=n; if(*p==',') p++; }
   }
   WDIGIT=atof(getArg(argc,argv,"--wdigit","1"));
+  COLDPOLAR=hasArg(argc,argv,"--coldpolar")?1:0;
   if(!(WDIGIT>0)){ printf("bad --wdigit\n"); return 1; }
   printf("arms=%s wdigit=%g evalArm=%s\n", armsCsv[0]?armsCsv:"(single)", WDIGIT, arm); fflush(stdout);
   const char*pos=getArg(argc,argv,"--pos","stag");
@@ -983,7 +985,7 @@ static int train_main(int argc,char**argv){
   if(binOut && binOut[0]) writeBinF32(binOut,W);
   FILE*rf=fopen(outPath,"w");
   if(rf){
-    fprintf(rf,"{\"seed\":%d,\"arm\":\"%s\",\"arms\":\"%s\",\"wdigit\":%g,\"pos\":\"%s\",\"opt\":\"%s\",\"init\":\"%s\",\"steps\":%d,\"homsteps\":%d,\"bs\":%d,\"lr\":%g,\"qk\":%s,\"draws\":%d,\"lossFirst\":%.4f,\"lossTrace100\":[",seed,arm,armsCsv,WDIGIT,pos,opt,init,steps,homsteps,bs,lr,QKNORM?"true":"false",steps*bs,haveFirst?firstLoss:0.0);
+    fprintf(rf,"{\"seed\":%d,\"arm\":\"%s\",\"arms\":\"%s\",\"wdigit\":%g,\"coldpolar\":%s,\"pos\":\"%s\",\"opt\":\"%s\",\"init\":\"%s\",\"steps\":%d,\"homsteps\":%d,\"bs\":%d,\"lr\":%g,\"qk\":%s,\"draws\":%d,\"lossFirst\":%.4f,\"lossTrace100\":[",seed,arm,armsCsv,WDIGIT,COLDPOLAR?"true":"false",pos,opt,init,steps,homsteps,bs,lr,QKNORM?"true":"false",steps*bs,haveFirst?firstLoss:0.0);
     for(int i=0;i<nTrace;i++) fprintf(rf,"%s%.4f",i?",":"",lossTrace[i]);
     fprintf(rf,"],\"trainSec\":%.1f,\"profile\":{\"fbSec\":%.3f,\"polarSec\":%.3f,\"optSec\":%.3f},\"trajMarks\":[%s],\"final\":{\"ownBin44_30\":%d,\"ownBin55_30\":%d,\"ownBin44fresh60\":%d,\"ownTern60\":%d,\"tfBin44fresh60\":%.4f,\"tfTern50\":%.4f,\"meanTargetLen\":%.2f,\"byArmFresh44\":{",trainSec,PROF_FB,PROF_POLAR,PROF_OPT,trajBuf,f44,f55,fFresh,fTern,tf44,tfT,meanTgt);
     for(int a=0;a<nArms;a++) fprintf(rf,"%s\"%s\":%d",a?",":"",byArmNames[a],byArmFresh[a]);

@@ -1,0 +1,62 @@
+name: HR166 C dose/wave (in-house C trainer, NO pip)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arm: T1, pos: id, opt: adam, init: warm, qk: "", seed: 9201, steps: 1500, hom: 600, lr: "0.001"}
+          - {arm: T1, pos: id, opt: normon, init: warm, qk: "", seed: 9201, steps: 1500, hom: 600, lr: "0.003"}
+          - {arm: T1, pos: sig, opt: adam, init: warm, qk: "", seed: 9201, steps: 1500, hom: 600, lr: "0.001"}
+          - {arm: T1, pos: sig, opt: normon, init: warm, qk: "", seed: 9201, steps: 1500, hom: 600, lr: "0.003"}
+          - {arm: T1, pos: stag, opt: adam, init: warm, qk: "", seed: 9201, steps: 1500, hom: 600, lr: "0.001"}
+          - {arm: T1, pos: stag, opt: normon, init: warm, qk: "", seed: 9201, steps: 1500, hom: 600, lr: "0.003"}
+          - {arm: T1, pos: stag, opt: normon, init: fresh, qk: "", seed: 9201, steps: 1500, hom: 600, lr: "0.003"}
+          - {arm: T1, pos: stag, opt: normon, init: warm, qk: "--qk", seed: 9201, steps: 1500, hom: 600, lr: "0.003"}
+          - {arm: T1, pos: stag, opt: normon, init: warm, qk: "", seed: 9202, steps: 1500, hom: 600, lr: "0.003"}
+          - {arm: T1, pos: stag, opt: normon, init: warm, qk: "", seed: 9201, steps: 3000, hom: 600, lr: "0.003"}
+          - {arm: T1, pos: stag, opt: normon, init: warm, qk: "", seed: 9201, steps: 1500, hom: 300, lr: "0.003"}
+          - {arm: T1, pos: stag, opt: normon, init: warm, qk: "", seed: 9201, steps: 1500, hom: 1200, lr: "0.003"}
+          - {arm: T2, pos: sig, opt: adam, init: warm, qk: "", seed: 9201, steps: 1500, hom: 600, lr: "0.001"}
+          - {arm: T2, pos: sig, opt: normon, init: warm, qk: "", seed: 9201, steps: 1500, hom: 600, lr: "0.003"}
+          - {arm: T2, pos: stag, opt: normon, init: warm, qk: "", seed: 9201, steps: 1500, hom: 600, lr: "0.003"}
+          - {arm: T2, pos: stag, opt: normon, init: warm, qk: "", seed: 9202, steps: 1500, hom: 600, lr: "0.003"}
+          - {arm: T3, pos: id, opt: normon, init: warm, qk: "", seed: 9201, steps: 1500, hom: 600, lr: "0.003"}
+          - {arm: T3, pos: sig, opt: adam, init: warm, qk: "", seed: 9201, steps: 1500, hom: 600, lr: "0.001"}
+          - {arm: T3, pos: sig, opt: normon, init: warm, qk: "", seed: 9201, steps: 1500, hom: 600, lr: "0.003"}
+          - {arm: T3, pos: stag, opt: normon, init: fresh, qk: "", seed: 9201, steps: 1500, hom: 600, lr: "0.003"}
+          - {arm: T3, pos: stag, opt: normon, init: warm, qk: "", seed: 9201, steps: 1500, hom: 600, lr: "0.003"}
+          - {arm: T3, pos: stag, opt: normon, init: warm, qk: "", seed: 9201, steps: 3000, hom: 600, lr: "0.003"}
+          - {arm: T3, pos: stag, opt: normon, init: warm, qk: "", seed: 9202, steps: 1500, hom: 600, lr: "0.003"}
+          - {arm: T3, pos: stag, opt: normon, init: warm, qk: "--qk", seed: 9201, steps: 1500, hom: 600, lr: "0.003"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O2 -std=c11 -Wall -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train arm
+        run: |
+          ./hr166c train --arm ${{ matrix.arm }} --pos ${{ matrix.pos }} --opt ${{ matrix.opt }} --init ${{ matrix.init }} ${{ matrix.qk }} --seed ${{ matrix.seed }} --steps ${{ matrix.steps }} --homsteps ${{ matrix.hom }} --lr ${{ matrix.lr }} --bin-out out.bin --out receipt.json
+          sha256sum out.bin > out.bin.sha256
+          cat receipt.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: receipt-hr166-${{ matrix.arm }}-${{ matrix.pos }}-${{ matrix.opt }}-${{ matrix.init }}${{ matrix.qk }}-s${{ matrix.seed }}-st${{ matrix.steps }}-hom${{ matrix.hom }}-${{ inputs.tag }}
+          path: |
+            receipt.json
+            out.bin
+            out.bin.sha256

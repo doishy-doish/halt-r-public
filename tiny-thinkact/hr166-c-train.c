@@ -341,7 +341,7 @@ static double lossGrad(const double*W,const int*ids,int S,const int*lossPos,cons
     double *dqn=dalloc((size_t)S*E), *dkn=dalloc((size_t)S*E);
     for(int p=0;p<S;p++){
       for(int h=0;h<H;h++) for(int j=0;j<D/2;j++){
-        double ca=fc->tca[p*16+j], sa=fc->tsa[p*16+j];
+        double ca=fc.tca[p*16+j], sa=fc.tsa[p*16+j];
         int b=(p*H+h)*D+2*j;
         double da=dqRo[b], db=dqRo[b+1];
         dqn[b]=da*ca+db*sa; dqn[b+1]=-da*sa+db*ca;

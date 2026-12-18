@@ -559,6 +559,14 @@ static void adamAll(const double*g,int step,double lr,double*W){
     W[i]-=lr*mh/(sqrt(vh)+1e-8);
   }
 }
+static void lionAll(const double*g,int step,double lr,double*W){ // doc176 S2: Lion sign update, state in mA; beta1=0.9 beta2=0.99 wd=0
+  (void)step;
+  for(int i=0;i<NPARAM;i++){
+    double c=0.9*mA[i]+0.1*g[i];
+    W[i]-=lr*(c>0?1.0:(c<0?-1.0:0.0));
+    mA[i]=0.99*mA[i]+0.01*g[i];
+  }
+}
 static void normonStep(const double*g,int step,double lr,double*W){
   adamNonHidden(g,step,lr,W);
   double bc=1.0-pow(0.95,step);
@@ -956,6 +964,7 @@ static int train_main(int argc,char**argv){
     clipGrad(gAcc);
     double _to=nowSec();
     if(strcmp(opt,"normon")==0) normonStep(gAcc,step,lr,W);
+    else if(strcmp(opt,"lion")==0) lionAll(gAcc,step,lr,W);
     else adamAll(gAcc,step,lr,W);
     PROF_OPT+=nowSec()-_to;
     if(step%100==0){ if(nTrace<64) lossTrace[nTrace++]=batchLoss; printf("step %d/%d loss %.4f\n",step,steps,batchLoss); fflush(stdout); }

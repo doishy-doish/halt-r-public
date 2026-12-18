@@ -17,6 +17,7 @@ def polar_svd(M):
 fix = json.load(open('hr166-parity-fixture.json'))
 model = TinyLM().double()
 model.load_bin('hr166-warm-mega9201.bin')
+assert model.p['tok.weight'].dtype == torch.float64, 'f64 required (run 50346273532 ran f32 via plain-dict .double())'
 model.eval()
 receipt = {'items': [], 'pass': True}
 FLAT = []
@@ -68,7 +69,7 @@ def ortho_resid(P):
     return float((G - torch.eye(G.shape[0], dtype=torch.float64)).norm())
 rec_t = ortho_resid(P_torch); rec_j = ortho_resid(P_js)
 receipt['polar'] = {'maxAbsDiffTorchVsJS': pdiff, 'orthoResidTorch': rec_t, 'orthoResidJS': rec_j,
-                    'pass': pdiff < 1e-8 and rec_t < 1e-10}
+                    'pass': pdiff < 1e-8 and rec_t < 1e-10 and rec_j < 1e-10}
 receipt['pass'] = receipt['pass'] and receipt['polar']['pass']
 print(receipt['polar'], flush=True)
 print('PARITY', 'PASS' if receipt['pass'] else 'FAIL', flush=True)

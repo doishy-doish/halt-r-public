@@ -3,7 +3,7 @@
  "created": "2026-12-18",
  "rule": "baseShas = sha256 BEFORE the listed changes. diffAwareCheck FAILs (THEATER) if a claimed-changed file still equals its base. After a change is proven by suite PASS on both lanes, roll baseShas forward to the proven shas (new manifest version).",
  "baseShas": {
-  "hr166-c-train.c": "0a596d1c83f4a5eb16d96e54b21e5ca08484145513125212743078da7c35dddc",
+  "hr166-c-train.c": "203dbb4d5c53cd7e576619bab6d00a3a623705fae0a03a243cfafb49ff964f36",
   "hr166-c-parity.sh": "d42edc647811256046d100f07fb3cbf4b491bf8cb6b5bf18509f46ea9cea4e15",
   "hr166-cparity.yml": "477a6a0340807937ada388dc085ccfd82853007f47091a509bec8aeca8b0bf13",
   "hr166-c-compare.py": "b15414c4b06a114b53c90de15ffd4a4c84653e7d448c1b46336892802c8ba11d"
@@ -308,7 +308,8 @@
     "accum",
     "streams",
     "polar"
-   ]
+   ],
+   "baseRolled": "2026-12-18 after v19filt suite PASS both lanes (haltR 50409471595, duck 50409474814; pass=true 7/7 fresh, diffaware PASS 0 problems) + succab 50409477795 (LT + finals identical 5/5 arms)"
   }
  ]
 }

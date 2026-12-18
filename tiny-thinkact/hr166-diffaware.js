@@ -61,11 +61,18 @@ async function diffAwareCheck(manifest) {
     theaterCount: problems.length,
   };
 }
-let manifest = null;
-try { manifest = JSON.parse(await readText("hr166-change-manifest.json")); }
-catch (e) { return { verdict: "FAIL", problems: ["manifest unreadable: " + String(e && e.message || e)], testsRequired: ALL }; }
-const out = await diffAwareCheck(manifest);
-out.manifestId = manifest.id || null;
-out.changes = (manifest.changes || []).map(c => ({ id: c.id, subsystems: c.subsystems, tests: c.testsRequired || null }));
-if (typeof process !== "undefined" && process && process.exit) { console.log(JSON.stringify(out, null, 1)); process.exit(out.verdict === "PASS" ? 0 : 1); }
-return out;
+async function main() {
+  let manifest = null;
+  try { manifest = JSON.parse(await readText("hr166-change-manifest.json")); }
+  catch (e) { return { verdict: "FAIL", problems: ["manifest unreadable: " + String(e && e.message || e)], testsRequired: ALL }; }
+  const out = await diffAwareCheck(manifest);
+  out.manifestId = manifest.id || null;
+  out.changes = (manifest.changes || []).map(c => ({ id: c.id, subsystems: c.subsystems, tests: c.testsRequired || null }));
+  return out;
+}
+const __result = await main();
+globalThis.__diffawareResult = __result;
+if (typeof process !== "undefined" && process && process.stdout && typeof process.exit === "function") {
+  console.log(JSON.stringify(__result, null, 1));
+  process.exit(__result.verdict === "PASS" ? 0 : 1);
+}

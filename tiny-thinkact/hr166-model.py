@@ -61,7 +61,9 @@ class TinyLM(torch.nn.Module):
         self.p = {}
         for name, o, i in self.SPEC:
             shape = (o,) if i is None else (o, i)
-            self.p[name] = torch.nn.Parameter(torch.zeros(shape))
+            # f64 at creation: plain-dict params are NOT traversed by Module.double()/_apply
+            # (parity run 50346273532 ran f32 despite .double() — logit diffs ~3e-05).
+            self.p[name] = torch.nn.Parameter(torch.zeros(shape, dtype=torch.float64))
         j = torch.arange(self.D // 2, dtype=torch.float64)
         self.register_buffer('thetaT', 10000.0 ** (-2 * j / self.D))  # [D/2] float64; cast in forward to param dtype
 
@@ -77,6 +79,7 @@ class TinyLM(torch.nn.Module):
                 shape = (o,) if i is None else (o, i)
                 self.p[name].copy_(torch.from_numpy(arr[off:off+n].reshape(shape).copy()))
                 off += n
+        assert self.p['tok.weight'].dtype == torch.float64, 'params must be f64 (plain dict: .double() does not traverse)'
         return self
 
     def _lin(self, x, name):

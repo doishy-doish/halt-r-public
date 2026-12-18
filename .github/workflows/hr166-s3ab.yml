@@ -1,0 +1,52 @@
+name: HR166 S3 same-job A/B (pool vs prepool bit-identity)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  ab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; lscpu | grep -E 'Model name|^CPU\(s\)' | head -3; grep -o 'avx512[a-z]*' /proc/cpuinfo | sort -u | head -3; grep -o 'avx2' /proc/cpuinfo | head -1
+      - name: Compile both binaries (same runner, same flags)
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-c-train-prepool.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o pool hr166-c-train.c -lm && echo POOL-OK
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o prepool hr166-c-train-prepool.c -lm && echo PREPOOL-OK
+      - name: A/B arms s9201 (adam, lion, normon)
+        run: |
+          for opt in adam lion normon; do
+            ./prepool train --arm T1 --opt $opt --lr 0.001 --pos stag --init warm --seed 9201 --steps 1500 --homsteps 600 --bin-out ${opt}-pre.bin --out ${opt}-pre.json > ${opt}-pre.log 2>&1
+            ./pool train --arm T1 --opt $opt --lr 0.001 --pos stag --init warm --seed 9201 --steps 1500 --homsteps 600 --bin-out ${opt}-pool.bin --out ${opt}-pool.json > ${opt}-pool.log 2>&1
+            echo "== $opt"; sha256sum ${opt}-pre.bin ${opt}-pool.bin
+          done
+          python3 - <<'PY'
+          import struct, json
+          for opt in ['adam','lion','normon']:
+              a=struct.unpack('<100032f', open(f'{opt}-pre.bin','rb').read())
+              b=struct.unpack('<100032f', open(f'{opt}-pool.bin','rb').read())
+              nd=sum(1 for x,y in zip(a,b) if x!=y); md=max((abs(x-y) for x,y in zip(a,b)), default=0)
+              ra=json.load(open(f'{opt}-pre.json')); rb=json.load(open(f'{opt}-pool.json'))
+              lt_same = ra['lossTrace100']==rb['lossTrace100']
+              print(f"{opt}: ndiffWords={nd}/100032 maxAbsDiff={md:.3e} lossTraceIdentical={lt_same} preFb={ra['profile']['fbSec']} poolFb={rb['profile']['fbSec']} preTrain={ra['trainSec']} poolTrain={rb['trainSec']}")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-s3ab-${{ inputs.tag }}
+          path: |
+            adam-pre.json
+            adam-pool.json
+            lion-pre.json
+            lion-pool.json
+            normon-pre.json
+            normon-pool.json

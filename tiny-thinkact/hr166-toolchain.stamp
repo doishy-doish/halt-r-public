@@ -1,2 +1,2 @@
-cc=system-gcc O3 march=native ffast-math std=c11
+cc=system-gcc O3 march=native ffast-math std=c11 omp lapack
 bump this file whenever compiler/flags change

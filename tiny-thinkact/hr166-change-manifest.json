@@ -48,6 +48,30 @@
     "optstep",
     "accum"
    ]
+  },
+  {
+   "id": "doc171-v8-omp-lapack",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c",
+    "hr166-c-parity.sh",
+    "hr166-cdose.yml",
+    "hr166-toolchain.stamp"
+   ],
+   "subsystems": [
+    "optimizer",
+    "build"
+   ],
+   "claimed": "Speed catch-up to torch (profile: polar 63% of NorMuon step, fb identical across arms; runner 4 threads, LAPACK links). (1) OpenMP item-parallel lossGrad in train loop with serial pre-drawn items and fixed-order serial reduction/accumulation = trajectory-bit-exact vs serial (same FP ops/order per item). (2) OpenMP matrix-parallel NorMuon polar (disjoint slices) = bit-exact per matrix. (3) LAPACK dgesdd thin-SVD truncated polar (tol smax*1e-12, same as Jacobi) replacing Jacobi in normonStep = tolerance-lossless, gated by test-polar (fixture maxdiff + rank13 resid sqrt51); Jacobi retained for tests + info!=0 fallback. Flags -fopenmp -llapack -lblas; toolchain stamp bumped (warm-cache key invalidates).",
+   "testsRequired": [
+    "counts",
+    "fixture",
+    "accum",
+    "polar",
+    "streams",
+    "gradcheck",
+    "optstep"
+   ]
   }
  ]
 }

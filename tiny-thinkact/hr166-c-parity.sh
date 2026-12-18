@@ -18,7 +18,7 @@ want() { case " $SEL " in *" $1 "*) return 0;; *) return 1;; esac; }
 if [ -n "${HR166C_BIN:-}" ] && [ -x "$HR166C_BIN" ]; then
   cp "$HR166C_BIN" hr166c; echo "COMPILE-SKIP-WARMCACHE ($HR166C_BIN)"; CMODE=warmcache
 else
-  cc -O3 -march=native -ffast-math -std=c11 -Wall -o hr166c hr166-c-train.c -lm || { echo COMPILE-FAIL; exit 1; }
+  cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm -llapack -lblas || { echo COMPILE-FAIL; exit 1; }
   echo COMPILE-OK; CMODE=fresh
 fi
 run() { echo "== $*"; "$@" || FAIL=1; }

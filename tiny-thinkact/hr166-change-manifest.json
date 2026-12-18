@@ -189,6 +189,23 @@
     "counts"
    ],
    "baseRolled": "2026-12-18 after v14trigfix PASS both lanes (haltR run50378349214; duck run50378877821 after 2 infra-503 checkout flakes 50378353356/50378521379, same staged bytes)"
+  },
+  {
+   "id": "doc176-lion",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "optimizer"
+   ],
+   "claimed": "Lion optimizer path (--opt lion): sign(beta1*m+(1-beta1)g) update, beta=(0.9,0.99), wd=0, state reuses mA (allocated by init_opt_state for all paths). Default paths (normon/adam) untouched — one-variable discipline. Lossless class: info-lossless for existing paths (new branch only executed on flag); lion correctness gated by wave loss-descent + suite structural tests (no lion golden; formula is 3 auditable lines).",
+   "testsRequired": [
+    "optstep",
+    "fixture",
+    "gradcheck",
+    "counts"
+   ]
   }
  ]
 }

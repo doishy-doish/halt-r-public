@@ -10,6 +10,9 @@
 #include <math.h>
 #include <stdint.h>
 #include <time.h>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 static const int E=64, H=2, D=32, F=170, V=13;
 static const char *VOCAB_STR = "\n+0123456789=";
@@ -448,6 +451,29 @@ static void polarJacobiTall(const double*Xin,int m,int n,double*out){
   }
   free(BC); free(VC);
 }
+// LAPACK polar (doc171): thin SVD via dgesdd_, truncate sigma <= smax*1e-12 (same tol as Jacobi).
+// Same math object (unique truncated polar), tolerance-lossless class; gated by test-polar.
+extern void dgesdd_(const char*,const int*,const int*,double*,const int*,double*,double*,const int*,double*,const int*,double*,int*,int*,int*);
+static void polarLapack(const double*Xin,int m,int n,double*out){
+  int kdim = m<n? m:n;
+  double *A=dalloc((size_t)m*n);
+  for(int i=0;i<m;i++) for(int j=0;j<n;j++) A[j*m+i]=Xin[i*n+j];
+  double *S=dalloc(kdim), *U=dalloc((size_t)m*kdim), *VT=dalloc((size_t)kdim*n);
+  int lwork=-1; double wkopt=0; int info=0;
+  dgesdd_("S",&m,&n,A,&m,S,U,&m,VT,&kdim,&wkopt,&lwork,NULL,&info);
+  lwork=(int)wkopt; if(lwork<1) lwork=1;
+  double *Wk=dalloc(lwork); int *iwk=(int*)calloc((size_t)8*kdim+16,sizeof(int));
+  dgesdd_("S",&m,&n,A,&m,S,U,&m,VT,&kdim,Wk,&lwork,iwk,&info);
+  if(info!=0){ free(A); free(S); free(U); free(VT); free(Wk); free(iwk); polarJacobi(Xin,m,n,out); return; }
+  double smax=S[0]; double tol=smax*1e-12;
+  for(int i=0;i<m*n;i++) out[i]=0;
+  for(int j=0;j<kdim;j++){
+    if(S[j]<=tol) continue;
+    const double* restrict u=U+(size_t)j*m; const double* restrict vt=VT+(size_t)j*n;
+    for(int i=0;i<m;i++){ double uu=u[i]; if(uu==0) continue; double* restrict o=out+i*n; for(int c=0;c<n;c++) o[c]+=uu*vt[c]; }
+  }
+  free(A); free(S); free(U); free(VT); free(Wk); free(iwk);
+}
 static void polarJacobi(const double*Xin,int rows0,int cols0,double*out){
   if(rows0>=cols0){ polarJacobiTall(Xin,rows0,cols0,out); return; }
   double *T=dalloc((size_t)rows0*cols0), *P=dalloc((size_t)rows0*cols0);
@@ -496,11 +522,12 @@ static void adamAll(const double*g,int step,double lr,double*W){
 static void normonStep(const double*g,int step,double lr,double*W){
   adamNonHidden(g,step,lr,W);
   double bc=1.0-pow(0.95,step);
+#pragma omp parallel for schedule(dynamic,1) reduction(+:PROF_POLAR)
   for(int mi=0;mi<NMATS;mi++){
     Mat *mt=&MATS[mi]; int nE=mt->rows*mt->cols;
     double *mom=dalloc(nE);
     for(int k=0;k<nE;k++){ int ix=mt->off+k; BUFs[ix]=0.95*BUFs[ix]+g[ix]; mom[k]=g[ix]+0.95*BUFs[ix]; }
-    double *O=dalloc(nE); double _tp=nowSec(); polarJacobi(mom,mt->rows,mt->cols,O); PROF_POLAR+=nowSec()-_tp; free(mom);
+    double *O=dalloc(nE); double _tp=nowSec(); polarLapack(mom,mt->rows,mt->cols,O); PROF_POLAR+=nowSec()-_tp; free(mom);
     double *vr=VROW[mi];
     for(int i=0;i<mt->rows;i++){ double s=0; for(int j=0;j<mt->cols;j++){ double v=O[i*mt->cols+j]; s+=v*v; } vr[i]=0.95*vr[i]+0.05*(s/mt->cols); }
     double *U=dalloc(nE);
@@ -850,6 +877,7 @@ static int train_main(int argc,char**argv){
   trajLen+=snprintf(trajBuf+trajLen,sizeof(trajBuf)-trajLen,"{\"step\":0,\"ownBin44_30\":%d,\"ownBin55_30\":%d}",s0_44,s0_55);
   Rng rng={(uint32_t)seed};
   double *gAcc=dalloc(NPARAM), *gi=dalloc(NPARAM);
+  Item *batchItems=malloc(sizeof(Item)*(size_t)bs); double *gAll=dalloc((size_t)bs*NPARAM); double *losses=dalloc((size_t)bs);
   double firstLoss=0; int haveFirst=0;
   double lossTrace[64]; int nTrace=0;
   clock_t t0=clock();
@@ -859,14 +887,15 @@ static int train_main(int argc,char**argv){
     zeroGrad(gAcc);
     double batchLoss=0;
     double _tfb=nowSec();
+    for(int b=0;b<bs;b++) drawAllT(&rng,arm,&batchItems[b]);
+#pragma omp parallel for schedule(static)
     for(int b=0;b<bs;b++){
-      Item it; drawAllT(&rng,arm,&it);
-      int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&it,ids,lp,lt,&S,&pl,&np);
-      zeroGrad(gi);
-      double l=lossGrad(W,ids,S,lp,lt,np,gi);
-      batchLoss+=l/bs;
-      for(int i=0;i<NPARAM;i++) gAcc[i]+=gi[i]/bs;
+      int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&batchItems[b],ids,lp,lt,&S,&pl,&np);
+      double *gi_b=gAll+(size_t)b*NPARAM;
+      zeroGrad(gi_b);
+      losses[b]=lossGrad(W,ids,S,lp,lt,np,gi_b);
     }
+    for(int b=0;b<bs;b++){ batchLoss+=losses[b]/bs; double *gi_b=gAll+(size_t)b*NPARAM; for(int i=0;i<NPARAM;i++) gAcc[i]+=gi_b[i]/bs; }
     PROF_FB+=nowSec()-_tfb;
     if(step==1){ firstLoss=batchLoss; haveFirst=1; }
     clipGrad(gAcc);

@@ -422,7 +422,7 @@ static void polarJacobiTall(const double*Xin,int m,int n,double*out){
       if(alpha==0||beta==0) continue;
       double ratio=fabs(gamma)/sqrt(alpha*beta);
       if(ratio>maxOff) maxOff=ratio;
-      if(ratio<1e-13) continue;
+      if(ratio<1e-14) continue;
       double tau=(beta-alpha)/(2*gamma);
       double t=(tau>=0?1.0:-1.0)/(fabs(tau)+sqrt(1+tau*tau));
       double cs=1.0/sqrt(1+t*t), sn=t*cs;
@@ -431,7 +431,7 @@ static void polarJacobiTall(const double*Xin,int m,int n,double*out){
       double* restrict vp=VC+p*n; double* restrict vq=VC+q*n;
       for(int i=0;i<n;i++){ double xp=vp[i], xq=vq[i]; vp[i]=cs*xp-sn*xq; vq[i]=sn*xp+cs*xq; }
     }
-    if(maxOff<1e-12) break;
+    if(maxOff<1e-13) break;
   }
   double sig[512]; double smax=0;
   for(int j=0;j<n;j++){ double s=0; const double* restrict b=BC+j*m; for(int i=0;i<m;i++) s+=b[i]*b[i]; sig[j]=sqrt(s); if(sig[j]>smax) smax=sig[j]; }

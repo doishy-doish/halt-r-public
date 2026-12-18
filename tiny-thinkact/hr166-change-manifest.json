@@ -288,6 +288,27 @@
     "polar"
    ],
    "baseRolled": "2026-12-18 after v19runall2 suite PASS both lanes (haltR 50404659402, duck 50404667356; all7 tests, diffaware PASS in-workflow, fresh compile)"
+  },
+  {
+   "id": "doc188-filt-teachhold",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "model",
+    "optimizer"
+   ],
+   "claimed": "Derived spectral filter --opt filt: polar gains replaced by phi(sigma)=sigma/(a*sigma^b+mu) per matrix using HR194 measured fits (specIdx-keyed); downstream NorMuon row-norm/RMS-rescale unchanged. --teachhold N: EMA teacher frozen until step>N. Defaults (normon, teachhold 0) = predecessor 0a596d1c code path (branch not taken). Lossless classes: filt L1 training-objective (new optimizer object, flag-off reversal); teachhold L1. Reversal: --opt normon / restore predecessor file.",
+   "testsRequired": [
+    "fixture",
+    "gradcheck",
+    "counts",
+    "optstep",
+    "accum",
+    "streams",
+    "polar"
+   ]
   }
  ]
 }

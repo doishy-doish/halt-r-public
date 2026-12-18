@@ -40,8 +40,8 @@ jobs:
           HR166C_BIN: ${{ steps.warmcache.outputs.cache-hit == 'true' && 'hr166c-cached' || '' }}
           TESTS_IN: ${{ inputs.tests }}
         run: |
-          if [ -z "$HR166C_BIN" ]; then sh hr166-c-parity.sh $TESTS_IN; else sh hr166-c-parity.sh $TESTS_IN; fi
-          if [ "$HR166C_BIN" != "" ] && [ -f hr166c ]; then cp hr166c hr166c-cached; fi
+          sh hr166-c-parity.sh $TESTS_IN
+          cp hr166c hr166c-cached
       - uses: actions/upload-artifact@v4
         if: always()
         with:

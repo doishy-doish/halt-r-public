@@ -1,0 +1,36 @@
+name: HR166 parity (torch f64 port vs JS oracle)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install torch CPU
+        run: |
+          pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.5.1
+          pip install --no-cache-dir numpy
+      - name: Stage files
+        run: cp tiny-thinkact/hr166-model.py tiny-thinkact/hr166-parity.py tiny-thinkact/hr166-parity-fixture.json tiny-thinkact/hr166-warm-mega9201.bin .
+      - name: py_compile
+        run: python -m py_compile hr166-model.py hr166-parity.py && echo COMPILE-OK
+      - name: Parity check
+        run: python hr166-parity.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-parity-${{ inputs.tag }}
+          path: |
+            receipt-hr166-parity.json

@@ -3,6 +3,7 @@
 // exact-length sequences, mean-of-item-mean-token CE, JS LCG streams (makeRng 1664525/1013904223),
 // staggered per-pair alpha RoPE, converged-cubic rank-truncated polar, NorMuon-hybrid / Adam.
 // No pip installs: cc -O2 -std=c11 hr166-c-train.c -lm.  (doc169; supersedes hr166-parity.py gate.)
+#define _POSIX_C_SOURCE 199309L
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -457,6 +458,8 @@ static void polarJacobi(const double*Xin,int rows0,int cols0,double*out){
 }
 
 // ---- optimizer state ----
+static double PROF_FB=0, PROF_POLAR=0, PROF_OPT=0;
+static double nowSec(void){ struct timespec ts; clock_gettime(CLOCK_MONOTONIC,&ts); return ts.tv_sec+ts.tv_nsec*1e-9; }
 typedef struct { int off, rows, cols, specIdx; } Mat;
 static Mat MATS[16]; static int NMATS=0;
 static uint8_t *ISHID=NULL;
@@ -497,7 +500,7 @@ static void normonStep(const double*g,int step,double lr,double*W){
     Mat *mt=&MATS[mi]; int nE=mt->rows*mt->cols;
     double *mom=dalloc(nE);
     for(int k=0;k<nE;k++){ int ix=mt->off+k; BUFs[ix]=0.95*BUFs[ix]+g[ix]; mom[k]=g[ix]+0.95*BUFs[ix]; }
-    double *O=dalloc(nE); polarJacobi(mom,mt->rows,mt->cols,O); free(mom);
+    double *O=dalloc(nE); double _tp=nowSec(); polarJacobi(mom,mt->rows,mt->cols,O); PROF_POLAR+=nowSec()-_tp; free(mom);
     double *vr=VROW[mi];
     for(int i=0;i<mt->rows;i++){ double s=0; for(int j=0;j<mt->cols;j++){ double v=O[i*mt->cols+j]; s+=v*v; } vr[i]=0.95*vr[i]+0.05*(s/mt->cols); }
     double *U=dalloc(nE);
@@ -855,6 +858,7 @@ static int train_main(int argc,char**argv){
     alphaVec(step,homsteps,pos,ALPHA);
     zeroGrad(gAcc);
     double batchLoss=0;
+    double _tfb=nowSec();
     for(int b=0;b<bs;b++){
       Item it; drawAllT(&rng,arm,&it);
       int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&it,ids,lp,lt,&S,&pl,&np);
@@ -863,10 +867,13 @@ static int train_main(int argc,char**argv){
       batchLoss+=l/bs;
       for(int i=0;i<NPARAM;i++) gAcc[i]+=gi[i]/bs;
     }
+    PROF_FB+=nowSec()-_tfb;
     if(step==1){ firstLoss=batchLoss; haveFirst=1; }
     clipGrad(gAcc);
+    double _to=nowSec();
     if(strcmp(opt,"normon")==0) normonStep(gAcc,step,lr,W);
     else adamAll(gAcc,step,lr,W);
+    PROF_OPT+=nowSec()-_to;
     if(step%100==0){ if(nTrace<64) lossTrace[nTrace++]=batchLoss; printf("step %d/%d loss %.4f\n",step,steps,batchLoss); fflush(stdout); }
     int isMark=0; for(int m=0;m<7;m++) if(marks[m]==step) isMark=1;
     if(isMark){
@@ -892,8 +899,8 @@ static int train_main(int argc,char**argv){
   if(rf){
     fprintf(rf,"{\"seed\":%d,\"arm\":\"%s\",\"pos\":\"%s\",\"opt\":\"%s\",\"init\":\"%s\",\"steps\":%d,\"homsteps\":%d,\"bs\":%d,\"lr\":%g,\"qk\":%s,\"draws\":%d,\"lossFirst\":%.4f,\"lossTrace100\":[",seed,arm,pos,opt,init,steps,homsteps,bs,lr,QKNORM?"true":"false",steps*bs,haveFirst?firstLoss:0.0);
     for(int i=0;i<nTrace;i++) fprintf(rf,"%s%.4f",i?",":"",lossTrace[i]);
-    fprintf(rf,"],\"trainSec\":%.1f,\"trajMarks\":[%s],\"final\":{\"ownBin44_30\":%d,\"ownBin55_30\":%d,\"ownBin44fresh60\":%d,\"ownTern60\":%d,\"tfBin44fresh60\":%.4f,\"tfTern50\":%.4f,\"meanTargetLen\":%.2f},\"ledger\":{\"trainableParams\":%d,\"dtype\":\"float64\",\"streams\":\"JS-LCG\",\"polar\":\"cubic-rank-truncated\",\"impl\":\"hr166-c\"}}",
-      trainSec,trajBuf,f44,f55,fFresh,fTern,tf44,tfT,meanTgt,NPARAM);
+    fprintf(rf,"],\"trainSec\":%.1f,\"profile\":{\"fbSec\":%.3f,\"polarSec\":%.3f,\"optSec\":%.3f},\"trajMarks\":[%s],\"final\":{\"ownBin44_30\":%d,\"ownBin55_30\":%d,\"ownBin44fresh60\":%d,\"ownTern60\":%d,\"tfBin44fresh60\":%.4f,\"tfTern50\":%.4f,\"meanTargetLen\":%.2f},\"ledger\":{\"trainableParams\":%d,\"dtype\":\"float64\",\"streams\":\"JS-LCG\",\"polar\":\"jacobi-rank-truncated\",\"impl\":\"hr166-c\"}}",
+      trainSec,PROF_FB,PROF_POLAR,PROF_OPT,trajBuf,f44,f55,fFresh,fTern,tf44,tfT,meanTgt,NPARAM);
     fclose(rf);
   }
   printf("{\"arm\":\"%s\",\"pos\":\"%s\",\"opt\":\"%s\",\"final\":{\"ownBin44_30\":%d,\"ownBin55_30\":%d,\"ownBin44fresh60\":%d,\"ownTern60\":%d,\"tfBin44fresh60\":%.4f,\"tfTern50\":%.4f},\"trainSec\":%.1f}\n",arm,pos,opt,f44,f55,fFresh,fTern,tf44,tfT,trainSec);

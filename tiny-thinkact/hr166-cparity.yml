@@ -22,7 +22,13 @@ jobs:
       - name: Stage files
         run: cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-c-compare.py tiny-thinkact/hr166-c-parity.sh tiny-thinkact/hr166-polar-fixture.bin tiny-thinkact/hr166-parity-fixture.json tiny-thinkact/hr166-warm-mega9201.bin tiny-thinkact/hr166-diffaware.js tiny-thinkact/hr166-change-manifest.json tiny-thinkact/hr166-cparity.yml .
       - name: Diff-aware gate (anti-theater; doc170)
-        run: node hr166-diffaware.js | tee diffaware-out.json
+        run: |
+          set +e
+          cp hr166-diffaware.js hr166-diffaware.mjs
+          node hr166-diffaware.mjs > diffaware-out.json
+          ec=$?
+          cat diffaware-out.json
+          if [ $ec -ne 0 ]; then echo "DIFFAWARE-FAIL ec=$ec"; exit 1; fi
       - name: Warm cache (exact-key by source sha; doc170)
         uses: actions/cache@v4
         id: warmcache

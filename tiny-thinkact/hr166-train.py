@@ -70,8 +70,15 @@ def alpha_vec(step, H, pos):
     return out
 
 def polar_svd(M):
+    # Minimal partial isometry (rank-truncated SVD) = JS converged-cubic polar object.
+    # Full SVD completion differs on rank-deficient blocks: blk.0 qkv momentum is rank<=13
+    # structurally (ln1 input = 13 token embeddings only; measured spectrum sigma12=0.035,
+    # sigma13~1e-8). Cubic leaves null dirs at 0; LAPACK SVD completes them arbitrarily.
     U, S, Vh = torch.linalg.svd(M, full_matrices=False)
-    return U @ Vh
+    if S.numel() == 0 or float(S[0]) == 0.0:
+        return torch.zeros_like(M)
+    r = int((S > S[0] * 1e-12).sum().item())
+    return U[:, :r] @ Vh[:r, :]
 
 class NorMuonOptim:
     """Mirrors hr160 trainC: manual Adam on non-hidden params; NorMuon on hidden matrices."""

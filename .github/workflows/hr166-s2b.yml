@@ -1,0 +1,42 @@
+name: HR166 Lion lr sweep (doc176 S2b)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {label: lion1e4, args: "--arm T1 --opt lion --lr 0.0001", seed: 9201}
+          - {label: lion1e4, args: "--arm T1 --opt lion --lr 0.0001", seed: 9202}
+          - {label: lion3e4, args: "--arm T1 --opt lion --lr 0.0003", seed: 9201}
+          - {label: lion3e4, args: "--arm T1 --opt lion --lr 0.0003", seed: 9202}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train arm
+        run: |
+          ./hr166c train ${{ matrix.args }} --pos stag --init warm --seed ${{ matrix.seed }} --steps 1500 --homsteps 600 --bin-out out.bin --out receipt.json
+          sha256sum out.bin > out.bin.sha256
+          cat receipt.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: s2b-${{ matrix.label }}-s${{ matrix.seed }}-${{ inputs.tag }}
+          path: |
+            receipt.json
+            out.bin
+            out.bin.sha256

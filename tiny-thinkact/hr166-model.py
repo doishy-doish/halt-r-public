@@ -59,11 +59,16 @@ class TinyLM(torch.nn.Module):
         self.qknorm = qknorm
         self.SPEC = spec(E, layers, H, F)
         self.p = {}
+        _plist = []
         for name, o, i in self.SPEC:
             shape = (o,) if i is None else (o, i)
-            # f64 at creation: plain-dict params are NOT traversed by Module.double()/_apply
-            # (parity run 50346273532 ran f32 despite .double() — logit diffs ~3e-05).
-            self.p[name] = torch.nn.Parameter(torch.zeros(shape, dtype=torch.float64))
+            # f64 at creation + REGISTRATION via ModuleList: plain-dict params are NOT
+            # traversed by Module.double()/.zero_grad()/.parameters() (parity v1 ran f32;
+            # v2 grads accumulated across items because zero_grad() was a no-op).
+            _plist.append(torch.nn.Parameter(torch.zeros(shape, dtype=torch.float64)))
+        self.param_names = [name for name, _, _ in self.SPEC]
+        self.p_list = torch.nn.ModuleList(_plist)
+        self.p = {name: self.p_list[i] for i, name in enumerate(self.param_names)}
         j = torch.arange(self.D // 2, dtype=torch.float64)
         self.register_buffer('thetaT', 10000.0 ** (-2 * j / self.D))  # [D/2] float64; cast in forward to param dtype
 

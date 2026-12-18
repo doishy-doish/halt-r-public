@@ -1,0 +1,34 @@
+{
+ "id": "hr166-change-manifest-v1",
+ "created": "2026-12-18",
+ "rule": "baseShas = sha256 BEFORE the listed changes. diffAwareCheck FAILs (THEATER) if a claimed-changed file still equals its base. After a change is proven by suite PASS on both lanes, roll baseShas forward to the proven shas (new manifest version).",
+ "baseShas": {
+  "hr166-c-train.c": "cd6b139d13258502256a06b2130560ae5b727acb588b0c74e97321e72877e55c",
+  "hr166-c-parity.sh": "d42edc647811256046d100f07fb3cbf4b491bf8cb6b5bf18509f46ea9cea4e15",
+  "hr166-cparity.yml": "477a6a0340807937ada388dc085ccfd82853007f47091a509bec8aeca8b0bf13",
+  "hr166-c-compare.py": "b15414c4b06a114b53c90de15ffd4a4c84653e7d448c1b46336892802c8ba11d"
+ },
+ "changes": [
+  {
+   "id": "doc170-v6-diffaware-warmcache-targeted",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-parity.sh",
+    "hr166-cparity.yml"
+   ],
+   "subsystems": [
+    "build"
+   ],
+   "claimed": "parity.sh gains targeted test selection + warm-cache compile skip; workflow gains actions/cache exact-key binary + diffaware step. Same 7 gates, same tolerances. Lossless class: tolerance-lossless (suite re-verifies goldens every run).",
+   "testsRequired": [
+    "counts",
+    "fixture",
+    "accum",
+    "polar",
+    "streams",
+    "gradcheck",
+    "optstep"
+   ]
+  }
+ ]
+}

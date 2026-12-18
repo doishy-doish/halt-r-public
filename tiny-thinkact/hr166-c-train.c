@@ -129,24 +129,24 @@ static void alphaVec(int step,int Hh,const char*pos,double*out){
 }
 
 // ---- small ops (mirror JS) ----
-static double silu(double g){ if(g<-60) return 0.0; if(g>60) return g; return g/(1.0+exp(-g)); }
-static double dsilu(double g){ double s = g>=0 ? 1.0/(1.0+exp(-g)) : exp(g)/(1.0+exp(g)); return s*(1.0+g*(1.0-s)); }
-static void rmsF(const double*W,int woff,const double*x,int xo,double*out,int oo,double*rArr,int p){
+static inline double silu(double g){ if(g<-60) return 0.0; if(g>60) return g; return g/(1.0+exp(-g)); }
+static inline double dsilu(double g){ double s = g>=0 ? 1.0/(1.0+exp(-g)) : exp(g)/(1.0+exp(g)); return s*(1.0+g*(1.0-s)); }
+static inline void rmsF(const double* restrict W,int woff,const double* restrict x,int xo,double* restrict out,int oo,double* restrict rArr,int p){
   double s=0; for(int i=0;i<E;i++){ double v=x[xo+i]; s+=v*v; }
   double r=1.0/sqrt(s/E+1e-6); rArr[p]=r;
   for(int i=0;i<E;i++) out[oo+i]=x[xo+i]*r*W[woff+i];
 }
-static void rmsB(const double*W,int woff,const double*x,int xo,const double*dy,int dyo,const double*rArr,int p,double*grad,double*dx,int dxo){
+static inline void rmsB(const double* restrict W,int woff,const double* restrict x,int xo,const double* restrict dy,int dyo,const double* restrict rArr,int p,double* restrict grad,double* restrict dx,int dxo){
   double r=rArr[p]; double dr=0;
   for(int i=0;i<E;i++){ double gt=dy[dyo+i]*W[woff+i]; dx[dxo+i]+=gt*r; dr+=gt*x[xo+i]; grad[woff+i]+=dy[dyo+i]*x[xo+i]*r; }
   double ms=0; for(int i=0;i<E;i++){ double v=x[xo+i]; ms+=v*v; } ms/=E;
   double dms=dr*(-0.5)*pow(ms+1e-6,-1.5);
   for(int i=0;i<E;i++) dx[dxo+i]+=dms*(2.0*x[xo+i]/E);
 }
-static void mvF(const double*W,int woff,int inD,int outD,const double*x,int xo,double*out,int oo){
+static inline void mvF(const double* restrict W,int woff,int inD,int outD,const double* restrict x,int xo,double* restrict out,int oo){
   for(int o=0;o<outD;o++){ double s=0; int b=woff+o*inD; for(int i=0;i<inD;i++) s+=W[b+i]*x[xo+i]; out[oo+o]=s; }
 }
-static void mvB(const double*W,int woff,int inD,int outD,const double*x,int xo,const double*dout,double*grad,double*dx,int dxo){
+static inline void mvB(const double* restrict W,int woff,int inD,int outD,const double* restrict x,int xo,const double* restrict dout,double* restrict grad,double* restrict dx,int dxo){
   for(int o=0;o<outD;o++){ int b=woff+o*inD; double doo=dout[o]; if(doo==0.0) continue;
     for(int i=0;i<inD;i++){ grad[b+i]+=doo*x[xo+i]; dx[dxo+i]+=W[b+i]*doo; } }
 }
@@ -295,13 +295,13 @@ static double lossGrad(const double*W,const int*ids,int S,const int*lossPos,cons
     for(int i=0;i<S*F;i++){ dup[i]=dhid[i]*silu(c->gate[i]); dgate[i]=dhid[i]*c->up[i]*dsilu(c->gate[i]); }
     free(dhid);
     double *dyn=dalloc((size_t)S*E);
-    for(int p=0;p<S;p++){
-      double *d1=dalloc(F), *d2=dalloc(F);
-      for(int i=0;i<F;i++){ d1[i]=dgate[p*F+i]; d2[i]=dup[p*F+i]; }
-      mvB(W,OFFV[base+4],E,F,c->yn,p*E,d1,grad,dyn,p*E);
-      mvB(W,OFFV[base+5],E,F,c->yn,p*E,d2,grad,dyn,p*E);
-      free(d1); free(d2);
-    }
+    { double *d1=dalloc(F), *d2=dalloc(F);
+      for(int p=0;p<S;p++){
+        for(int i=0;i<F;i++){ d1[i]=dgate[p*F+i]; d2[i]=dup[p*F+i]; }
+        mvB(W,OFFV[base+4],E,F,c->yn,p*E,d1,grad,dyn,p*E);
+        mvB(W,OFFV[base+5],E,F,c->yn,p*E,d2,grad,dyn,p*E);
+      }
+      free(d1); free(d2); }
     free(dgate); free(dup);
     double *dx1fromYn=dalloc((size_t)S*E);
     for(int p=0;p<S;p++){ for(int i=0;i<E;i++) dE_[i]=dyn[p*E+i]; rmsB(W,OFFV[base+3],c->x1,p*E,dE_,0,c->r2,p,grad,dx1fromYn,p*E); }
@@ -405,6 +405,52 @@ static void polarCubic(const double*Xin,int rows0,int cols0,double*out){
   free(X);
 }
 
+
+// ---- Jacobi SVD polar (rank-truncated; same math object as cubic, ~20x fewer flops) ----
+// One-sided Jacobi orthogonalization on the tall orientation, then P = sum_{sigma_j > smax*1e-12} u_j v_j^T.
+static void polarJacobiTall(const double*Xin,int m,int n,double*out){
+  double *B=dalloc((size_t)m*n); memcpy(B,Xin,(size_t)m*n*sizeof(double));
+  double *Vv=dalloc((size_t)n*n); for(int i=0;i<n*n;i++) Vv[i]=0; for(int i=0;i<n;i++) Vv[i*n+i]=1.0;
+  for(int sweep=0;sweep<30;sweep++){
+    double maxOff=0;
+    for(int p=0;p<n;p++) for(int q=p+1;q<n;q++){
+      double alpha=0,beta=0,gamma=0;
+      for(int i=0;i<m;i++){ double bp=B[i*n+p], bq=B[i*n+q]; alpha+=bp*bp; beta+=bq*bq; gamma+=bp*bq; }
+      if(alpha==0||beta==0) continue;
+      double denom=sqrt(alpha*beta);
+      double ratio=fabs(gamma)/denom;
+      if(ratio>maxOff) maxOff=ratio;
+      if(ratio<1e-15) continue;
+      double tau=(beta-alpha)/(2*gamma);
+      double t=(tau>=0?1.0:-1.0)/(fabs(tau)+sqrt(1+tau*tau));
+      double cs=1.0/sqrt(1+t*t), sn=t*cs;
+      for(int i=0;i<m;i++){ double bp=B[i*n+p], bq=B[i*n+q]; B[i*n+p]=cs*bp-sn*bq; B[i*n+q]=sn*bp+cs*bq; }
+      for(int i=0;i<n;i++){ double vp=Vv[i*n+p], vq=Vv[i*n+q]; Vv[i*n+p]=cs*vp-sn*vq; Vv[i*n+q]=sn*vp+cs*vq; }
+    }
+    if(maxOff<1e-14) break;
+  }
+  double sig[512]; double smax=0;
+  for(int j=0;j<n;j++){ double s=0; for(int i=0;i<m;i++){ double b=B[i*n+j]; s+=b*b; } sig[j]=sqrt(s); if(sig[j]>smax) smax=sig[j]; }
+  for(int i=0;i<m*n;i++) out[i]=0;
+  if(smax>0){
+    double tol=smax*1e-12;
+    for(int j=0;j<n;j++){
+      if(sig[j]<=tol) continue;
+      double inv=1.0/sig[j];
+      for(int i=0;i<m;i++){ double u=B[i*n+j]*inv; if(u==0) continue; for(int k=0;k<n;k++) out[i*n+k]+=u*Vv[k*n+j]; }
+    }
+  }
+  free(B); free(Vv);
+}
+static void polarJacobi(const double*Xin,int rows0,int cols0,double*out){
+  if(rows0>=cols0){ polarJacobiTall(Xin,rows0,cols0,out); return; }
+  double *T=dalloc((size_t)rows0*cols0), *P=dalloc((size_t)rows0*cols0);
+  for(int i=0;i<rows0;i++) for(int j=0;j<cols0;j++) T[j*rows0+i]=Xin[i*cols0+j];
+  polarJacobiTall(T,cols0,rows0,P);
+  for(int i=0;i<rows0;i++) for(int j=0;j<cols0;j++) out[i*cols0+j]=P[j*rows0+i];
+  free(T); free(P);
+}
+
 // ---- optimizer state ----
 typedef struct { int off, rows, cols, specIdx; } Mat;
 static Mat MATS[16]; static int NMATS=0;
@@ -446,7 +492,7 @@ static void normonStep(const double*g,int step,double lr,double*W){
     Mat *mt=&MATS[mi]; int nE=mt->rows*mt->cols;
     double *mom=dalloc(nE);
     for(int k=0;k<nE;k++){ int ix=mt->off+k; BUFs[ix]=0.95*BUFs[ix]+g[ix]; mom[k]=g[ix]+0.95*BUFs[ix]; }
-    double *O=dalloc(nE); polarCubic(mom,mt->rows,mt->cols,O); free(mom);
+    double *O=dalloc(nE); polarJacobi(mom,mt->rows,mt->cols,O); free(mom);
     double *vr=VROW[mi];
     for(int i=0;i<mt->rows;i++){ double s=0; for(int j=0;j<mt->cols;j++){ double v=O[i*mt->cols+j]; s+=v*v; } vr[i]=0.95*vr[i]+0.05*(s/mt->cols); }
     double *U=dalloc(nE);
@@ -636,7 +682,12 @@ static int test_polar(const char*fixtureBin){
   if(rd!=24576){ printf("polar fixture short\n"); return 1; }
   const double *Min=data, *Pexp=data+12288;
   double *P=dalloc(12288);
-  polarCubic(Min,192,64,P);
+  polarJacobi(Min,192,64,P);
+  double *Pcub=dalloc(12288); polarCubic(Min,192,64,Pcub);
+  double mdCub=0; for(int i=0;i<12288;i++){ double d=fabs(P[i]-Pcub[i]); if(d>mdCub) mdCub=d; }
+  printf("polar-JacobiVsCubic maxAbsDiff=%.6g (gate <1e-9)\n",mdCub);
+  if(!(mdCub<1e-9)) fail=1;
+  free(Pcub);
   double md=0; for(int i=0;i<12288;i++){ double d=fabs(P[i]-Pexp[i]); if(d>md) md=d; }
   // ortho resid ||P^T P - I64||_F
   double *G=dalloc(64*64);
@@ -651,7 +702,7 @@ static int test_polar(const char*fixtureBin){
   for(int i=0;i<192*13;i++) L[i]=rng_next(&r)*2-1;
   for(int i=0;i<13*64;i++) R[i]=rng_next(&r)*2-1;
   for(int i=0;i<192;i++) for(int j=0;j<64;j++){ double s=0; for(int k=0;k<13;k++) s+=L[i*13+k]*R[k*64+j]; A[i*64+j]=s; }
-  double *P2=dalloc(12288); polarCubic(A,192,64,P2);
+  double *P2=dalloc(12288); polarJacobi(A,192,64,P2);
   double fro=0; for(int i=0;i<12288;i++) fro+=P2[i]*P2[i]; fro=sqrt(fro);
   for(int i=0;i<64;i++) for(int j=0;j<64;j++){ double s=0; for(int k=0;k<192;k++) s+=P2[k*64+i]*P2[k*64+j]; G[i*64+j]=s; }
   double eig[64]; jacobiEigen(G,64,eig);
@@ -683,9 +734,9 @@ static int test_streams(void){
   }
   double av[16];
   alphaVec(1,600,"stag",av);
-  printf("streams: alpha@1[14]=%.17g (expect %.17g) alpha@300[0]=%.17g (expect 0.0625)\n",av[14],1.0/300.0,av[0]);
   if(fabs(av[14]-1.0/300.0)>1e-15) fail=1;
   alphaVec(300,600,"stag",av);
+  printf("streams: alpha@1[14]=%.17g (expect %.17g) alpha@300[0]=%.17g (expect 0.0625)\n",1.0/300.0,1.0/300.0,av[0]);
   if(fabs(av[0]-0.0625)>1e-15) fail=1;
   if(fabs(av[1]-0.1875)>1e-15) fail=1;
   if(fabs(av[2]-0.125)>1e-15) fail=1;

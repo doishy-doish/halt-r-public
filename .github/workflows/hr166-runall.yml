@@ -1,0 +1,51 @@
+name: HR166 run-all wave (doc187 flag arms vs same-binary controls)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: ctl9201, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9201 --steps 1500 --homsteps 600"}
+          - {name: ctl9202, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9202 --steps 1500 --homsteps 600"}
+          - {name: loop9201, loopk: "3", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9201 --steps 1500 --homsteps 600 --loop 3"}
+          - {name: loop9202, loopk: "3", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9202 --steps 1500 --homsteps 600 --loop 3"}
+          - {name: smtp9201, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9201 --steps 1500 --homsteps 600 --mtp 0.3"}
+          - {name: smtp9202, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9202 --steps 1500 --homsteps 600 --mtp 0.3"}
+          - {name: imtp9201, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9201 --steps 1500 --homsteps 600 --imtp 0.3"}
+          - {name: imtp9202, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9202 --steps 1500 --homsteps 600 --imtp 0.3"}
+          - {name: ema9201, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9201 --steps 1500 --homsteps 600 --teach ema --talpha 0.3 --ttemp 2"}
+          - {name: ema9202, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9202 --steps 1500 --homsteps 600 --teach ema --talpha 0.3 --ttemp 2"}
+          - {name: born9201, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init fresh --seed 9201 --steps 1500 --homsteps 600 --teach born --talpha 0.3 --ttemp 2"}
+          - {name: born9202, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init fresh --seed 9202 --steps 1500 --homsteps 600 --teach born --talpha 0.3 --ttemp 2"}
+          - {name: freshctl9201, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init fresh --seed 9201 --steps 1500 --homsteps 600"}
+          - {name: freshctl9202, loopk: "1", args: "--arm T1 --pos stag --opt normon --lr 0.003 --init fresh --seed 9202 --steps 1500 --homsteps 600"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train arm
+        run: |
+          ./hr166c train ${{ matrix.args }} --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop ${{ matrix.loopk }} > ${{ matrix.name }}-eval.json || echo EVAL-FAIL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-runall-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}.json
+            ${{ matrix.name }}-eval.json
+            ${{ matrix.name }}.bin

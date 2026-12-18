@@ -95,6 +95,22 @@
     "gradcheck",
     "optstep"
    ]
+  },
+  {
+   "id": "doc171-v10-wall-timers",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "model"
+   ],
+   "claimed": "Timer honesty only: trainSec now wall-clock (nowSec) not clock() thread-CPU sum; PROF_POLAR now wall time of the matrix-parallel polar region, not thread-time sum. No FP-semantics change. Lossless class: info-lossless.",
+   "testsRequired": [
+    "fixture",
+    "gradcheck",
+    "counts"
+   ]
   }
  ]
 }

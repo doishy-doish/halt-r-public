@@ -46,13 +46,14 @@ for item in fix['items']:
     model.zero_grad()
     loss.backward()
     flat_grad = torch.cat([model.p[name].grad.reshape(-1) for name, _ in FLAT])
-    gmax_scaled = 0.0
+    gmax_scaled = 0.0; gdetail = []
     for ix, fv in zip(fix['gcIdx'], item['gradSamples']):
         tv = float(flat_grad[ix])
         scaled = abs(tv - fv) / (1e-7 + 1e-4 * abs(fv))
         gmax_scaled = max(gmax_scaled, scaled)
+        gdetail.append({'idx': ix, 'torch': tv, 'js': fv, 'scaled': scaled})
     rec = {'name': item['name'], 'logitMaxAbsDiff': dlog, 'lossTorch': float(loss.item()), 'lossJS': item['loss'],
-           'lossAbsDiff': abs(float(loss.item()) - item['loss']), 'gradScaledMax': gmax_scaled,
+           'lossAbsDiff': abs(float(loss.item()) - item['loss']), 'gradScaledMax': gmax_scaled, 'gradSamplesDetail': gdetail,
            'logitsPass': dlog < 1e-9, 'lossPass': abs(float(loss.item()) - item['loss']) < 1e-9, 'gradPass': gmax_scaled < 1.0}
     rec['pass'] = rec['logitsPass'] and rec['lossPass'] and rec['gradPass']
     receipt['items'].append(rec)

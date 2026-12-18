@@ -460,7 +460,7 @@ static void polarJacobiTall(const double*Xin,int m,int n,double*out){
 static void polarJacobi(const double*Xin,int rows0,int cols0,double*out);
 static double *VCACHE[16];
 static int VCINIT[16];
-static int COLDPOLAR=0; // doc172 followup: 1 = ignore warm V cache every step (cold identity init, v3-style trajectory discriminator)
+static int COLDPOLAR=1; // doc172: DEFAULT COLD (warm V-cache poisoned stag recovery: 0/11 arms warm vs recovery cold, wall-equal). --warmpolar opts back in.
 static void polarJacobiTallWarm(const double*Xin,int m,int n,double*out,double*Vcache,int useWarm){
   double *BC=dalloc((size_t)m*n), *VC=dalloc((size_t)n*n);
   if(useWarm && Vcache){
@@ -904,7 +904,7 @@ static int train_main(int argc,char**argv){
       nArms++; p+=n; if(*p==',') p++; }
   }
   WDIGIT=atof(getArg(argc,argv,"--wdigit","1"));
-  COLDPOLAR=hasArg(argc,argv,"--coldpolar")?1:0;
+  COLDPOLAR=hasArg(argc,argv,"--warmpolar")?0:1;
   if(!(WDIGIT>0)){ printf("bad --wdigit\n"); return 1; }
   printf("arms=%s wdigit=%g evalArm=%s\n", armsCsv[0]?armsCsv:"(single)", WDIGIT, arm); fflush(stdout);
   const char*pos=getArg(argc,argv,"--pos","stag");

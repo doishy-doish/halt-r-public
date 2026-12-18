@@ -45,6 +45,8 @@ static void init_spec(void){
 static double THETA[16];
 static double ALPHA[16];
 static int QKNORM=0;
+static double WDIGIT=1.0; // doc172: per-position loss weight for digit tokens (ids 2..11); 1.0 = legacy uniform (bit-identical path)
+static inline double posWeight(int tok){ return (tok>=2&&tok<=11)?WDIGIT:1.0; }
 static double *Wglob=NULL;
 
 // ---- RNG (JS makeRng/makeRngObj exact) ----
@@ -254,30 +256,31 @@ static void freeFwd(FwdCache*fc){
 }
 static double lossOnly(const double*W,const int*ids,int S,const int*lossPos,const int*lossTok,int nPos){
   FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
-  double loss=0;
+  double loss=0, sumW=0;
   for(int k=0;k<nPos;k++){
-    int pos=lossPos[k], tok=lossTok[k]; double mx=-1e300;
+    int pos=lossPos[k], tok=lossTok[k]; double wk=posWeight(tok); sumW+=wk; double mx=-1e300;
     for(int t=0;t<V;t++) if(fc.logits[pos*V+t]>mx) mx=fc.logits[pos*V+t];
     double sum=0; for(int t=0;t<V;t++) sum+=exp(fc.logits[pos*V+t]-mx);
-    loss += -(fc.logits[pos*V+tok]-mx-log(sum));
+    loss += wk*(-(fc.logits[pos*V+tok]-mx-log(sum)));
   }
   freeFwd(&fc);
-  return loss/nPos;
+  return loss/sumW;
 }
 // gradOut: if accum==0 overwrite semantics are caller's via zeroGrad before; here always ADDS into gradOut
 // (caller zeroGrads first  the accumulation discipline is itself under test in test-accum).
 static double lossGrad(const double*W,const int*ids,int S,const int*lossPos,const int*lossTok,int nPos,double*grad){
   FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
-  double invN=1.0/nPos, loss=0;
+  double sumW=0; for(int k=0;k<nPos;k++) sumW+=posWeight(lossTok[k]);
+  double invN=1.0/sumW, loss=0;
   double *dlogits=dalloc((size_t)S*V);
   double ex[13];
   for(int k=0;k<nPos;k++){
-    int pos=lossPos[k], tok=lossTok[k]; double mx=-1e300;
+    int pos=lossPos[k], tok=lossTok[k]; double wk=posWeight(tok)*invN; double mx=-1e300;
     for(int t=0;t<V;t++) if(fc.logits[pos*V+t]>mx) mx=fc.logits[pos*V+t];
     double sum=0; for(int t=0;t<V;t++){ ex[t]=exp(fc.logits[pos*V+t]-mx); sum+=ex[t]; }
-    loss += -(fc.logits[pos*V+tok]-mx-log(sum));
-    for(int t=0;t<V;t++) dlogits[pos*V+t]=(ex[t]/sum)*invN;
-    dlogits[pos*V+tok]-=invN;
+    loss += posWeight(tok)*(-(fc.logits[pos*V+tok]-mx-log(sum)));
+    for(int t=0;t<V;t++) dlogits[pos*V+t]=(ex[t]/sum)*wk;
+    dlogits[pos*V+tok]-=wk;
   }
   loss*=invN;
   double *dxnF=dalloc((size_t)S*E);
@@ -821,11 +824,12 @@ static int test_gradcheck(const char*warmPath){
   double *W=dalloc(NPARAM); if(loadWarm(warmPath,W)!=0){ printf("loadWarm FAIL\n"); return 1; }
   int fail=0;
   double *grad=dalloc(NPARAM);
-  const char*cfgs[3]={"alpha0","alpha300stag","alpha300stag+qknorm"};
-  for(int cfg=0;cfg<3;cfg++){
+  const char*cfgs[4]={"alpha0","alpha300stag","alpha300stag+qknorm","alpha300stag+wdigit8"};
+  for(int cfg=0;cfg<4;cfg++){
     if(cfg==0){ for(int j=0;j<16;j++) ALPHA[j]=0.0; QKNORM=0; }
     else if(cfg==1){ alphaVec(300,600,"stag",ALPHA); QKNORM=0; }
-    else { alphaVec(300,600,"stag",ALPHA); QKNORM=1; }
+    else if(cfg==2){ alphaVec(300,600,"stag",ALPHA); QKNORM=1; }
+    else { alphaVec(300,600,"stag",ALPHA); QKNORM=0; WDIGIT=8.0; }
     double worst=0;
     for(int it=0;it<3;it+=2){ // bin44 and tern
       const FixItem*fi=&FIXITEMS[it];
@@ -845,7 +849,7 @@ static int test_gradcheck(const char*warmPath){
     printf("gradcheck %s: scaledMax=%.6g (gate <1.0)\n",cfgs[cfg],worst);
     if(!(worst<1.0)) fail=1;
   }
-  QKNORM=0;
+  QKNORM=0; WDIGIT=1.0;
   free(grad); free(W);
   printf("test-gradcheck %s\n", fail?"FAIL":"PASS");
   return fail;
@@ -890,6 +894,17 @@ static const char* getArg(int argc,char**argv,const char*name,const char*def){
 static int hasArg(int argc,char**argv,const char*name){ for(int i=0;i<argc;i++) if(strcmp(argv[i],name)==0) return 1; return 0; }
 static int train_main(int argc,char**argv){
   const char*arm=getArg(argc,argv,"--arm","T1");
+  const char*armsCsv=getArg(argc,argv,"--arms",""); // doc172: comma list e.g. T1,T2,T3 -> per-batch-slot round-robin draw (no RNG consumed by schedule)
+  char armsList[4][8]; int nArms=0;
+  if(armsCsv[0]){
+    const char*p=armsCsv;
+    while(*p && nArms<4){ int n=0; while(p[n] && p[n]!=',' && n<7){ armsList[nArms][n]=p[n]; n++; } armsList[nArms][n]=0;
+      if(strcmp(armsList[nArms],"T1")&&strcmp(armsList[nArms],"T2")&&strcmp(armsList[nArms],"T3")){ printf("bad --arms entry %s\n",armsList[nArms]); return 1; }
+      nArms++; p+=n; if(*p==',') p++; }
+  }
+  WDIGIT=atof(getArg(argc,argv,"--wdigit","1"));
+  if(!(WDIGIT>0)){ printf("bad --wdigit\n"); return 1; }
+  printf("arms=%s wdigit=%g evalArm=%s\n", armsCsv[0]?armsCsv:"(single)", WDIGIT, arm); fflush(stdout);
   const char*pos=getArg(argc,argv,"--pos","stag");
   const char*opt=getArg(argc,argv,"--opt","normon");
   const char*init=getArg(argc,argv,"--init","warm");
@@ -926,7 +941,7 @@ static int train_main(int argc,char**argv){
     zeroGrad(gAcc);
     double batchLoss=0;
     double _tfb=nowSec();
-    for(int b=0;b<bs;b++) drawAllT(&rng,arm,&batchItems[b]);
+    for(int b=0;b<bs;b++) drawAllT(&rng, nArms?armsList[b%nArms]:arm, &batchItems[b]);
 #pragma omp parallel for schedule(static)
     for(int b=0;b<bs;b++){
       int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&batchItems[b],ids,lp,lt,&S,&pl,&np);
@@ -962,13 +977,18 @@ static int train_main(int argc,char**argv){
   for(int i=0;i<60;i++){ tl+=strlen(fresh60[i].target); tn++; }
   for(int i=0;i<60;i++){ tl+=strlen(setT[i].target); tn++; }
   double meanTgt=tl/tn;
+  // doc172: per-format fresh44 evals (joint arms: competence per teacher format, same n=60 seed2026 sets)
+  int byArmFresh[4]; const char* byArmNames[4];
+  for(int a=0;a<nArms;a++){ Item tmp60[60]; armSetBin(armsList[a],4,60,2026,tmp60); byArmFresh[a]=exactOnSet(W,tmp60,60); byArmNames[a]=armsList[a]; }
   if(binOut && binOut[0]) writeBinF32(binOut,W);
   FILE*rf=fopen(outPath,"w");
   if(rf){
-    fprintf(rf,"{\"seed\":%d,\"arm\":\"%s\",\"pos\":\"%s\",\"opt\":\"%s\",\"init\":\"%s\",\"steps\":%d,\"homsteps\":%d,\"bs\":%d,\"lr\":%g,\"qk\":%s,\"draws\":%d,\"lossFirst\":%.4f,\"lossTrace100\":[",seed,arm,pos,opt,init,steps,homsteps,bs,lr,QKNORM?"true":"false",steps*bs,haveFirst?firstLoss:0.0);
+    fprintf(rf,"{\"seed\":%d,\"arm\":\"%s\",\"arms\":\"%s\",\"wdigit\":%g,\"pos\":\"%s\",\"opt\":\"%s\",\"init\":\"%s\",\"steps\":%d,\"homsteps\":%d,\"bs\":%d,\"lr\":%g,\"qk\":%s,\"draws\":%d,\"lossFirst\":%.4f,\"lossTrace100\":[",seed,arm,armsCsv,WDIGIT,pos,opt,init,steps,homsteps,bs,lr,QKNORM?"true":"false",steps*bs,haveFirst?firstLoss:0.0);
     for(int i=0;i<nTrace;i++) fprintf(rf,"%s%.4f",i?",":"",lossTrace[i]);
-    fprintf(rf,"],\"trainSec\":%.1f,\"profile\":{\"fbSec\":%.3f,\"polarSec\":%.3f,\"optSec\":%.3f},\"trajMarks\":[%s],\"final\":{\"ownBin44_30\":%d,\"ownBin55_30\":%d,\"ownBin44fresh60\":%d,\"ownTern60\":%d,\"tfBin44fresh60\":%.4f,\"tfTern50\":%.4f,\"meanTargetLen\":%.2f},\"ledger\":{\"trainableParams\":%d,\"dtype\":\"float64\",\"streams\":\"JS-LCG\",\"polar\":\"jacobi-rank-truncated\",\"impl\":\"hr166-c\"}}",
-      trainSec,PROF_FB,PROF_POLAR,PROF_OPT,trajBuf,f44,f55,fFresh,fTern,tf44,tfT,meanTgt,NPARAM);
+    fprintf(rf,"],\"trainSec\":%.1f,\"profile\":{\"fbSec\":%.3f,\"polarSec\":%.3f,\"optSec\":%.3f},\"trajMarks\":[%s],\"final\":{\"ownBin44_30\":%d,\"ownBin55_30\":%d,\"ownBin44fresh60\":%d,\"ownTern60\":%d,\"tfBin44fresh60\":%.4f,\"tfTern50\":%.4f,\"meanTargetLen\":%.2f,\"byArmFresh44\":{",trainSec,PROF_FB,PROF_POLAR,PROF_OPT,trajBuf,f44,f55,fFresh,fTern,tf44,tfT,meanTgt);
+    for(int a=0;a<nArms;a++) fprintf(rf,"%s\"%s\":%d",a?",":"",byArmNames[a],byArmFresh[a]);
+    fprintf(rf,"}},\"ledger\":{\"trainableParams\":%d,\"dtype\":\"float64\",\"streams\":\"JS-LCG\",\"polar\":\"jacobi-rank-truncated\",\"impl\":\"hr166-c\"}}",
+      NPARAM);
     fclose(rf);
   }
   printf("{\"arm\":\"%s\",\"pos\":\"%s\",\"opt\":\"%s\",\"final\":{\"ownBin44_30\":%d,\"ownBin55_30\":%d,\"ownBin44fresh60\":%d,\"ownTern60\":%d,\"tfBin44fresh60\":%.4f,\"tfTern50\":%.4f},\"trainSec\":%.1f}\n",arm,pos,opt,f44,f55,fFresh,fTern,tf44,tfT,trainSec);

@@ -23,11 +23,11 @@ jobs:
           printf '#include <omp.h>\n#include <stdio.h>\nint main(){printf("ompmax=%%d\\n",omp_get_max_threads());return 0;}\n' > omp_hello.c
           cc -O2 -fopenmp omp_hello.c -o omp_hello && ./omp_hello || echo OMP-FAIL
           printf 'extern void dgesdd_(const char*,const char*,const int*,const int*,double*,const int*,double*,double*,const int*,double*,const int*,double*,const int*,int*);\nint main(){return 0;}\n' > lap_hello.c
-          cc -O2 lap_hello.c -o lap_hello -llapack -lblas 2>&1 | head -3 && echo LAPACK-LINK-OK || { cc -O2 lap_hello.c -o lap_hello -l:liblapack.so.3 -l:libblas.so.3 && echo LAPACK-LINK-SO3-OK || echo LAPACK-LINK-FAIL; }
+          echo LAPACK-CHECK:; ls /usr/lib/x86_64-linux-gnu/liblapack* /usr/lib/x86_64-linux-gnu/libblas* /usr/lib/x86_64-linux-gnu/libopenblas* 2>/dev/null || echo NO-LAPACK-BLAS-ON-RUNNER
       - name: Stage + compile trainer
         run: |
           cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
-          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm -llapack -lblas && echo COMPILE-OK
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
       - name: Profile run normon 300 steps T1 stag
         run: |
           time ./hr166c train --arm T1 --pos stag --opt normon --init warm --seed 9201 --steps 1500 --homsteps 600 --lr 0.003 --bin-out prof-normon.bin --out prof-normon.json

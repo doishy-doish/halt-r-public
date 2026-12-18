@@ -1,0 +1,2 @@
+cc=system-gcc O3 march=native ffast-math std=c11
+bump this file whenever compiler/flags change

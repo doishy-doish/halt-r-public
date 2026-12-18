@@ -207,6 +207,25 @@
     "counts"
    ],
    "baseRolled": "2026-12-18 after v15lion suite PASS both lanes (haltR run50382817054, duck run50382820634 job success)"
+  },
+  {
+   "id": "doc177-s3buffer",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "model"
+   ],
+   "claimed": "Buffer pools (S3, pre-registered doc176): per-thread TLS pools replace 55 calloc+free pairs per item in forwardAll/freeFwd/lossGrad backward (55 dalloc->palloc + 55 free->pfree scoped replacements; polar/normon allocs untouched). Zero-on-acquire memset preserves calloc semantics exactly (attn z accumulation relies on zero-init); 2-double header stores size (16B alignment kept); releases mirror former free sites 1:1 incl freeFwd l==0-only xIn (L1 xIn aliases L0 xOut, released once). Lossless class: trajectory-bit-exact by construction (identical values/order; enforcement = fixture+optstep+accum goldens unchanged on suite). Reversal: dalloc/free again. Wall prediction (pre-reg doc176): bit-identical goldens, wall -10-25% on fb-heavy arms.",
+   "testsRequired": [
+    "fixture",
+    "optstep",
+    "gradcheck",
+    "accum",
+    "counts"
+   ],
+   "baseRolled": null
   }
  ]
 }

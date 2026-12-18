@@ -71,6 +71,31 @@
     "streams",
     "gradcheck",
     "optstep"
+   ],
+   "supersededBy": "doc171-v9-warm-jacobi (LAPACK unavailable on runner: ldconfig/ls probe + ld errors; v8's LAPACK-LINK-OK was a pipe-masked false positive)"
+  },
+  {
+   "id": "doc171-v9-warm-jacobi",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c",
+    "hr166-c-parity.sh",
+    "hr166-cdose.yml",
+    "hr166-toolchain.stamp"
+   ],
+   "subsystems": [
+    "optimizer",
+    "build"
+   ],
+   "claimed": "Supersedes v8 LAPACK leg (no liblapack/libblas on GH runner — probe-verified; -llapack link fails). (1) OpenMP item-parallel + matrix-parallel unchanged from v8 (bit-exact classes). (2) Warm-started Jacobi polar: per-matrix cached V from previous step (cold=identity, bit-identical to v3 Jacobi), sweeps to SAME tolerances (skip1e-14/stop1e-13/trunc smax*1e-12) => same converged truncated object, tolerance-lossless; gated by test-polar + test-optstep. Flags: -fopenmp only; stamp bumped.",
+   "testsRequired": [
+    "counts",
+    "fixture",
+    "accum",
+    "polar",
+    "streams",
+    "gradcheck",
+    "optstep"
    ]
   }
  ]

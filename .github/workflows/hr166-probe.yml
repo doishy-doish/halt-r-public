@@ -27,10 +27,10 @@ jobs:
       - name: Stage + compile trainer
         run: |
           cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
-          cc -O3 -march=native -ffast-math -std=c11 -Wall -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm -llapack -lblas && echo COMPILE-OK
       - name: Profile run normon 300 steps T1 stag
         run: |
-          time ./hr166c train --arm T1 --pos stag --opt normon --init warm --seed 9201 --steps 300 --homsteps 600 --lr 0.003 --bin-out prof-normon.bin --out prof-normon.json
+          time ./hr166c train --arm T1 --pos stag --opt normon --init warm --seed 9201 --steps 1500 --homsteps 600 --lr 0.003 --bin-out prof-normon.bin --out prof-normon.json
           cat prof-normon.json
       - name: Profile run adam 300 steps T1 stag
         run: |

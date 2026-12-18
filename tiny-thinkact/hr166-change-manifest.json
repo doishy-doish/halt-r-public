@@ -133,6 +133,23 @@
     "optstep"
    ],
    "baseRolled": "2026-12-18 after v11mt suite PASS both lanes (haltR run50373379976, duck run50373384173 job success)"
+  },
+  {
+   "id": "doc172-coldpolar-flag",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "optimizer"
+   ],
+   "claimed": "--coldpolar flag: polarWarm ignores V cache (useWarm=0, cold identity init) every step = v3-style cold Jacobi trajectory; receipt coldpolar field. Default off = v10 warm path unchanged. Lossless class: info-lossless flag-off; flag-on is a NEW trajectory (discriminator for doc172 all-zero wave: v10probe pre-hooks code shows identical 0/0/0 collapse vs banked v3 recovery 26/30+50/60).",
+   "testsRequired": [
+    "polar",
+    "optstep",
+    "fixture",
+    "gradcheck"
+   ]
   }
  ]
 }

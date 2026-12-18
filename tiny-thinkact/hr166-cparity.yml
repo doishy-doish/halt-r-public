@@ -25,7 +25,7 @@ jobs:
         run: |
           set +e
           cp hr166-diffaware.js hr166-diffaware.mjs
-          node hr166-diffaware.mjs > diffaware-out.json
+          node hr166-diffaware.mjs > diffaware-out.json 2>&1
           ec=$?
           cat diffaware-out.json
           if [ $ec -ne 0 ]; then echo "DIFFAWARE-FAIL ec=$ec"; exit 1; fi

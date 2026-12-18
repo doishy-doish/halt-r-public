@@ -20,7 +20,7 @@ jobs:
         with:
           ref: cpu-stack-tests
       - name: Stage files
-        run: cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-c-compare.py tiny-thinkact/hr166-c-parity.sh tiny-thinkact/hr166-polar-fixture.bin tiny-thinkact/hr166-parity-fixture.json tiny-thinkact/hr166-warm-mega9201.bin tiny-thinkact/hr166-diffaware.js tiny-thinkact/hr166-change-manifest.json tiny-thinkact/hr166-cparity.yml .
+        run: cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-c-compare.py tiny-thinkact/hr166-c-parity.sh tiny-thinkact/hr166-polar-fixture.bin tiny-thinkact/hr166-parity-fixture.json tiny-thinkact/hr166-warm-mega9201.bin tiny-thinkact/hr166-diffaware.js tiny-thinkact/hr166-change-manifest.json tiny-thinkact/hr166-cparity.yml tiny-thinkact/hr166-toolchain.stamp .
       - name: Diff-aware gate (anti-theater; doc170)
         run: |
           set +e
@@ -34,7 +34,7 @@ jobs:
         id: warmcache
         with:
           path: hr166c-cached
-          key: hr166c-${{ runner.os }}-${{ hashFiles('tiny-thinkact/hr166-c-train.c', 'tiny-thinkact/hr166-c-parity.sh') }}
+          key: hr166c-${{ runner.os }}-${{ hashFiles('tiny-thinkact/hr166-c-train.c', 'tiny-thinkact/hr166-c-parity.sh', 'tiny-thinkact/hr166-toolchain.stamp') }}
       - name: C parity suite
         env:
           HR166C_BIN: ${{ steps.warmcache.outputs.cache-hit == 'true' && 'hr166c-cached' || '' }}

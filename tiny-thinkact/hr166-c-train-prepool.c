@@ -1719,6 +1719,36 @@ static int audit_main(int argc,char**argv){
   free(W);
   return 0;
 }
+static int ablate_main(int argc,char**argv){ // doc255 causal unit ablation: zero down-column per unit, fresh60 delta map
+  const char*binPath = argc>1?argv[1]:"";
+  LOOPK=atoi(getArg(argc,argv,"--loop","1")); if(LOOPK>4)LOOPK=4; if(LOOPK<1)LOOPK=1;
+  LOOPA_CUR=1.0; POSCOUP = !strcmp(getArg(argc,argv,"--pos","stag"),"coup");
+  int posIsId = !strcmp(getArg(argc,argv,"--pos","stag"),"id");
+  for(int j=0;j<16;j++) ALPHA[j]=posIsId?0.0:1.0;
+  const char*arm=getArg(argc,argv,"--arm","T1");
+  if(strcmp(arm,"T5")==0) EVALANS=1;
+  double *W=dalloc(NPARAM);
+  if(loadWarm(binPath,W)!=0){ printf("ablate load FAIL %s\n",binPath); return 1; }
+  Item *set=malloc(sizeof(Item)*60); armSetBin(arm,4,60,2026,set);
+  int base=exactEval(W,set,60);
+  printf("{\"baseline\":%d,\"ablated\":[",base);
+  double saved[64];
+  for(int l=0;l<2;l++){
+    int doff=OFFV[3+l*7+6];
+    if(l) printf(",");
+    printf("{\"block\":%d,\"fresh\":[",l);
+    for(int o=0;o<F;o++){
+      for(int e=0;e<E;e++){ saved[e]=W[doff+e*F+o]; W[doff+e*F+o]=0.0; }
+      int sc=exactEval(W,set,60);
+      for(int e=0;e<E;e++) W[doff+e*F+o]=saved[e];
+      printf("%s%d",o?",":"",sc);
+    }
+    printf("]}");
+  }
+  printf("]}\n");
+  free(set); free(W);
+  return 0;
+}
 static int train_main(int argc,char**argv){
   const char*arm=getArg(argc,argv,"--arm","T1");
   const char*armsCsv=getArg(argc,argv,"--arms",""); // doc172: comma list e.g. T1,T2,T3 -> per-batch-slot round-robin draw (no RNG consumed by schedule)
@@ -1923,6 +1953,7 @@ int main(int argc,char**argv){
   const char*mode=argv[1];
   if(strcmp(mode,"eval")==0) return eval_main(argc-1,argv+1);
   if(strcmp(mode,"audit")==0) return audit_main(argc-1,argv+1); // doc252
+  if(strcmp(mode,"ablate")==0) return ablate_main(argc-1,argv+1); // doc255
   if(strcmp(mode,"test-counts")==0) return test_counts();
   if(strcmp(mode,"test-fixture")==0) return test_fixture(argc>2?argv[2]:"hr166-warm-mega9201.bin", argc>3?argv[3]:"fixture-dump.txt");
   if(strcmp(mode,"test-accum")==0) return test_accum(argc>2?argv[2]:"hr166-warm-mega9201.bin");

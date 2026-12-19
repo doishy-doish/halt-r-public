@@ -206,6 +206,7 @@ typedef struct {
 typedef struct { LayerCache lc[2]; double *xnF,*rF,*logits,*xout; } PassCache;
 static void itemToIds(const Item*it,int*ids,int*lossPos,int*lossTok,int*outS,int*outPLen,int*outNPos);
 static int exactOnSet(const double*W,Item*set,int n);
+static int exactOnSetAns(const double*W,Item*set,int n); // doc241 B6 fwd (def after exactOnSet)
 static double tfOnSet(const double*W,Item*set,int n);
 static double *dalloc(size_t n){ double*p=(double*)calloc(n?n:1,sizeof(double)); if(!p){fprintf(stderr,"OOM\n"); exit(2);} return p; }
 static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){

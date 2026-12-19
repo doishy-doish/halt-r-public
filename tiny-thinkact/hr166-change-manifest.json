@@ -353,6 +353,31 @@
       "evidencePlan": "diff-aware suite x2 lanes PASS then succab L2 ndiff0 on default arms before base roll",
       "reversal": "revert file to cf1822c5 staged copy (backup v20 src/halt-r/backup/hr166-c-train.c)",
       "newSha256": "7c4b45de84b533a733f3a41856ff1ba13c05f29f224b89d19185937909081d61"
+    },
+    {
+      "id": "doc225-m2fix",
+      "date": "2026-12-19",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model",
+        "streams"
+      ],
+      "claimed": "encMul M2 branch: out[off]=0 before strcat (was unterminated -> segfault exit139 on all 8 M2 wave3 jobs run50450038795). Crash-fix on previously-crashing path only; defaults and all non-M2 paths untouched.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults and on all non-M2 paths; M2 path changes from crash to defined behavior (no predecessor behavior to preserve)",
+      "evidencePlan": "diff-aware suite x2 lanes PASS + succab L2 vs 7c4b45de ndiff0 (timing-excluded) + M2 redispatch 8 jobs train/eval clean. Suite goldens do not cover M2 encode path (fixture is T-arm based) — redispatch is the path test, stated plainly.",
+      "reversal": "stage 7c4b45de copy (src/halt-r/backup/hr166-c-train.c) back to tiny-thinkact/",
+      "newSha256": "ddf530be7370d5483210779a0a8b4c41663ad86735a41a6854848208cf8b1580"
     }
   ]
 }

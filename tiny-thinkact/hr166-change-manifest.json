@@ -3,7 +3,7 @@
   "created": "2026-12-18",
   "rule": "baseShas = sha256 BEFORE the listed changes. diffAwareCheck FAILs (THEATER) if a claimed-changed file still equals its base. After a change is proven by suite PASS on both lanes, roll baseShas forward to the proven shas (new manifest version).",
   "baseShas": {
-    "hr166-c-train.c": "37261a4f455a070b68a290376f01538d7bfdf665995c4fe7cc05b7961c564b58",
+    "hr166-c-train.c": "33579d3c7c638a601755a68e1da2e2be7aaa873bf60a8d1d66344035a53250f6",
     "hr166-c-parity.sh": "d42edc647811256046d100f07fb3cbf4b491bf8cb6b5bf18509f46ea9cea4e15",
     "hr166-cparity.yml": "477a6a0340807937ada388dc085ccfd82853007f47091a509bec8aeca8b0bf13",
     "hr166-c-compare.py": "b15414c4b06a114b53c90de15ffd4a4c84653e7d448c1b46336892802c8ba11d"
@@ -566,7 +566,8 @@
       "evidencePlan": "suites v20s1 PASSx2 + succab vs 37261a4f prepool ndiff0 timing-excluded; then roll + wave22 s1emaslow seeds9201/02/06/07 (doc248 pre-reg: pred med>=35, falsifier med<20 closes plain axis, S2 borrow-trace still owed)",
       "reversal": "stage 37261a4f backup copy (src/halt-r/backup/hr166-c-train-37261a4f.c) back to tiny-thinkact/",
       "newSha256": "33579d3c7c638a601755a68e1da2e2be7aaa873bf60a8d1d66344035a53250f6",
-      "status": "staged-gate-pending"
+      "status": "rolled",
+      "baseRolled": "2026-12-19 after suites v20s1 PASSx2 receipt-verified (50467723640/50467735860 pass=true diffaware PASS theater0 all7) + succab50467737467 functional ndiff0 x5 timing-excluded doc273 (pred prepool 37261a4f)"
     },
     {
       "id": "doc271-auditfix",
@@ -591,7 +592,8 @@
       "evidencePlan": "same gate as doc248-s1 (suites v20s1 PASSx2 + succab ndiff0 timing-excluded on combined sha 33579d3c); post-roll wave23 posidloop4k4 rerun reads per-pass stats (doc262 K4 settle read, unscorable in wave18)",
       "reversal": "stage 37261a4f backup copy back to tiny-thinkact/",
       "newSha256": "33579d3c7c638a601755a68e1da2e2be7aaa873bf60a8d1d66344035a53250f6",
-      "status": "staged-gate-pending"
+      "status": "rolled",
+      "baseRolled": "2026-12-19 after suites v20s1 PASSx2 receipt-verified (50467723640/50467735860 pass=true diffaware PASS theater0 all7) + succab50467737467 functional ndiff0 x5 timing-excluded doc273 (pred prepool 37261a4f)"
     }
   ]
 }

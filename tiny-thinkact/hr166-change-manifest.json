@@ -3,7 +3,7 @@
   "created": "2026-12-18",
   "rule": "baseShas = sha256 BEFORE the listed changes. diffAwareCheck FAILs (THEATER) if a claimed-changed file still equals its base. After a change is proven by suite PASS on both lanes, roll baseShas forward to the proven shas (new manifest version).",
   "baseShas": {
-    "hr166-c-train.c": "ddf530be7370d5483210779a0a8b4c41663ad86735a41a6854848208cf8b1580",
+    "hr166-c-train.c": "c6375427ad841461222407661b6ac4f05c5ef1bfa584146c85b2cdf44e24451f",
     "hr166-c-parity.sh": "d42edc647811256046d100f07fb3cbf4b491bf8cb6b5bf18509f46ea9cea4e15",
     "hr166-cparity.yml": "477a6a0340807937ada388dc085ccfd82853007f47091a509bec8aeca8b0bf13",
     "hr166-c-compare.py": "b15414c4b06a114b53c90de15ffd4a4c84653e7d448c1b46336892802c8ba11d"
@@ -405,6 +405,34 @@
       "evidencePlan": "stage after ddf530be base roll; suite x2 PASS + succab vs ddf530be ndiff0 timing-excluded, then wave: wd sweep {0.01,0.1,1.0} + carryboost {0.5} on emaslow base x4 seeds, falsifiers in doc226",
       "reversal": "stage ddf530be (halt-r-public prepool) back to tiny-thinkact/",
       "newSha256": "c6375427ad841461222407661b6ac4f05c5ef1bfa584146c85b2cdf44e24451f",
+      "status": "rolled",
+      "baseRolled": "2026-12-19 after suites v20b2b3fix2 PASSx2 receipt-verified (50451557408/50451558841 pass=true all7 diffaware PASS theater0 trainerSha c6375427) + succab50451560325 functional ndiff0 x5 timing-excluded doc234"
+    },
+    {
+      "id": "doc229-b1",
+      "date": "2026-12-19",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model",
+        "streams",
+        "optimizer"
+      ],
+      "claimed": "B1 carry-state supervision (--carrybeta): aux head W2G (832 proc params) predicts per-column carry-out token at answer-digit positions of single-addition T1 items (carryTargets computed inside lossGradG from prompt ids; chains/multi-plus masked v1). IMTP-mirror loss+grad blocks; flagsOff187 extended; rejects: loop combo, imtp combo, non-T1/multi-arm. Default 0 bit-exact (no RNG, no alloc, den unchanged). Built local UNSTAGED pending c6375427 gate roll. Also doc233 eval_main: --pos id honored (ALPHA0; stag/coup eval unchanged) + --evaltern (tern60/quat60 exact counts) for wave10 cross-pos/operand interventions; default eval output unchanged. FIX doc234: carryTargets gate p>eq -> p>=eq (first answer digit predicts at \"=\" position; caught by offline JS port 300-case test, 300/300 fail before fix).",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults; B1 arms L1 training-objective (aux labels), delivered arch unchanged",
+      "evidencePlan": "stage after c6375427 roll; suite x2 + succab vs c6375427 ndiff0 timing-excluded; wave emaslow+carrybeta{0.3,1.0} x4 seeds paired vs emaslow, falsifier doc229 (paired-med<=0 both) + evalcarry bucket pre-check from wave5 controls",
+      "reversal": "stage c6375427 (halt-r-public prepool after roll) back to tiny-thinkact/",
+      "newSha256": "826b79125e664d1081474106c3e9df51335c5afa390b190911e31ba38561eceb",
       "status": "built-local-unstaged"
     }
   ]

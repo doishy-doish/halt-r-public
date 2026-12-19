@@ -391,7 +391,7 @@
         "streams",
         "optimizer"
       ],
-      "claimed": "B3 --wd decoupled weight decay (normonStep matrices + adamNonHidden + adamAll, default 0 bit-exact, lion excluded); B2 --carryboost long-carry oversampling redraw in drawAllT binary branch (default 0, zero RNG consumed when off). Ledger wd/carryBoost keys emitted only when >0 (receipt format unchanged at defaults). Built locally sha 3180fd35, UNSTAGED pending ddf530be gate roll. Also eval_main --evalcarry: accuracy by longest-carry bucket (W4/W5 seed2026 sets) for B1 pre-check; default eval output unchanged.",
+      "claimed": "B3 --wd decoupled weight decay (normonStep matrices + adamNonHidden + adamAll, default 0 bit-exact, lion excluded); B2 --carryboost long-carry oversampling redraw in drawAllT binary branch (default 0, zero RNG consumed when off). Ledger wd/carryBoost keys emitted only when >0 (receipt format unchanged at defaults). Built locally sha 3180fd35, UNSTAGED pending ddf530be gate roll. Also eval_main --evalcarry: accuracy by longest-carry bucket (W4/W5 seed2026 sets) for B1 pre-check; default eval output unchanged. FIX doc228: WDVAL/CARRYBOOST globals moved above drawAllT (were declared line986, used line100 -> compile fail suite50451294597).",
       "testsRequired": [
         "counts",
         "fixture",
@@ -404,7 +404,7 @@
       "losslessClass": "trajectory-bit-exact at defaults (flags gated, no RNG/step change when 0); B2/B3 arms = L1 training-objective/distribution changes",
       "evidencePlan": "stage after ddf530be base roll; suite x2 PASS + succab vs ddf530be ndiff0 timing-excluded, then wave: wd sweep {0.01,0.1,1.0} + carryboost {0.5} on emaslow base x4 seeds, falsifiers in doc226",
       "reversal": "stage ddf530be (halt-r-public prepool) back to tiny-thinkact/",
-      "newSha256": "1aa2767de579bedaf092f1e65a8efaed0b784e6817509a0810a1dee4fc66ea07",
+      "newSha256": "c6375427ad841461222407661b6ac4f05c5ef1bfa584146c85b2cdf44e24451f",
       "status": "built-local-unstaged"
     }
   ]

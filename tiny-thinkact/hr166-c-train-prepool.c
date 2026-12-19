@@ -81,6 +81,17 @@ static void carryCols(int a,int b,int Wd,char*out){
   }
   out[off]=0;
 }
+static void borrowCols(int a,int b,int Wd,char*out){ // doc277 S2: mirror carryCols with borrow logic (a>=b by draw order)
+  int br=0, off=0;
+  for(int k=0;k<Wd;k++){
+    int p=1; for(int t=0;t<k;t++) p*=10;
+    int da=(a/p)%10, db=(b/p)%10, t=da-br-db; int dg;
+    if(t<0){ dg=t+10; br=1; } else { dg=t; br=0; }
+    if(k) out[off++]='\n';
+    out[off++]='0'+dg; out[off++]='0'+br;
+  }
+  out[off]=0;
+}
 static void encBin(const char*arm,int a,int b,int Wd,char*out){
   if(strcmp(arm,"T4")==0){ revLSD(a+b,Wd+1,out); }
   else if(strcmp(arm,"T2")==0){ char c[64]; carryCols(a,b,Wd,c); snprintf(out,160,"%s\n%0*d",c,Wd+1,a+b); }
@@ -96,6 +107,7 @@ static void encMul(const char*arm,int a,int b,char*out){
   else { revLSD(a*b,5,out); }
 }
 static void encSub(int a,int b,int Wd,char*out){ snprintf(out,160,"%0*d",Wd+1,a-b); } // doc248 S1: plain MSD a-b (a>=b guaranteed by draw order)
+static void encSubArm(const char*arm,int a,int b,int Wd,char*out){ if(strcmp(arm,"S2")==0){ char c[64]; borrowCols(a,b,Wd,c); snprintf(out,160,"%s\n%0*d",c,Wd+1,a-b); } else encSub(a,b,Wd,out); } // doc277 S2 borrow-trace
 typedef struct { char prompt[40]; char target[200]; } Item;
 static double WDVAL=0.0; // doc226 B3: decoupled weight decay (--wd, default 0 bit-exact)
 static double WARMSCALE=1.0; // doc279: --warmscale s multiplies init weights post-load (default 1.0 bit-exact)
@@ -104,7 +116,7 @@ static double CARRYBOOST=0.0; // doc226 B2: long-carry oversampling probability 
 static int carryChainLen(int a,int b){ int carry=0,run=0,best=0; while(a>0||b>0){ int sm=(a%10)+(b%10)+carry; carry=(sm>=10)?1:0; run=carry?run+1:0; if(run>best)best=run; a/=10; b/=10; } return best; }
 static void drawAllT(Rng*rng,const char*arm,Item*it){
   if(strcmp(arm,"T5")==0){ int Wd = rng_next(rng)<0.5?5:4; int hi=1; for(int k=0;k<Wd;k++) hi*=10; int a=(int)floor(rng_next(rng)*hi), b=(int)floor(rng_next(rng)*hi); snprintf(it->prompt,sizeof(it->prompt),"%0*d+%0*d=",Wd,a,Wd,b); encBin(arm,a,b,Wd,it->target); return; } // doc241 B6/T5 single-task
-  if(strcmp(arm,"S1")==0){ int Wd = rng_next(rng)<0.5?5:4; int hi=1; for(int k=0;k<Wd;k++) hi*=10; int a=(int)floor(rng_next(rng)*hi), b=(int)floor(rng_next(rng)*hi); if(b>a){ int t=a; a=b; b=t; } snprintf(it->prompt,sizeof(it->prompt),"%0*d+%0*d=",Wd,a,Wd,b); encSub(a,b,Wd,it->target); return; } // doc248 S1 single-task: '+' bytes, subtraction semantics
+  if(strcmp(arm,"S1")==0||strcmp(arm,"S2")==0){ int Wd = rng_next(rng)<0.5?5:4; int hi=1; for(int k=0;k<Wd;k++) hi*=10; int a=(int)floor(rng_next(rng)*hi), b=(int)floor(rng_next(rng)*hi); if(b>a){ int t=a; a=b; b=t; } snprintf(it->prompt,sizeof(it->prompt),"%0*d+%0*d=",Wd,a,Wd,b); encSubArm(arm,a,b,Wd,it->target); return; } // doc248 S1 / doc277 S2 single-task: '+' bytes, subtraction semantics
   if(arm[0]=='M'){ int a=(int)floor(rng_next(rng)*100), b=(int)floor(rng_next(rng)*100); snprintf(it->prompt,sizeof(it->prompt),"%02d*%02d=",a,b); encMul(arm,a,b,it->target); return; }
   double u=rng_next(rng);
   if(u<0.3){
@@ -133,7 +145,7 @@ static void drawAllT(Rng*rng,const char*arm,Item*it){
   }
 }
 static void armSetBin(const char*arm,int Wd,int n,uint32_t seed,Item*set){
-  if(strcmp(arm,"S1")==0){ Rng rm={seed}; int hi=1; for(int k=0;k<Wd;k++) hi*=10; for(int i=0;i<n;i++){ int a=(int)floor(rng_next(&rm)*hi), b=(int)floor(rng_next(&rm)*hi); if(b>a){ int t=a; a=b; b=t; } snprintf(set[i].prompt,sizeof(set[i].prompt),"%0*d+%0*d=",Wd,a,Wd,b); encSub(a,b,Wd,set[i].target); } return; } // doc248 S1
+  if(strcmp(arm,"S1")==0||strcmp(arm,"S2")==0){ Rng rm={seed}; int hi=1; for(int k=0;k<Wd;k++) hi*=10; for(int i=0;i<n;i++){ int a=(int)floor(rng_next(&rm)*hi), b=(int)floor(rng_next(&rm)*hi); if(b>a){ int t=a; a=b; b=t; } snprintf(set[i].prompt,sizeof(set[i].prompt),"%0*d+%0*d=",Wd,a,Wd,b); encSubArm(arm,a,b,Wd,set[i].target); } return; } // doc248 S1 / doc277 S2
   if(arm[0]=='M'){ Rng rm={seed}; for(int i=0;i<n;i++){ int a=(int)floor(rng_next(&rm)*100), b=(int)floor(rng_next(&rm)*100); snprintf(set[i].prompt,sizeof(set[i].prompt),"%02d*%02d=",a,b); encMul(arm,a,b,set[i].target); } return; }
   Rng r={seed}; int hi=1; for(int k=0;k<Wd;k++) hi*=10;
   for(int i=0;i<n;i++){ int a=(int)floor(rng_next(&r)*hi), b=(int)floor(rng_next(&r)*hi);
@@ -1760,7 +1772,7 @@ static int train_main(int argc,char**argv){
   if(armsCsv[0]){
     const char*p=armsCsv;
     while(*p && nArms<4){ int n=0; while(p[n] && p[n]!=',' && n<7){ armsList[nArms][n]=p[n]; n++; } armsList[nArms][n]=0;
-      if(strcmp(armsList[nArms],"T1")&&strcmp(armsList[nArms],"T2")&&strcmp(armsList[nArms],"T3")&&strcmp(armsList[nArms],"T4")&&strcmp(armsList[nArms],"M1")&&strcmp(armsList[nArms],"M2")&&strcmp(armsList[nArms],"S1")){ printf("bad --arms entry %s\n",armsList[nArms]); return 1; }
+      if(strcmp(armsList[nArms],"T1")&&strcmp(armsList[nArms],"T2")&&strcmp(armsList[nArms],"T3")&&strcmp(armsList[nArms],"T4")&&strcmp(armsList[nArms],"M1")&&strcmp(armsList[nArms],"M2")&&strcmp(armsList[nArms],"S1")&&strcmp(armsList[nArms],"S2")){ printf("bad --arms entry %s\n",armsList[nArms]); return 1; }
       nArms++; p+=n; if(*p==',') p++; }
   }
   WDIGIT=atof(getArg(argc,argv,"--wdigit","1"));

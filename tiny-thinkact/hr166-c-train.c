@@ -80,6 +80,7 @@ static void carryCols(int a,int b,int Wd,char*out){
 static void encBin(const char*arm,int a,int b,int Wd,char*out){
   if(strcmp(arm,"T4")==0){ revLSD(a+b,Wd+1,out); }
   else if(strcmp(arm,"T2")==0){ char c[64]; carryCols(a,b,Wd,c); snprintf(out,160,"%s\n%0*d",c,Wd+1,a+b); }
+  else if(strcmp(arm,"T5")==0){ char c[64]; carryCols(a,b,Wd,c); snprintf(out,160,"%s\n%0*d",c,Wd+1,a+b); }
   else snprintf(out,160,"%0*d",Wd+1,a+b);
 }
 static void encChainSeg(const char*arm,int x,int y,char*out){
@@ -96,6 +97,7 @@ static double CARRYBOOST=0.0; // doc226 B2: long-carry oversampling probability 
 
 static int carryChainLen(int a,int b){ int carry=0,run=0,best=0; while(a>0||b>0){ int sm=(a%10)+(b%10)+carry; carry=(sm>=10)?1:0; run=carry?run+1:0; if(run>best)best=run; a/=10; b/=10; } return best; }
 static void drawAllT(Rng*rng,const char*arm,Item*it){
+  if(strcmp(arm,"T5")==0){ int Wd = rng_next(rng)<0.5?5:4; int hi=1; for(int k=0;k<Wd;k++) hi*=10; int a=(int)floor(rng_next(rng)*hi), b=(int)floor(rng_next(rng)*hi); snprintf(it->prompt,sizeof(it->prompt),"%0*d+%0*d=",Wd,a,Wd,b); encBin(arm,a,b,Wd,it->target); return; } // doc241 B6/T5 single-task
   if(arm[0]=='M'){ int a=(int)floor(rng_next(rng)*100), b=(int)floor(rng_next(rng)*100); snprintf(it->prompt,sizeof(it->prompt),"%02d*%02d=",a,b); encMul(arm,a,b,it->target); return; }
   double u=rng_next(rng);
   if(u<0.3){
@@ -643,7 +645,27 @@ static int greedyExactG(const double*W,const Item*it){
   free(lg); return 1;
 }
 static int exactOnSetG(const double*W,Item*set,int n){ int c=0; for(int i=0;i<n;i++) if(greedyExactG(W,&set[i])) c++; return c; }
-static int exactEval(const double*W,Item*set,int n){ return LOOPK>1?exactOnSetG(W,set,n):exactOnSet(W,set,n); }
+static int greedyExactGAns(const double*W,const Item*it){ // doc241 B6 loop variant of greedyExactAns
+  int ids[512]; int S=0; char gen[512];
+  for(int i=0;it->prompt[i];i++) ids[S++]=tok_of_char(it->prompt[i]);
+  int tl=strlen(it->target);
+  double *lg=dalloc((size_t)512*V);
+  for(int s=0;s<tl;s++){
+    forwardDeliverG(W,ids,S,lg);
+    int row=(S-1)*V, best=0; double bv=lg[row];
+    for(int t=1;t<V;t++) if(lg[row+t]>bv){ bv=lg[row+t]; best=t; }
+    gen[s]=VOCAB_STR[best]; ids[S++]=best;
+  }
+  free(lg); gen[tl]=0;
+  const char*ga=gen; const char*ta=it->target;
+  for(int s=0;s<tl;s++) if(gen[s]=='\n') ga=gen+s+1;
+  int ttl=strlen(it->target);
+  for(int s=0;s<ttl;s++) if(it->target[s]=='\n') ta=it->target+s+1;
+  return strcmp(ga,ta)==0;
+}
+static int exactOnSetGAns(const double*W,Item*set,int n){ int c=0; for(int i=0;i<n;i++) if(greedyExactGAns(W,&set[i])) c++; return c; }
+static int EVALANS=0; // doc241 B6/T5 answer-line scoring flag (default 0 = bit-exact)
+static int exactEval(const double*W,Item*set,int n){ if(EVALANS) return LOOPK>1?exactOnSetGAns(W,set,n):exactOnSetAns(W,set,n); return LOOPK>1?exactOnSetG(W,set,n):exactOnSet(W,set,n); }
 static double tfLossDeliver(const double*W,const int*ids,int S,const int*lossPos,const int*lossTok,int nPos){
   double *lg=dalloc((size_t)S*V); forwardDeliverG(W,ids,S,lg);
   double loss=0,sumW=0;
@@ -1246,6 +1268,25 @@ static int greedyExact(const double*W,const Item*it){
   return 1;
 }
 static int exactOnSet(const double*W,Item*set,int n){ int c=0; for(int i=0;i<n;i++) if(greedyExact(W,&set[i])) c++; return c; }
+static int greedyExactAns(const double*W,const Item*it){ // doc241 B6: rollout tl steps, compare only answer line (suffix after last newline)
+  int ids[512]; int S=0; char gen[512];
+  for(int i=0;it->prompt[i];i++) ids[S++]=tok_of_char(it->prompt[i]);
+  int tl=strlen(it->target);
+  for(int s=0;s<tl;s++){
+    FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
+    int row=(S-1)*V, best=0; double bv=fc.logits[row];
+    for(int t=1;t<V;t++) if(fc.logits[row+t]>bv){ bv=fc.logits[row+t]; best=t; }
+    freeFwd(&fc);
+    gen[s]=VOCAB_STR[best]; ids[S++]=best;
+  }
+  gen[tl]=0;
+  const char*ga=gen; const char*ta=it->target;
+  for(int s=0;s<tl;s++) if(gen[s]=='\n') ga=gen+s+1;
+  int ttl=strlen(it->target);
+  for(int s=0;s<ttl;s++) if(it->target[s]=='\n') ta=it->target+s+1;
+  return strcmp(ga,ta)==0;
+}
+static int exactOnSetAns(const double*W,Item*set,int n){ int c=0; for(int i=0;i<n;i++) if(greedyExactAns(W,&set[i])) c++; return c; }
 static double tfOnSet(const double*W,Item*set,int n){
   double s=0;
   for(int i=0;i<n;i++){ int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&set[i],ids,lp,lt,&S,&pl,&np); s+=lossOnly(W,ids,S,lp,lt,np); }
@@ -1533,6 +1574,7 @@ static int eval_main(int argc,char**argv){
   int posIsId = !strcmp(getArg(argc,argv,"--pos","stag"),"id"); // doc233: eval honors --pos id (ALPHA 0 => eff=p); stag/coup unchanged (ALPHA 1)
   for(int j=0;j<16;j++) ALPHA[j]=posIsId?0.0:1.0;
   const char*arm=getArg(argc,argv,"--arm","T1");
+  if(strcmp(arm,"T5")==0) EVALANS=1; // doc241 B6/T5
   double *W=dalloc(NPARAM);
   if(loadWarm(binPath,W)!=0){ printf("eval load FAIL %s\n",binPath); return 1; }
   printf("{");
@@ -1615,6 +1657,7 @@ static int train_main(int argc,char**argv){
   if(LOOPK<1||LOOPK>4){ printf("bad --loop\n"); return 1; }
   if(CARRYBETA>0 && IMTPBETA>0){ printf("carrybeta+imtp combo unsupported v1\n"); return 1; }
   if(CARRYBETA>0 && (strcmp(arm,"T1")!=0 || nArms>0)){ printf("carrybeta v1: T1 single-arm only\n"); return 1; }
+  if(strcmp(arm,"T5")==0 && nArms==0) EVALANS=1; // doc241 B6/T5
   if(LOOPK>1 && (MTPBETA>0||IMTPBETA>0||CARRYBETA>0||TEACHMODE)){ printf("combo loop+aux unsupported this wave\n"); return 1; }
   const char*outPath=getArg(argc,argv,"--out","receipt.json");
   const char*binOut=getArg(argc,argv,"--bin-out","");

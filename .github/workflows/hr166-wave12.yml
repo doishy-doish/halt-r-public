@@ -1,0 +1,51 @@
+name: HR166 wave12 m2ema dose doc243
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: m2ema3000_9220, arm: M2, pos: stag, args: "--arm M2 --pos stag --opt normon --lr 0.003 --init warm --steps 3000 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --seed 9220"}
+          - {name: m2ema3000_9221, arm: M2, pos: stag, args: "--arm M2 --pos stag --opt normon --lr 0.003 --init warm --steps 3000 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --seed 9221"}
+          - {name: m2ema3000_9222, arm: M2, pos: stag, args: "--arm M2 --pos stag --opt normon --lr 0.003 --init warm --steps 3000 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --seed 9222"}
+          - {name: m2ema3000_9223, arm: M2, pos: stag, args: "--arm M2 --pos stag --opt normon --lr 0.003 --init warm --steps 3000 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --seed 9223"}
+          - {name: m2ema3000_9224, arm: M2, pos: stag, args: "--arm M2 --pos stag --opt normon --lr 0.003 --init warm --steps 3000 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --seed 9224"}
+          - {name: m2ema3000_9225, arm: M2, pos: stag, args: "--arm M2 --pos stag --opt normon --lr 0.003 --init warm --steps 3000 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --seed 9225"}
+          - {name: m2ema3000_9226, arm: M2, pos: stag, args: "--arm M2 --pos stag --opt normon --lr 0.003 --init warm --steps 3000 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --seed 9226"}
+          - {name: m2ema3000_9227, arm: M2, pos: stag, args: "--arm M2 --pos stag --opt normon --lr 0.003 --init warm --steps 3000 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --seed 9227"}
+          - {name: m2ema3000_9228, arm: M2, pos: stag, args: "--arm M2 --pos stag --opt normon --lr 0.003 --init warm --steps 3000 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --seed 9228"}
+          - {name: m2ema3000_9229, arm: M2, pos: stag, args: "--arm M2 --pos stag --opt normon --lr 0.003 --init warm --steps 3000 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --seed 9229"}
+          - {name: m2ema4500_9201, arm: M2, pos: stag, args: "--arm M2 --pos stag --opt normon --lr 0.003 --init warm --steps 4500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --seed 9201"}
+          - {name: m2ema4500_9202, arm: M2, pos: stag, args: "--arm M2 --pos stag --opt normon --lr 0.003 --init warm --steps 4500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --seed 9202"}
+          - {name: m2ema4500_9206, arm: M2, pos: stag, args: "--arm M2 --pos stag --opt normon --lr 0.003 --init warm --steps 4500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --seed 9206"}
+          - {name: m2ema4500_9207, arm: M2, pos: stag, args: "--arm M2 --pos stag --opt normon --lr 0.003 --init warm --steps 4500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --seed 9207"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train arm + eval
+        run: |
+          ./hr166c train ${{ matrix.args }} --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm ${{ matrix.arm }} --pos ${{ matrix.pos }} > ${{ matrix.name }}-eval.json || echo EVAL-FAIL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-wave12-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}.json
+            ${{ matrix.name }}-eval.json
+            ${{ matrix.name }}.bin

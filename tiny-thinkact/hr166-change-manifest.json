@@ -646,6 +646,31 @@
       "newSha256": "c9294c0efaa7f56f4c59f76dd154146ebe766cd343144e9cbab957c67bd3c621",
       "status": "rolled",
       "baseRolled": "2026-12-19 after suites v20s2 PASSx2 receipt-verified + succab functional ndiff0 x5 timing-excluded doc283 (pred prepool a87498c1)"
+    },
+    {
+      "id": "doc294-bigclamp",
+      "date": "2026-12-19",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "--bign N eval-mode flag (armSetBin(arm,4,N,777001) seed-disjoint from 2026/4242; prints bigN count; absent=0 no-op) + --clamp B:U eval-mode mean-set clamp of FFN hid unit U in block B (hooks in forwardAll + blocksForwardG after hid fill, before down-proj; CLAMPB=-1 default). Both default off-path: stdout and trajectories bit-exact at defaults. Council r13: n300 held-out is prerequisite for decisive clamp falsifier (Haiku power argument adopted).",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults (eval-mode flags default off; clamp globals -1)",
+      "evidencePlan": "suites v20big PASSx2 + succab vs c9294c0e prepool ndiff0 timing-excluded; then roll + wave33 (n300 evals on ignited bins x clamp arms; prereg doc294: sparse clamp drop>=30pp, diffuse<=10pp; big300<200 falsifies n60 magnitude)",
+      "reversal": "stage c9294c0e backup copy (src/halt-r/backup/hr166-c-train-c9294c0e.c) back to tiny-thinkact/",
+      "newSha256": "cad927fbdcbd2516365197cb1723665a46120940bafbe5189bd52ac018552421",
+      "status": "staged-gate-pending"
     }
   ]
 }

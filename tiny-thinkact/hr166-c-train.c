@@ -90,6 +90,8 @@ static void encMul(const char*arm,int a,int b,char*out){
   else { revLSD(a*b,5,out); }
 }
 typedef struct { char prompt[40]; char target[200]; } Item;
+static double WDVAL=0.0; // doc226 B3: decoupled weight decay (--wd, default 0 bit-exact)
+static double CARRYBOOST=0.0; // doc226 B2: long-carry oversampling probability (--carryboost, default 0 bit-exact)
 static int carryChainLen(int a,int b){ int carry=0,run=0,best=0; while(a>0||b>0){ int sm=(a%10)+(b%10)+carry; carry=(sm>=10)?1:0; run=carry?run+1:0; if(run>best)best=run; a/=10; b/=10; } return best; }
 static void drawAllT(Rng*rng,const char*arm,Item*it){
   if(arm[0]=='M'){ int a=(int)floor(rng_next(rng)*100), b=(int)floor(rng_next(rng)*100); snprintf(it->prompt,sizeof(it->prompt),"%02d*%02d=",a,b); encMul(arm,a,b,it->target); return; }
@@ -986,8 +988,6 @@ static void polarJacobiTallWarm(const double*Xin,int m,int n,double*out,double*V
 // ---- derived spectral filter (doc187 rung4 fits, HR194): polar gains 1 -> phi(sigma)=sigma/(a*sigma^b+mu) per matrix (specIdx-keyed, measured on grad blocks mega9201 batch16). Downstream NorMuon row-norm + RMS rescale unchanged (absolute scale cancels). Cold Jacobi only.
 static int FILTMODE=0;
 static double FILTSIGDIV=1.0; // doc189 filt v2: divide momentum sigma by this inside phi (fits measured on grad sigma; mom ~20x grad)
-static double WDVAL=0.0; // doc226 B3: decoupled weight decay (--wd, default 0 bit-exact)
-static double CARRYBOOST=0.0; // doc226 B2: long-carry oversampling probability (--carryboost, default 0 bit-exact)
 static int TEACH_HOLD=0;
 static void filtFit(int specIdx,double*fa,double*fb,double*fmu){
   switch(specIdx){

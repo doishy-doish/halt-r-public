@@ -90,12 +90,16 @@ static void encMul(const char*arm,int a,int b,char*out){
   else { revLSD(a*b,5,out); }
 }
 typedef struct { char prompt[40]; char target[200]; } Item;
+static double WDVAL=0.0; // doc226 B3: decoupled weight decay (--wd, default 0 bit-exact)
+static double CARRYBOOST=0.0; // doc226 B2: long-carry oversampling probability (--carryboost, default 0 bit-exact)
+static int carryChainLen(int a,int b){ int carry=0,run=0,best=0; while(a>0||b>0){ int sm=(a%10)+(b%10)+carry; carry=(sm>=10)?1:0; run=carry?run+1:0; if(run>best)best=run; a/=10; b/=10; } return best; }
 static void drawAllT(Rng*rng,const char*arm,Item*it){
   if(arm[0]=='M'){ int a=(int)floor(rng_next(rng)*100), b=(int)floor(rng_next(rng)*100); snprintf(it->prompt,sizeof(it->prompt),"%02d*%02d=",a,b); encMul(arm,a,b,it->target); return; }
   double u=rng_next(rng);
   if(u<0.3){
     int Wd = rng_next(rng)<0.5?5:4; int hi=1; for(int k=0;k<Wd;k++) hi*=10;
     int a=(int)floor(rng_next(rng)*hi), b=(int)floor(rng_next(rng)*hi);
+    int cbRedraw=0; while(CARRYBOOST>0 && cbRedraw<8 && carryChainLen(a,b)<3 && rng_next(rng)<CARRYBOOST){ a=(int)floor(rng_next(rng)*hi); b=(int)floor(rng_next(rng)*hi); cbRedraw++; }
     snprintf(it->prompt,sizeof(it->prompt),"%0*d+%0*d=",Wd,a,Wd,b);
     encBin(arm,a,b,Wd,it->target);
   } else if(u<0.55){
@@ -1094,6 +1098,7 @@ static void adamNonHidden(const double*g,int step,double lr,double*W){
     mA[i]=0.9*mA[i]+0.1*g[i]; vA[i]=0.999*vA[i]+0.001*g[i]*g[i];
     double mh=mA[i]/b1c, vh=vA[i]/b2c;
     W[i]-=lr*mh/(sqrt(vh)+1e-8);
+    if(WDVAL>0) W[i]-=lr*WDVAL*W[i];
   }
 }
 static void adamAll(const double*g,int step,double lr,double*W){
@@ -1102,6 +1107,7 @@ static void adamAll(const double*g,int step,double lr,double*W){
     mA[i]=0.9*mA[i]+0.1*g[i]; vA[i]=0.999*vA[i]+0.001*g[i]*g[i];
     double mh=mA[i]/b1c, vh=vA[i]/b2c;
     W[i]-=lr*mh/(sqrt(vh)+1e-8);
+    if(WDVAL>0) W[i]-=lr*WDVAL*W[i];
   }
 }
 static void lionAll(const double*g,int step,double lr,double*W){ // doc176 S2: Lion sign update, state in mA; beta1=0.9 beta2=0.99 wd=0
@@ -1134,6 +1140,7 @@ static void normonStep(const double*g,int step,double lr,double*W){
     for(int k=0;k<nE;k++) U[k]*=rs;
     double scale=lr*sqrt((double)(mt->rows>mt->cols?mt->rows:mt->cols));
     for(int k=0;k<nE;k++) W[mt->off+k]-=scale*U[k];
+    for(int k=0;k<nE;k++) if(WDVAL>0) W[mt->off+k]-=lr*WDVAL*W[mt->off+k];
     free(O); free(U);
   }
   PROF_POLAR+=nowSec()-_tpn;
@@ -1493,6 +1500,17 @@ static int eval_main(int argc,char**argv){
     printf(",\"W%d\":%d", Wd, c);
     free(set);
   }
+  if(hasArg(argc,argv,"--evalcarry")){
+    printf(",\"carryBuckets\":{");
+    for(int Wd=4;Wd<=5;Wd++){
+      Item *set=malloc(sizeof(Item)*60); armSetBin(arm,Wd,60,2026,set);
+      int corrB[4]={0,0,0,0}, totB[4]={0,0,0,0};
+      for(int i=0;i<60;i++){ int a=0,b=0; if(sscanf(set[i].prompt,"%d+%d=",&a,&b)!=2) continue; int L=carryChainLen(a,b); if(L>3)L=3; totB[L]++; corrB[L]+=exactEval(W,&set[i],1); }
+      printf("%s\"W%d\":{\"0\":[%d,%d],\"1\":[%d,%d],\"2\":[%d,%d],\"3+\":[%d,%d]}",Wd==4?"":",",Wd,corrB[0],totB[0],corrB[1],totB[1],corrB[2],totB[2],corrB[3],totB[3]);
+      free(set);
+    }
+    printf("}");
+  }
   printf("}\n");
   free(W);
   return 0;
@@ -1516,6 +1534,10 @@ static int train_main(int argc,char**argv){
   FILTMODE = !strcmp(opt,"filt");
   FILTSIGDIV=atof(getArg(argc,argv,"--filtscale","1"));
   if(!(FILTSIGDIV>0)){ printf("bad --filtscale\n"); return 1; }
+  WDVAL=atof(getArg(argc,argv,"--wd","0"));
+  if(!(WDVAL>=0)){ printf("bad --wd\n"); return 1; }
+  CARRYBOOST=atof(getArg(argc,argv,"--carryboost","0"));
+  if(!(CARRYBOOST>=0 && CARRYBOOST<=1)){ printf("bad --carryboost\n"); return 1; }
   const char*init=getArg(argc,argv,"--init","warm");
   const char*warmPath=getArg(argc,argv,"--warm","hr166-warm-mega9201.bin");
   int seed=atoi(getArg(argc,argv,"--seed","9201"));
@@ -1638,8 +1660,9 @@ static int train_main(int argc,char**argv){
     for(int i=0;i<nTrace;i++) fprintf(rf,"%s%.4f",i?",":"",lossTrace[i]);
     fprintf(rf,"],\"trainSec\":%.1f,\"profile\":{\"fbSec\":%.3f,\"polarSec\":%.3f,\"optSec\":%.3f},\"trajMarks\":[%s],\"final\":{\"ownBin44_30\":%d,\"ownBin55_30\":%d,\"ownBin44fresh60\":%d,\"ownTern60\":%d,\"tfBin44fresh60\":%.4f,\"tfTern50\":%.4f,\"meanTargetLen\":%.2f,\"byArmFresh44\":{",trainSec,PROF_FB,PROF_POLAR,PROF_OPT,trajBuf,f44,f55,fFresh,fTern,tf44,tfT,meanTgt);
     for(int a=0;a<nArms;a++) fprintf(rf,"%s\"%s\":%d",a?",":"",byArmNames[a],byArmFresh[a]);
-    fprintf(rf,"}},\"ledger\":{\"trainableParams\":%d,\"dtype\":\"float64\",\"streams\":\"JS-LCG\",\"polar\":\"jacobi-rank-truncated\",\"impl\":\"hr166-c\",\"loopK\":%d,\"loopA\":%.3f,\"mtpBeta\":%g,\"imtpBeta\":%g,\"teachMode\":%d,\"teachAlpha\":%g,\"procBytes\":%lld}}",
-      NPARAM,LOOPK,LOOPA_CUR,MTPBETA,IMTPBETA,TEACHMODE,TEACH_ALPHA,PROC_BYTES187);
+    char suf226[128]; suf226[0]=0; if(WDVAL>0||CARRYBOOST>0) snprintf(suf226,sizeof(suf226),",\"wd\":%g,\"carryBoost\":%g",WDVAL,CARRYBOOST);
+    fprintf(rf,"}},\"ledger\":{\"trainableParams\":%d,\"dtype\":\"float64\",\"streams\":\"JS-LCG\",\"polar\":\"jacobi-rank-truncated\",\"impl\":\"hr166-c\",\"loopK\":%d,\"loopA\":%.3f,\"mtpBeta\":%g,\"imtpBeta\":%g,\"teachMode\":%d,\"teachAlpha\":%g,\"procBytes\":%lld%s}}",
+      NPARAM,LOOPK,LOOPA_CUR,MTPBETA,IMTPBETA,TEACHMODE,TEACH_ALPHA,PROC_BYTES187,suf226);
     fclose(rf);
   }
   printf("{\"arm\":\"%s\",\"pos\":\"%s\",\"opt\":\"%s\",\"final\":{\"ownBin44_30\":%d,\"ownBin55_30\":%d,\"ownBin44fresh60\":%d,\"ownTern60\":%d,\"tfBin44fresh60\":%.4f,\"tfTern50\":%.4f},\"trainSec\":%.1f}\n",arm,pos,opt,f44,f55,fFresh,fTern,tf44,tfT,trainSec);

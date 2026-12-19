@@ -515,6 +515,31 @@
       "newSha256": "c9d06fd8a796606ec49d2dd1e046dfc0e6023da5ca78eecff54373a88c0016a4",
       "status": "rolled",
       "baseRolled": "2026-12-19 after suites v20audit2 PASSx2 receipt-verified (50465053923/50465064065 pass=true all7 diffaware PASS) + succab50465066344 functional ndiff0 x5 timing-excluded doc260 (pred prepool 2e97f495 per doc259, wider-span proof)"
+    },
+    {
+      "id": "doc256-ablate",
+      "date": "2026-12-19",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Causal ablation mode (council r8 instrument): `ablate <bin> --arm AS --pos P --loop K` loads bin, baseline fresh60 via exactEval, then per block x unit (2x170) saves down-column OFFV[base+6][*][o], zeroes it, re-evals fresh60, restores. JSON {baseline, ablated:[{block,fresh:[170]}x2]}. Read-only evaluation intervention; train/eval/audit paths untouched. Defaults bit-exact by construction (new mode unreachable from train).",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults; ablate mode read-only eval intervention",
+      "evidencePlan": "suites v20ablate PASSx2 + succab vs c9d06fd8 prepool ndiff0 timing-excluded; then roll + wave18 ablation reads on ignited/dead bins, falsifier doc255 (top-participation-decile dFresh~0 -> specialization-as-causal fails for those units; redundancy caveat recorded)",
+      "reversal": "stage c9d06fd8 backup copy (src/halt-r/backup/hr166-c-train-c9d06fd8.c) back to tiny-thinkact/",
+      "newSha256": "37261a4f455a070b68a290376f01538d7bfdf665995c4fe7cc05b7961c564b58",
+      "status": "staged-gate-pending"
     }
   ]
 }

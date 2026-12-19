@@ -1,440 +1,466 @@
 {
-  "id": "hr166-change-manifest-v1",
-  "created": "2026-12-18",
-  "rule": "baseShas = sha256 BEFORE the listed changes. diffAwareCheck FAILs (THEATER) if a claimed-changed file still equals its base. After a change is proven by suite PASS on both lanes, roll baseShas forward to the proven shas (new manifest version).",
-  "baseShas": {
-    "hr166-c-train.c": "2e97f49586afc2e66f2262edf3b46933e113b0fc8eb458e79d6efdd56f8f746f",
-    "hr166-c-parity.sh": "d42edc647811256046d100f07fb3cbf4b491bf8cb6b5bf18509f46ea9cea4e15",
-    "hr166-cparity.yml": "477a6a0340807937ada388dc085ccfd82853007f47091a509bec8aeca8b0bf13",
-    "hr166-c-compare.py": "b15414c4b06a114b53c90de15ffd4a4c84653e7d448c1b46336892802c8ba11d"
+ "id": "hr166-change-manifest-v1",
+ "created": "2026-12-18",
+ "rule": "baseShas = sha256 BEFORE the listed changes. diffAwareCheck FAILs (THEATER) if a claimed-changed file still equals its base. After a change is proven by suite PASS on both lanes, roll baseShas forward to the proven shas (new manifest version).",
+ "baseShas": {
+  "hr166-c-train.c": "2e97f49586afc2e66f2262edf3b46933e113b0fc8eb458e79d6efdd56f8f746f",
+  "hr166-c-parity.sh": "d42edc647811256046d100f07fb3cbf4b491bf8cb6b5bf18509f46ea9cea4e15",
+  "hr166-cparity.yml": "477a6a0340807937ada388dc085ccfd82853007f47091a509bec8aeca8b0bf13",
+  "hr166-c-compare.py": "b15414c4b06a114b53c90de15ffd4a4c84653e7d448c1b46336892802c8ba11d"
+ },
+ "changes": [
+  {
+   "id": "doc170-v6-diffaware-warmcache-targeted",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-parity.sh",
+    "hr166-cparity.yml"
+   ],
+   "subsystems": [
+    "build"
+   ],
+   "claimed": "parity.sh gains targeted test selection + warm-cache compile skip; workflow gains actions/cache exact-key binary + diffaware step. Same 7 gates, same tolerances. Lossless class: tolerance-lossless (suite re-verifies goldens every run).",
+   "testsRequired": [
+    "counts",
+    "fixture",
+    "accum",
+    "polar",
+    "streams",
+    "gradcheck",
+    "optstep"
+   ]
   },
-  "changes": [
-    {
-      "id": "doc170-v6-diffaware-warmcache-targeted",
-      "date": "2026-12-18",
-      "files": [
-        "hr166-c-parity.sh",
-        "hr166-cparity.yml"
-      ],
-      "subsystems": [
-        "build"
-      ],
-      "claimed": "parity.sh gains targeted test selection + warm-cache compile skip; workflow gains actions/cache exact-key binary + diffaware step. Same 7 gates, same tolerances. Lossless class: tolerance-lossless (suite re-verifies goldens every run).",
-      "testsRequired": [
-        "counts",
-        "fixture",
-        "accum",
-        "polar",
-        "streams",
-        "gradcheck",
-        "optstep"
-      ]
-    },
-    {
-      "id": "doc171-v7-profile-timers",
-      "date": "2026-12-18",
-      "files": [
-        "hr166-c-train.c"
-      ],
-      "subsystems": [
-        "model",
-        "optimizer"
-      ],
-      "claimed": "Read-only instrumentation: PROF_FB/PROF_POLAR/PROF_OPT monotonic timers + profile fields in receipt; stale ledger polar string cubic->jacobi. No FP-semantics change. Lossless class: info-lossless (timers do not alter computation order or values).",
-      "testsRequired": [
-        "fixture",
-        "gradcheck",
-        "counts",
-        "optstep",
-        "accum"
-      ]
-    },
-    {
-      "id": "doc171-v8-omp-lapack",
-      "date": "2026-12-18",
-      "files": [
-        "hr166-c-train.c",
-        "hr166-c-parity.sh",
-        "hr166-toolchain.stamp"
-      ],
-      "subsystems": [
-        "optimizer",
-        "build"
-      ],
-      "claimed": "Speed catch-up to torch (profile: polar 63% of NorMuon step, fb identical across arms; runner 4 threads, LAPACK links). (1) OpenMP item-parallel lossGrad in train loop with serial pre-drawn items and fixed-order serial reduction/accumulation = trajectory-bit-exact vs serial (same FP ops/order per item). (2) OpenMP matrix-parallel NorMuon polar (disjoint slices) = bit-exact per matrix. (3) LAPACK dgesdd thin-SVD truncated polar (tol smax*1e-12, same as Jacobi) replacing Jacobi in normonStep = tolerance-lossless, gated by test-polar (fixture maxdiff + rank13 resid sqrt51); Jacobi retained for tests + info!=0 fallback. Flags -fopenmp -llapack -lblas; toolchain stamp bumped (warm-cache key invalidates). [gate-files fix: hr166-cdose.yml removed from diffaware file list — not staged in parity workspace; dose compile line is gated by dose dispatch itself.]",
-      "testsRequired": [
-        "counts",
-        "fixture",
-        "accum",
-        "polar",
-        "streams",
-        "gradcheck",
-        "optstep"
-      ],
-      "supersededBy": "doc171-v9-warm-jacobi (LAPACK unavailable on runner: ldconfig/ls probe + ld errors; v8's LAPACK-LINK-OK was a pipe-masked false positive)"
-    },
-    {
-      "id": "doc171-v9-warm-jacobi",
-      "date": "2026-12-18",
-      "files": [
-        "hr166-c-train.c",
-        "hr166-c-parity.sh",
-        "hr166-toolchain.stamp"
-      ],
-      "subsystems": [
-        "optimizer",
-        "build"
-      ],
-      "claimed": "Supersedes v8 LAPACK leg (no liblapack/libblas on GH runner — probe-verified; -llapack link fails). (1) OpenMP item-parallel + matrix-parallel unchanged from v8 (bit-exact classes). (2) Warm-started Jacobi polar: per-matrix cached V from previous step (cold=identity, bit-identical to v3 Jacobi), sweeps to SAME tolerances (skip1e-14/stop1e-13/trunc smax*1e-12) => same converged truncated object, tolerance-lossless; gated by test-polar + test-optstep. Flags: -fopenmp only; stamp bumped. [gate-files fix: hr166-cdose.yml removed from diffaware file list — not staged in parity workspace; dose compile line is gated by dose dispatch itself.]",
-      "testsRequired": [
-        "counts",
-        "fixture",
-        "accum",
-        "polar",
-        "streams",
-        "gradcheck",
-        "optstep"
-      ]
-    },
-    {
-      "id": "doc171-v10-wall-timers",
-      "date": "2026-12-18",
-      "files": [
-        "hr166-c-train.c"
-      ],
-      "subsystems": [
-        "model"
-      ],
-      "claimed": "Timer honesty only: trainSec now wall-clock (nowSec) not clock() thread-CPU sum; PROF_POLAR now wall time of the matrix-parallel polar region, not thread-time sum. No FP-semantics change. Lossless class: info-lossless.",
-      "testsRequired": [
-        "fixture",
-        "gradcheck",
-        "counts"
-      ]
-    },
-    {
-      "id": "doc172-mt-hooks",
-      "date": "2026-12-18",
-      "files": [
-        "hr166-c-train.c"
-      ],
-      "subsystems": [
-        "streams",
-        "model"
-      ],
-      "claimed": "Multi-teacher hooks (doc172): (1) --arms T1,T2,T3 comma list -> per-batch-slot round-robin drawAllT arm (deterministic schedule, consumes NO rng: single-arm streams golden unmoved; evalArm stays --arm). (2) --wdigit W -> per-position loss weight W for digit tokens (ids 2..11) in lossGrad+lossOnly (w_k/sumW); WDIGIT=1.0 default = legacy path (wk=1.0*invN, sumW=nPos: bit-identical arithmetic). (3) Receipt gains arms/wdigit fields + final.byArmFresh44 per-format fresh60 evals. Weighted gradcheck cfg added (alpha300stag+wdigit8, FD vs lossOnly). Lossless class: info-lossless flag-off (bit-identical); weighted mode = tolerance-lossless experiment gated by test-gradcheck+test-fixture. Reversal: drop flags (defaults restore v10 semantics).",
-      "testsRequired": [
-        "counts",
-        "fixture",
-        "accum",
-        "polar",
-        "streams",
-        "gradcheck",
-        "optstep"
-      ],
-      "baseRolled": "2026-12-18 after v11mt suite PASS both lanes (haltR run50373379976, duck run50373384173 job success)"
-    },
-    {
-      "id": "doc172-coldpolar-flag",
-      "date": "2026-12-18",
-      "files": [
-        "hr166-c-train.c"
-      ],
-      "subsystems": [
-        "optimizer"
-      ],
-      "claimed": "--coldpolar flag: polarWarm ignores V cache (useWarm=0, cold identity init) every step = v3-style cold Jacobi trajectory; receipt coldpolar field. Default off = v10 warm path unchanged. Lossless class: info-lossless flag-off; flag-on is a NEW trajectory (discriminator for doc172 all-zero wave: v10probe pre-hooks code shows identical 0/0/0 collapse vs banked v3 recovery 26/30+50/60).",
-      "testsRequired": [
-        "polar",
-        "optstep",
-        "fixture",
-        "gradcheck"
-      ],
-      "baseRolled": "2026-12-18 after v12cold suite PASS both lanes (haltR run50374302054 job success, duck run50374307188 job success)"
-    },
-    {
-      "id": "doc172-cold-default",
-      "date": "2026-12-18",
-      "files": [
-        "hr166-c-train.c"
-      ],
-      "subsystems": [
-        "optimizer"
-      ],
-      "claimed": "Cold polar becomes DEFAULT (COLDPOLAR=1; --warmpolar opts back to warm V-cache). Evidence: mt wave warm-polar stag arms 0/8 + v10probe pre-hooks 0/0/0 vs mt2 cold T1stagCold 18/11/29 (s9201) + 25/26/54 (s9202) recovery and mt3 joint cold stable 21-23/fresh45-46; wall-equal (cold 21.5s vs warm 22.2s T1stag 1500). Warm-start was tolerance-lossless per-step but trajectory-poisonous over 1500 steps — suite 1-step gates cannot see it (optstep step1 warm==cold identity). New standing lesson: optimizer changes need a 1500-step recovery arm in the gate set. Reversal: --warmpolar or COLDPOLAR=0.",
-      "testsRequired": [
-        "polar",
-        "optstep",
-        "fixture",
-        "gradcheck",
-        "accum"
-      ],
-      "baseRolled": "2026-12-18 after v13colddef suite PASS both lanes (haltR run50375282227 job success, duck run50375286474 job success)"
-    },
-    {
-      "id": "doc175-trigcache",
-      "date": "2026-12-18",
-      "files": [
-        "hr166-c-train.c"
-      ],
-      "subsystems": [
-        "model"
-      ],
-      "claimed": "Trig cache (doc147 C3, deferred since JS era; adopted now): forwardAll precomputes cos/sin(eff*THETA[j]) once per (pos,pair) into fc->tca/tsa [S*16] using the IDENTICAL eff expression; fwd (2 layers x H heads) and bwd loops (previously recomputing cos/sin 4x per (p,j) plus posSig 2x) now read the table. ALPHA-keyed per call (table built per forwardAll from current ALPHA — staggered schedule safe). Lossless class: trajectory-bit-exact (same cos() arguments, same values; enforcement = fixture+optstep goldens must pass unchanged). Reversal: inline cos/sin again.",
-      "testsRequired": [
-        "fixture",
-        "optstep",
-        "gradcheck",
-        "accum",
-        "counts"
-      ],
-      "baseRolled": "2026-12-18 after v14trigfix PASS both lanes (haltR run50378349214; duck run50378877821 after 2 infra-503 checkout flakes 50378353356/50378521379, same staged bytes)"
-    },
-    {
-      "id": "doc176-lion",
-      "date": "2026-12-18",
-      "files": [
-        "hr166-c-train.c"
-      ],
-      "subsystems": [
-        "optimizer"
-      ],
-      "claimed": "Lion optimizer path (--opt lion): sign(beta1*m+(1-beta1)g) update, beta=(0.9,0.99), wd=0, state reuses mA (allocated by init_opt_state for all paths). Default paths (normon/adam) untouched — one-variable discipline. Lossless class: info-lossless for existing paths (new branch only executed on flag); lion correctness gated by wave loss-descent + suite structural tests (no lion golden; formula is 3 auditable lines).",
-      "testsRequired": [
-        "optstep",
-        "fixture",
-        "gradcheck",
-        "counts"
-      ],
-      "baseRolled": "2026-12-18 after v15lion suite PASS both lanes (haltR run50382817054, duck run50382820634 job success)"
-    },
-    {
-      "id": "doc177-s3buffer",
-      "date": "2026-12-18",
-      "files": [
-        "hr166-c-train.c"
-      ],
-      "subsystems": [
-        "model"
-      ],
-      "claimed": "Buffer pools (S3, pre-registered doc176): per-thread TLS pools replace 55 calloc+free pairs per item in forwardAll/freeFwd/lossGrad backward (55 dalloc->palloc + 55 free->pfree scoped replacements; polar/normon allocs untouched). Zero-on-acquire memset preserves calloc semantics exactly (attn z accumulation relies on zero-init); 2-double header stores size (16B alignment kept); releases mirror former free sites 1:1 incl freeFwd l==0-only xIn (L1 xIn aliases L0 xOut, released once). Lossless class: trajectory-bit-exact by construction (identical values/order; enforcement = fixture+optstep+accum goldens unchanged on suite). Reversal: dalloc/free again. Wall prediction (pre-reg doc176): bit-identical goldens, wall -10-25% on fb-heavy arms.",
-      "testsRequired": [
-        "fixture",
-        "optstep",
-        "gradcheck",
-        "accum",
-        "counts"
-      ],
-      "baseRolled": "2026-12-18 after v16pool suite PASS both lanes (haltR run50385626003, duck run50385630442; tests=all7, diffaware PASS, compile fresh; receipts hr166-cparity-v16pool-{haltR,duck}.json)"
-    },
-    {
-      "id": "doc177-s3revert",
-      "date": "2026-12-18",
-      "files": [
-        "hr166-c-train.c"
-      ],
-      "subsystems": [
-        "model"
-      ],
-      "claimed": "REVERT doc177-s3buffer pools: same-job A/B (hr166-s3ab run50386230903, one runner Xeon 6975P AVX512) proved pools bit-exact (ndiffWords=0/100032 all arms, bin sha identical) but SLOWER fb (+0.4% adam, +1.1% lion, +2.9% normon) — pre-registered wall -10-25% FALSIFIED (Luna <10% falsifier also hit). Allocation was not the bottleneck (memset-on-acquire touches pages calloc skips). Restores exact pre-pool sha 4f745fc393d6 (v15lion-proven code). S3b poison canary cancelled (no pools to canary). Lossless class: info-lossless restore of proven sha. Reversal: reapply pools from doc177 record if a future alloc-bound regime appears.",
-      "testsRequired": [
-        "fixture",
-        "optstep",
-        "gradcheck",
-        "accum",
-        "counts",
-        "polar",
-        "streams"
-      ],
-      "baseRolled": "2026-12-18 after v17revert suite PASS both lanes (haltR run50386665179, duck run50386680313; tests=all7 listed, compileMode=warmcache same-sha binary, diffaware PASS)"
-    },
-    {
-      "id": "doc177-marksq100",
-      "date": "2026-12-18",
-      "files": [
-        "hr166-c-train.c"
-      ],
-      "subsystems": [
-        "model"
-      ],
-      "claimed": "Marks-q100 (R72 convergent trajectory-model build): train-mode traj snaps (own44/own55 exact) every 100 steps instead of {300,600,1000,1500,2000,2500,3000} marks, enabling sigmoid ignition fits (s*,tau,A) to step3000. Eval snap is read-only (lossOnly forward; no RNG/optimizer/weight mutation) so training values unchanged. Lossless class: trajectory-bit-exact for training (snap frequency only; enforcement = suite goldens + optstep). Reversal: restore marks array.",
-      "testsRequired": [
-        "fixture",
-        "optstep",
-        "gradcheck",
-        "accum",
-        "counts"
-      ],
-      "baseRolled": "2026-12-18 after v18marks suite PASS both lanes fresh-compile (haltR run50386838023, duck run50386853190; tests=all7, diffaware PASS)"
-    },
-    {
-      "id": "doc187-runall-flags",
-      "date": "2026-12-18",
-      "files": [
-        "hr166-c-train.c"
-      ],
-      "subsystems": [
-        "model",
-        "optimizer"
-      ],
-      "claimed": "Run-all flag build: --loop K tied passes+injection+deep supervision+blend homotopy (L0 at init), --mtp shared-head aux, --imtp independent aux head (transient 832p declared), --teach ema|born|snap soft distillation, eval subcommand (own44+width span). Defaults off = predecessor deea4b0c bit-exact (original forwardAll/lossGrad untouched; generalized path dispatch-only). Lossless classes per MODE: loop L0-at-init+flag-off trajectory-bit-exact; mtp/imtp/teach L1 training-objective; eval read-only. Reversal: flags default off / restore predecessor file.",
-      "testsRequired": [
-        "fixture",
-        "gradcheck",
-        "counts",
-        "optstep",
-        "accum",
-        "streams",
-        "polar"
-      ],
-      "baseRolled": "2026-12-18 after v19runall2 suite PASS both lanes (haltR 50404659402, duck 50404667356; all7 tests, diffaware PASS in-workflow, fresh compile)"
-    },
-    {
-      "id": "doc188-filt-teachhold",
-      "date": "2026-12-18",
-      "files": [
-        "hr166-c-train.c"
-      ],
-      "subsystems": [
-        "model",
-        "optimizer"
-      ],
-      "claimed": "Derived spectral filter --opt filt: polar gains replaced by phi(sigma)=sigma/(a*sigma^b+mu) per matrix using HR194 measured fits (specIdx-keyed); downstream NorMuon row-norm/RMS-rescale unchanged. --teachhold N: EMA teacher frozen until step>N. Defaults (normon, teachhold 0) = predecessor 0a596d1c code path (branch not taken). Lossless classes: filt L1 training-objective (new optimizer object, flag-off reversal); teachhold L1. Reversal: --opt normon / restore predecessor file.",
-      "testsRequired": [
-        "fixture",
-        "gradcheck",
-        "counts",
-        "optstep",
-        "accum",
-        "streams",
-        "polar"
-      ],
-      "baseRolled": "2026-12-18 after v19filt suite PASS both lanes (haltR 50409471595, duck 50409474814; pass=true 7/7 fresh, diffaware PASS 0 problems) + succab 50409477795 (LT + finals identical 5/5 arms)"
-    },
-    {
-      "id": "doc189-filtv2-scale",
-      "date": "2026-12-18",
-      "files": [
-        "hr166-c-train.c"
-      ],
-      "subsystems": [
-        "optimizer"
-      ],
-      "claimed": "Filter v2: --filtscale D divides momentum sigma by D inside phi (default 1 = v1 bit-exact behavior). Binding-condition test for HR198 scale-mismatch hypothesis (fits measured on grad sigma, momentum ~20x). Lossless class: flag-off trajectory-bit-exact vs predecessor 203dbb4d; filt arms L1 training-objective. Reversal: --filtscale 1 / --opt normon / restore predecessor.",
-      "testsRequired": [
-        "optstep",
-        "polar",
-        "gradcheck",
-        "counts"
-      ],
-      "baseRolled": "2026-12-18 after v19filt2 suite PASS both lanes (haltR 50411137678, duck 50411140695; pass=true 7/7 fresh) + succab 50411143556 (LT + finals identical 5/5 arms)"
-    },
-    {
-      "id": "doc214-wave2-build",
-      "date": "2026-12-19",
-      "files": [
-        "hr166-c-train.c"
-      ],
-      "subsystems": [
-        "model",
-        "streams",
-        "build"
-      ],
-      "claimed": "Filter v2: --filtscale D divides momentum sigma by D inside phi (default 1 = v1 bit-exact behavior). Binding-condition test for HR198 scale-mismatch hypothesis (fits measured on grad sigma, momentum ~20x). Lossless class: flag-off trajectory-bit-exact vs predecessor 203dbb4d; filt arms L1 training-objective. Reversal: --filtscale 1 / --opt normon / restore predecessor.",
-      "testsRequired": [
-        "optstep",
-        "polar",
-        "gradcheck",
-        "counts"
-      ],
-      "baseRolled": "2026-12-19 after suites v20wave2build PASS both lanes (public run50427583249 receipt-verified pass=true all7 diffaware PASS; duck run50427594134 receipt pass=true all7 diffaware PASS theater0) + succab run50427663176 functional ndiff0 x5 arms (preds cf1822c5 vs succ 7c4b45de identical except trainSec/profile timing) doc224",
-      "summary": "T4 plain-reversed arm (ALGA-closest), M1/M2 multiplication arms (star token reuses separator id1, single-task runs only), coup position mode (significance-coupled posSig + alphaVec coup=1s, POSCOUP default off), eval --pos coup parse. Defaults bit-exact predecessor cf1822c5.",
-      "losslessClass": "trajectory-bit-exact at defaults (new branches flag-gated only)",
-      "evidencePlan": "diff-aware suite x2 lanes PASS then succab L2 ndiff0 on default arms before base roll",
-      "reversal": "revert file to cf1822c5 staged copy (backup v20 src/halt-r/backup/hr166-c-train.c)",
-      "newSha256": "7c4b45de84b533a733f3a41856ff1ba13c05f29f224b89d19185937909081d61"
-    },
-    {
-      "id": "doc225-m2fix",
-      "date": "2026-12-19",
-      "files": [
-        "hr166-c-train.c"
-      ],
-      "subsystems": [
-        "model",
-        "streams"
-      ],
-      "claimed": "encMul M2 branch: out[off]=0 before strcat (was unterminated -> segfault exit139 on all 8 M2 wave3 jobs run50450038795). Crash-fix on previously-crashing path only; defaults and all non-M2 paths untouched.",
-      "testsRequired": [
-        "counts",
-        "fixture",
-        "accum",
-        "polar",
-        "streams",
-        "gradcheck",
-        "optstep"
-      ],
-      "losslessClass": "trajectory-bit-exact at defaults and on all non-M2 paths; M2 path changes from crash to defined behavior (no predecessor behavior to preserve)",
-      "evidencePlan": "diff-aware suite x2 lanes PASS + succab L2 vs 7c4b45de ndiff0 (timing-excluded) + M2 redispatch 8 jobs train/eval clean. Suite goldens do not cover M2 encode path (fixture is T-arm based) — redispatch is the path test, stated plainly.",
-      "reversal": "stage 7c4b45de copy (src/halt-r/backup/hr166-c-train.c) back to tiny-thinkact/",
-      "newSha256": "ddf530be7370d5483210779a0a8b4c41663ad86735a41a6854848208cf8b1580",
-      "baseRolled": "2026-12-19 after suites v20m2fix PASS x2 receipt-verified (public50450803675/duck50450805701 pass=true all7 diffaware PASS theater0 trainerSha ddf530be) + succab50450807851 functional ndiff0 x5 arms timing-excluded (fresh 27/54/46/35/49 matched) doc227"
-    },
-    {
-      "id": "doc226-b2b3",
-      "date": "2026-12-19",
-      "files": [
-        "hr166-c-train.c"
-      ],
-      "subsystems": [
-        "model",
-        "streams",
-        "optimizer"
-      ],
-      "claimed": "B3 --wd decoupled weight decay (normonStep matrices + adamNonHidden + adamAll, default 0 bit-exact, lion excluded); B2 --carryboost long-carry oversampling redraw in drawAllT binary branch (default 0, zero RNG consumed when off). Ledger wd/carryBoost keys emitted only when >0 (receipt format unchanged at defaults). Built locally sha 3180fd35, UNSTAGED pending ddf530be gate roll. Also eval_main --evalcarry: accuracy by longest-carry bucket (W4/W5 seed2026 sets) for B1 pre-check; default eval output unchanged. FIX doc228: WDVAL/CARRYBOOST globals moved above drawAllT (were declared line986, used line100 -> compile fail suite50451294597).",
-      "testsRequired": [
-        "counts",
-        "fixture",
-        "accum",
-        "polar",
-        "streams",
-        "gradcheck",
-        "optstep"
-      ],
-      "losslessClass": "trajectory-bit-exact at defaults (flags gated, no RNG/step change when 0); B2/B3 arms = L1 training-objective/distribution changes",
-      "evidencePlan": "stage after ddf530be base roll; suite x2 PASS + succab vs ddf530be ndiff0 timing-excluded, then wave: wd sweep {0.01,0.1,1.0} + carryboost {0.5} on emaslow base x4 seeds, falsifiers in doc226",
-      "reversal": "stage ddf530be (halt-r-public prepool) back to tiny-thinkact/",
-      "newSha256": "c6375427ad841461222407661b6ac4f05c5ef1bfa584146c85b2cdf44e24451f",
-      "status": "rolled",
-      "baseRolled": "2026-12-19 after suites v20b2b3fix2 PASSx2 receipt-verified (50451557408/50451558841 pass=true all7 diffaware PASS theater0 trainerSha c6375427) + succab50451560325 functional ndiff0 x5 timing-excluded doc234"
-    },
-    {
-      "id": "doc229-b1",
-      "date": "2026-12-19",
-      "files": [
-        "hr166-c-train.c"
-      ],
-      "subsystems": [
-        "model",
-        "streams",
-        "optimizer"
-      ],
-      "claimed": "B1 carry-state supervision (--carrybeta): aux head W2G (832 proc params) predicts per-column carry-out token at answer-digit positions of single-addition T1 items (carryTargets computed inside lossGradG from prompt ids; chains/multi-plus masked v1). IMTP-mirror loss+grad blocks; flagsOff187 extended; rejects: loop combo, imtp combo, non-T1/multi-arm. Default 0 bit-exact (no RNG, no alloc, den unchanged). Built local UNSTAGED pending c6375427 gate roll. Also doc233 eval_main: --pos id honored (ALPHA0; stag/coup eval unchanged) + --evaltern (tern60/quat60 exact counts) for wave10 cross-pos/operand interventions; default eval output unchanged. FIX doc234: carryTargets gate p>eq -> p>=eq (first answer digit predicts at \"=\" position; caught by offline JS port 300-case test, 300/300 fail before fix). FIX doc234: CARRYBETA decl moved above flagsOff187 (line60 use-before-decl) + ct alloc dalloc(double*) -> malloc(int*) (compile errors suites50452805102/succab50452809050, wave6/8 partial-checkout casualties).",
-      "testsRequired": [
-        "counts",
-        "fixture",
-        "accum",
-        "polar",
-        "streams",
-        "gradcheck",
-        "optstep"
-      ],
-      "losslessClass": "trajectory-bit-exact at defaults; B1 arms L1 training-objective (aux labels), delivered arch unchanged",
-      "evidencePlan": "stage after c6375427 roll; suite x2 + succab vs c6375427 ndiff0 timing-excluded; wave emaslow+carrybeta{0.3,1.0} x4 seeds paired vs emaslow, falsifier doc229 (paired-med<=0 both) + evalcarry bucket pre-check from wave5 controls",
-      "reversal": "stage c6375427 (halt-r-public prepool after roll) back to tiny-thinkact/",
-      "newSha256": "2e97f49586afc2e66f2262edf3b46933e113b0fc8eb458e79d6efdd56f8f746f",
-      "status": "rolled",
-      "baseRolled": "2026-12-19 after suites v20b1fix PASSx2 receipt-verified (50453201705/50453203586 pass=true all7 diffaware PASS trainerSha 2e97f495) + succab50453206025 functional ndiff0 x5 timing-excluded doc235"
-    }
-  ]
+  {
+   "id": "doc171-v7-profile-timers",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "model",
+    "optimizer"
+   ],
+   "claimed": "Read-only instrumentation: PROF_FB/PROF_POLAR/PROF_OPT monotonic timers + profile fields in receipt; stale ledger polar string cubic->jacobi. No FP-semantics change. Lossless class: info-lossless (timers do not alter computation order or values).",
+   "testsRequired": [
+    "fixture",
+    "gradcheck",
+    "counts",
+    "optstep",
+    "accum"
+   ]
+  },
+  {
+   "id": "doc171-v8-omp-lapack",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c",
+    "hr166-c-parity.sh",
+    "hr166-toolchain.stamp"
+   ],
+   "subsystems": [
+    "optimizer",
+    "build"
+   ],
+   "claimed": "Speed catch-up to torch (profile: polar 63% of NorMuon step, fb identical across arms; runner 4 threads, LAPACK links). (1) OpenMP item-parallel lossGrad in train loop with serial pre-drawn items and fixed-order serial reduction/accumulation = trajectory-bit-exact vs serial (same FP ops/order per item). (2) OpenMP matrix-parallel NorMuon polar (disjoint slices) = bit-exact per matrix. (3) LAPACK dgesdd thin-SVD truncated polar (tol smax*1e-12, same as Jacobi) replacing Jacobi in normonStep = tolerance-lossless, gated by test-polar (fixture maxdiff + rank13 resid sqrt51); Jacobi retained for tests + info!=0 fallback. Flags -fopenmp -llapack -lblas; toolchain stamp bumped (warm-cache key invalidates). [gate-files fix: hr166-cdose.yml removed from diffaware file list — not staged in parity workspace; dose compile line is gated by dose dispatch itself.]",
+   "testsRequired": [
+    "counts",
+    "fixture",
+    "accum",
+    "polar",
+    "streams",
+    "gradcheck",
+    "optstep"
+   ],
+   "supersededBy": "doc171-v9-warm-jacobi (LAPACK unavailable on runner: ldconfig/ls probe + ld errors; v8's LAPACK-LINK-OK was a pipe-masked false positive)"
+  },
+  {
+   "id": "doc171-v9-warm-jacobi",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c",
+    "hr166-c-parity.sh",
+    "hr166-toolchain.stamp"
+   ],
+   "subsystems": [
+    "optimizer",
+    "build"
+   ],
+   "claimed": "Supersedes v8 LAPACK leg (no liblapack/libblas on GH runner — probe-verified; -llapack link fails). (1) OpenMP item-parallel + matrix-parallel unchanged from v8 (bit-exact classes). (2) Warm-started Jacobi polar: per-matrix cached V from previous step (cold=identity, bit-identical to v3 Jacobi), sweeps to SAME tolerances (skip1e-14/stop1e-13/trunc smax*1e-12) => same converged truncated object, tolerance-lossless; gated by test-polar + test-optstep. Flags: -fopenmp only; stamp bumped. [gate-files fix: hr166-cdose.yml removed from diffaware file list — not staged in parity workspace; dose compile line is gated by dose dispatch itself.]",
+   "testsRequired": [
+    "counts",
+    "fixture",
+    "accum",
+    "polar",
+    "streams",
+    "gradcheck",
+    "optstep"
+   ]
+  },
+  {
+   "id": "doc171-v10-wall-timers",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "model"
+   ],
+   "claimed": "Timer honesty only: trainSec now wall-clock (nowSec) not clock() thread-CPU sum; PROF_POLAR now wall time of the matrix-parallel polar region, not thread-time sum. No FP-semantics change. Lossless class: info-lossless.",
+   "testsRequired": [
+    "fixture",
+    "gradcheck",
+    "counts"
+   ]
+  },
+  {
+   "id": "doc172-mt-hooks",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "streams",
+    "model"
+   ],
+   "claimed": "Multi-teacher hooks (doc172): (1) --arms T1,T2,T3 comma list -> per-batch-slot round-robin drawAllT arm (deterministic schedule, consumes NO rng: single-arm streams golden unmoved; evalArm stays --arm). (2) --wdigit W -> per-position loss weight W for digit tokens (ids 2..11) in lossGrad+lossOnly (w_k/sumW); WDIGIT=1.0 default = legacy path (wk=1.0*invN, sumW=nPos: bit-identical arithmetic). (3) Receipt gains arms/wdigit fields + final.byArmFresh44 per-format fresh60 evals. Weighted gradcheck cfg added (alpha300stag+wdigit8, FD vs lossOnly). Lossless class: info-lossless flag-off (bit-identical); weighted mode = tolerance-lossless experiment gated by test-gradcheck+test-fixture. Reversal: drop flags (defaults restore v10 semantics).",
+   "testsRequired": [
+    "counts",
+    "fixture",
+    "accum",
+    "polar",
+    "streams",
+    "gradcheck",
+    "optstep"
+   ],
+   "baseRolled": "2026-12-18 after v11mt suite PASS both lanes (haltR run50373379976, duck run50373384173 job success)"
+  },
+  {
+   "id": "doc172-coldpolar-flag",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "optimizer"
+   ],
+   "claimed": "--coldpolar flag: polarWarm ignores V cache (useWarm=0, cold identity init) every step = v3-style cold Jacobi trajectory; receipt coldpolar field. Default off = v10 warm path unchanged. Lossless class: info-lossless flag-off; flag-on is a NEW trajectory (discriminator for doc172 all-zero wave: v10probe pre-hooks code shows identical 0/0/0 collapse vs banked v3 recovery 26/30+50/60).",
+   "testsRequired": [
+    "polar",
+    "optstep",
+    "fixture",
+    "gradcheck"
+   ],
+   "baseRolled": "2026-12-18 after v12cold suite PASS both lanes (haltR run50374302054 job success, duck run50374307188 job success)"
+  },
+  {
+   "id": "doc172-cold-default",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "optimizer"
+   ],
+   "claimed": "Cold polar becomes DEFAULT (COLDPOLAR=1; --warmpolar opts back to warm V-cache). Evidence: mt wave warm-polar stag arms 0/8 + v10probe pre-hooks 0/0/0 vs mt2 cold T1stagCold 18/11/29 (s9201) + 25/26/54 (s9202) recovery and mt3 joint cold stable 21-23/fresh45-46; wall-equal (cold 21.5s vs warm 22.2s T1stag 1500). Warm-start was tolerance-lossless per-step but trajectory-poisonous over 1500 steps — suite 1-step gates cannot see it (optstep step1 warm==cold identity). New standing lesson: optimizer changes need a 1500-step recovery arm in the gate set. Reversal: --warmpolar or COLDPOLAR=0.",
+   "testsRequired": [
+    "polar",
+    "optstep",
+    "fixture",
+    "gradcheck",
+    "accum"
+   ],
+   "baseRolled": "2026-12-18 after v13colddef suite PASS both lanes (haltR run50375282227 job success, duck run50375286474 job success)"
+  },
+  {
+   "id": "doc175-trigcache",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "model"
+   ],
+   "claimed": "Trig cache (doc147 C3, deferred since JS era; adopted now): forwardAll precomputes cos/sin(eff*THETA[j]) once per (pos,pair) into fc->tca/tsa [S*16] using the IDENTICAL eff expression; fwd (2 layers x H heads) and bwd loops (previously recomputing cos/sin 4x per (p,j) plus posSig 2x) now read the table. ALPHA-keyed per call (table built per forwardAll from current ALPHA — staggered schedule safe). Lossless class: trajectory-bit-exact (same cos() arguments, same values; enforcement = fixture+optstep goldens must pass unchanged). Reversal: inline cos/sin again.",
+   "testsRequired": [
+    "fixture",
+    "optstep",
+    "gradcheck",
+    "accum",
+    "counts"
+   ],
+   "baseRolled": "2026-12-18 after v14trigfix PASS both lanes (haltR run50378349214; duck run50378877821 after 2 infra-503 checkout flakes 50378353356/50378521379, same staged bytes)"
+  },
+  {
+   "id": "doc176-lion",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "optimizer"
+   ],
+   "claimed": "Lion optimizer path (--opt lion): sign(beta1*m+(1-beta1)g) update, beta=(0.9,0.99), wd=0, state reuses mA (allocated by init_opt_state for all paths). Default paths (normon/adam) untouched — one-variable discipline. Lossless class: info-lossless for existing paths (new branch only executed on flag); lion correctness gated by wave loss-descent + suite structural tests (no lion golden; formula is 3 auditable lines).",
+   "testsRequired": [
+    "optstep",
+    "fixture",
+    "gradcheck",
+    "counts"
+   ],
+   "baseRolled": "2026-12-18 after v15lion suite PASS both lanes (haltR run50382817054, duck run50382820634 job success)"
+  },
+  {
+   "id": "doc177-s3buffer",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "model"
+   ],
+   "claimed": "Buffer pools (S3, pre-registered doc176): per-thread TLS pools replace 55 calloc+free pairs per item in forwardAll/freeFwd/lossGrad backward (55 dalloc->palloc + 55 free->pfree scoped replacements; polar/normon allocs untouched). Zero-on-acquire memset preserves calloc semantics exactly (attn z accumulation relies on zero-init); 2-double header stores size (16B alignment kept); releases mirror former free sites 1:1 incl freeFwd l==0-only xIn (L1 xIn aliases L0 xOut, released once). Lossless class: trajectory-bit-exact by construction (identical values/order; enforcement = fixture+optstep+accum goldens unchanged on suite). Reversal: dalloc/free again. Wall prediction (pre-reg doc176): bit-identical goldens, wall -10-25% on fb-heavy arms.",
+   "testsRequired": [
+    "fixture",
+    "optstep",
+    "gradcheck",
+    "accum",
+    "counts"
+   ],
+   "baseRolled": "2026-12-18 after v16pool suite PASS both lanes (haltR run50385626003, duck run50385630442; tests=all7, diffaware PASS, compile fresh; receipts hr166-cparity-v16pool-{haltR,duck}.json)"
+  },
+  {
+   "id": "doc177-s3revert",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "model"
+   ],
+   "claimed": "REVERT doc177-s3buffer pools: same-job A/B (hr166-s3ab run50386230903, one runner Xeon 6975P AVX512) proved pools bit-exact (ndiffWords=0/100032 all arms, bin sha identical) but SLOWER fb (+0.4% adam, +1.1% lion, +2.9% normon) — pre-registered wall -10-25% FALSIFIED (Luna <10% falsifier also hit). Allocation was not the bottleneck (memset-on-acquire touches pages calloc skips). Restores exact pre-pool sha 4f745fc393d6 (v15lion-proven code). S3b poison canary cancelled (no pools to canary). Lossless class: info-lossless restore of proven sha. Reversal: reapply pools from doc177 record if a future alloc-bound regime appears.",
+   "testsRequired": [
+    "fixture",
+    "optstep",
+    "gradcheck",
+    "accum",
+    "counts",
+    "polar",
+    "streams"
+   ],
+   "baseRolled": "2026-12-18 after v17revert suite PASS both lanes (haltR run50386665179, duck run50386680313; tests=all7 listed, compileMode=warmcache same-sha binary, diffaware PASS)"
+  },
+  {
+   "id": "doc177-marksq100",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "model"
+   ],
+   "claimed": "Marks-q100 (R72 convergent trajectory-model build): train-mode traj snaps (own44/own55 exact) every 100 steps instead of {300,600,1000,1500,2000,2500,3000} marks, enabling sigmoid ignition fits (s*,tau,A) to step3000. Eval snap is read-only (lossOnly forward; no RNG/optimizer/weight mutation) so training values unchanged. Lossless class: trajectory-bit-exact for training (snap frequency only; enforcement = suite goldens + optstep). Reversal: restore marks array.",
+   "testsRequired": [
+    "fixture",
+    "optstep",
+    "gradcheck",
+    "accum",
+    "counts"
+   ],
+   "baseRolled": "2026-12-18 after v18marks suite PASS both lanes fresh-compile (haltR run50386838023, duck run50386853190; tests=all7, diffaware PASS)"
+  },
+  {
+   "id": "doc187-runall-flags",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "model",
+    "optimizer"
+   ],
+   "claimed": "Run-all flag build: --loop K tied passes+injection+deep supervision+blend homotopy (L0 at init), --mtp shared-head aux, --imtp independent aux head (transient 832p declared), --teach ema|born|snap soft distillation, eval subcommand (own44+width span). Defaults off = predecessor deea4b0c bit-exact (original forwardAll/lossGrad untouched; generalized path dispatch-only). Lossless classes per MODE: loop L0-at-init+flag-off trajectory-bit-exact; mtp/imtp/teach L1 training-objective; eval read-only. Reversal: flags default off / restore predecessor file.",
+   "testsRequired": [
+    "fixture",
+    "gradcheck",
+    "counts",
+    "optstep",
+    "accum",
+    "streams",
+    "polar"
+   ],
+   "baseRolled": "2026-12-18 after v19runall2 suite PASS both lanes (haltR 50404659402, duck 50404667356; all7 tests, diffaware PASS in-workflow, fresh compile)"
+  },
+  {
+   "id": "doc188-filt-teachhold",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "model",
+    "optimizer"
+   ],
+   "claimed": "Derived spectral filter --opt filt: polar gains replaced by phi(sigma)=sigma/(a*sigma^b+mu) per matrix using HR194 measured fits (specIdx-keyed); downstream NorMuon row-norm/RMS-rescale unchanged. --teachhold N: EMA teacher frozen until step>N. Defaults (normon, teachhold 0) = predecessor 0a596d1c code path (branch not taken). Lossless classes: filt L1 training-objective (new optimizer object, flag-off reversal); teachhold L1. Reversal: --opt normon / restore predecessor file.",
+   "testsRequired": [
+    "fixture",
+    "gradcheck",
+    "counts",
+    "optstep",
+    "accum",
+    "streams",
+    "polar"
+   ],
+   "baseRolled": "2026-12-18 after v19filt suite PASS both lanes (haltR 50409471595, duck 50409474814; pass=true 7/7 fresh, diffaware PASS 0 problems) + succab 50409477795 (LT + finals identical 5/5 arms)"
+  },
+  {
+   "id": "doc189-filtv2-scale",
+   "date": "2026-12-18",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "optimizer"
+   ],
+   "claimed": "Filter v2: --filtscale D divides momentum sigma by D inside phi (default 1 = v1 bit-exact behavior). Binding-condition test for HR198 scale-mismatch hypothesis (fits measured on grad sigma, momentum ~20x). Lossless class: flag-off trajectory-bit-exact vs predecessor 203dbb4d; filt arms L1 training-objective. Reversal: --filtscale 1 / --opt normon / restore predecessor.",
+   "testsRequired": [
+    "optstep",
+    "polar",
+    "gradcheck",
+    "counts"
+   ],
+   "baseRolled": "2026-12-18 after v19filt2 suite PASS both lanes (haltR 50411137678, duck 50411140695; pass=true 7/7 fresh) + succab 50411143556 (LT + finals identical 5/5 arms)"
+  },
+  {
+   "id": "doc214-wave2-build",
+   "date": "2026-12-19",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "model",
+    "streams",
+    "build"
+   ],
+   "claimed": "Filter v2: --filtscale D divides momentum sigma by D inside phi (default 1 = v1 bit-exact behavior). Binding-condition test for HR198 scale-mismatch hypothesis (fits measured on grad sigma, momentum ~20x). Lossless class: flag-off trajectory-bit-exact vs predecessor 203dbb4d; filt arms L1 training-objective. Reversal: --filtscale 1 / --opt normon / restore predecessor.",
+   "testsRequired": [
+    "optstep",
+    "polar",
+    "gradcheck",
+    "counts"
+   ],
+   "baseRolled": "2026-12-19 after suites v20wave2build PASS both lanes (public run50427583249 receipt-verified pass=true all7 diffaware PASS; duck run50427594134 receipt pass=true all7 diffaware PASS theater0) + succab run50427663176 functional ndiff0 x5 arms (preds cf1822c5 vs succ 7c4b45de identical except trainSec/profile timing) doc224",
+   "summary": "T4 plain-reversed arm (ALGA-closest), M1/M2 multiplication arms (star token reuses separator id1, single-task runs only), coup position mode (significance-coupled posSig + alphaVec coup=1s, POSCOUP default off), eval --pos coup parse. Defaults bit-exact predecessor cf1822c5.",
+   "losslessClass": "trajectory-bit-exact at defaults (new branches flag-gated only)",
+   "evidencePlan": "diff-aware suite x2 lanes PASS then succab L2 ndiff0 on default arms before base roll",
+   "reversal": "revert file to cf1822c5 staged copy (backup v20 src/halt-r/backup/hr166-c-train.c)",
+   "newSha256": "7c4b45de84b533a733f3a41856ff1ba13c05f29f224b89d19185937909081d61"
+  },
+  {
+   "id": "doc225-m2fix",
+   "date": "2026-12-19",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "model",
+    "streams"
+   ],
+   "claimed": "encMul M2 branch: out[off]=0 before strcat (was unterminated -> segfault exit139 on all 8 M2 wave3 jobs run50450038795). Crash-fix on previously-crashing path only; defaults and all non-M2 paths untouched.",
+   "testsRequired": [
+    "counts",
+    "fixture",
+    "accum",
+    "polar",
+    "streams",
+    "gradcheck",
+    "optstep"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults and on all non-M2 paths; M2 path changes from crash to defined behavior (no predecessor behavior to preserve)",
+   "evidencePlan": "diff-aware suite x2 lanes PASS + succab L2 vs 7c4b45de ndiff0 (timing-excluded) + M2 redispatch 8 jobs train/eval clean. Suite goldens do not cover M2 encode path (fixture is T-arm based) — redispatch is the path test, stated plainly.",
+   "reversal": "stage 7c4b45de copy (src/halt-r/backup/hr166-c-train.c) back to tiny-thinkact/",
+   "newSha256": "ddf530be7370d5483210779a0a8b4c41663ad86735a41a6854848208cf8b1580",
+   "baseRolled": "2026-12-19 after suites v20m2fix PASS x2 receipt-verified (public50450803675/duck50450805701 pass=true all7 diffaware PASS theater0 trainerSha ddf530be) + succab50450807851 functional ndiff0 x5 arms timing-excluded (fresh 27/54/46/35/49 matched) doc227"
+  },
+  {
+   "id": "doc226-b2b3",
+   "date": "2026-12-19",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "model",
+    "streams",
+    "optimizer"
+   ],
+   "claimed": "B3 --wd decoupled weight decay (normonStep matrices + adamNonHidden + adamAll, default 0 bit-exact, lion excluded); B2 --carryboost long-carry oversampling redraw in drawAllT binary branch (default 0, zero RNG consumed when off). Ledger wd/carryBoost keys emitted only when >0 (receipt format unchanged at defaults). Built locally sha 3180fd35, UNSTAGED pending ddf530be gate roll. Also eval_main --evalcarry: accuracy by longest-carry bucket (W4/W5 seed2026 sets) for B1 pre-check; default eval output unchanged. FIX doc228: WDVAL/CARRYBOOST globals moved above drawAllT (were declared line986, used line100 -> compile fail suite50451294597).",
+   "testsRequired": [
+    "counts",
+    "fixture",
+    "accum",
+    "polar",
+    "streams",
+    "gradcheck",
+    "optstep"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (flags gated, no RNG/step change when 0); B2/B3 arms = L1 training-objective/distribution changes",
+   "evidencePlan": "stage after ddf530be base roll; suite x2 PASS + succab vs ddf530be ndiff0 timing-excluded, then wave: wd sweep {0.01,0.1,1.0} + carryboost {0.5} on emaslow base x4 seeds, falsifiers in doc226",
+   "reversal": "stage ddf530be (halt-r-public prepool) back to tiny-thinkact/",
+   "newSha256": "c6375427ad841461222407661b6ac4f05c5ef1bfa584146c85b2cdf44e24451f",
+   "status": "rolled",
+   "baseRolled": "2026-12-19 after suites v20b2b3fix2 PASSx2 receipt-verified (50451557408/50451558841 pass=true all7 diffaware PASS theater0 trainerSha c6375427) + succab50451560325 functional ndiff0 x5 timing-excluded doc234"
+  },
+  {
+   "id": "doc229-b1",
+   "date": "2026-12-19",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "model",
+    "streams",
+    "optimizer"
+   ],
+   "claimed": "B1 carry-state supervision (--carrybeta): aux head W2G (832 proc params) predicts per-column carry-out token at answer-digit positions of single-addition T1 items (carryTargets computed inside lossGradG from prompt ids; chains/multi-plus masked v1). IMTP-mirror loss+grad blocks; flagsOff187 extended; rejects: loop combo, imtp combo, non-T1/multi-arm. Default 0 bit-exact (no RNG, no alloc, den unchanged). Built local UNSTAGED pending c6375427 gate roll. Also doc233 eval_main: --pos id honored (ALPHA0; stag/coup eval unchanged) + --evaltern (tern60/quat60 exact counts) for wave10 cross-pos/operand interventions; default eval output unchanged. FIX doc234: carryTargets gate p>eq -> p>=eq (first answer digit predicts at \"=\" position; caught by offline JS port 300-case test, 300/300 fail before fix). FIX doc234: CARRYBETA decl moved above flagsOff187 (line60 use-before-decl) + ct alloc dalloc(double*) -> malloc(int*) (compile errors suites50452805102/succab50452809050, wave6/8 partial-checkout casualties).",
+   "testsRequired": [
+    "counts",
+    "fixture",
+    "accum",
+    "polar",
+    "streams",
+    "gradcheck",
+    "optstep"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults; B1 arms L1 training-objective (aux labels), delivered arch unchanged",
+   "evidencePlan": "stage after c6375427 roll; suite x2 + succab vs c6375427 ndiff0 timing-excluded; wave emaslow+carrybeta{0.3,1.0} x4 seeds paired vs emaslow, falsifier doc229 (paired-med<=0 both) + evalcarry bucket pre-check from wave5 controls",
+   "reversal": "stage c6375427 (halt-r-public prepool after roll) back to tiny-thinkact/",
+   "newSha256": "2e97f49586afc2e66f2262edf3b46933e113b0fc8eb458e79d6efdd56f8f746f",
+   "status": "rolled",
+   "baseRolled": "2026-12-19 after suites v20b1fix PASSx2 receipt-verified (50453201705/50453203586 pass=true all7 diffaware PASS trainerSha 2e97f495) + succab50453206025 functional ndiff0 x5 timing-excluded doc235"
+  },
+  {
+   "id": "doc241-b6",
+   "date": "2026-12-19",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "model",
+    "streams"
+   ],
+   "claimed": "B6 carry-token scratchpad arm T5: encBin T5 branch emits carryCols LSD->MSD pairs + MSD answer (bytes = T2 branch); drawAllT T5 single-task binary-only draws (Wd4/5); EVALANS answer-line greedy scoring (greedyExactAns/GAns compare suffix after last newline) set only for T5 single-arm in train + eval_main --arm T5. Novelty vs banked T2: single-task restriction + answer-line scoring + emaslow stack pairing (T2 was multi-task, scored full-trace). Defaults bit-exact: T5 branches unreachable for T1/T3/T4/M arms, EVALANS=0 default, no RNG change for existing arms. Offline JS port: encT5 1000/1000 cases vs independent column arithmetic; answer-line extraction 4/4.",
+   "testsRequired": [
+    "counts",
+    "fixture",
+    "accum",
+    "polar",
+    "streams",
+    "gradcheck",
+    "optstep"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults; T5 arms L1 data-format",
+   "evidencePlan": "suites v20b6 PASSx2 + succab vs 2e97f495 prepool ndiff0 timing-excluded; then roll + wave12 t5emaslow/t5id paired vs emaslow T1 parent, falsifiers doc241 (exact medDelta<=0; bucket3+ gain<3pts or fresh<=55)",
+   "reversal": "stage 2e97f495 back to tiny-thinkact/",
+   "newSha256": "96fc390e363da143c72f83020ab2acb91db27fef56afb57d5e2d0a4860dd514f",
+   "status": "gated-built"
+  }
+ ]
 }

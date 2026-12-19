@@ -17,7 +17,7 @@
 static const int E=64, H=2, D=32, F=170, V=13;
 static const char *VOCAB_STR = "\n+0123456789=";
 static int tok_of_char(char c){
-  if(c=='\n') return 0; if(c=='+') return 1; if(c=='=') return 12;
+  if(c=='\n') return 0; if(c=='+') return 1; if(c=='*') return 1; if(c=='=') return 12;
   if(c>='0'&&c<='9') return 2+(c-'0'); return -1;
 }
 typedef struct { const char *name; int o, i; } Spec;
@@ -77,15 +77,21 @@ static void carryCols(int a,int b,int Wd,char*out){
   out[off]=0;
 }
 static void encBin(const char*arm,int a,int b,int Wd,char*out){
-  if(strcmp(arm,"T2")==0){ char c[64]; carryCols(a,b,Wd,c); snprintf(out,160,"%s\n%0*d",c,Wd+1,a+b); }
+  if(strcmp(arm,"T4")==0){ revLSD(a+b,Wd+1,out); }
+  else if(strcmp(arm,"T2")==0){ char c[64]; carryCols(a,b,Wd,c); snprintf(out,160,"%s\n%0*d",c,Wd+1,a+b); }
   else snprintf(out,160,"%0*d",Wd+1,a+b);
 }
 static void encChainSeg(const char*arm,int x,int y,char*out){
   if(strcmp(arm,"T2")==0||strcmp(arm,"T3")==0){ char c[64], r[16]; carryCols(x,y,4,c); revLSD(x+y,4,r); snprintf(out,160,"%s\n%s",c,r); }
   else revLSD(x+y,4,out);
 }
+static void encMul(const char*arm,int a,int b,char*out){
+  if(strcmp(arm,"M2")==0){ int off=0; for(int k=0;k<2;k++){ int db=(b/(k?10:1))%10; char r[16]; revLSD(a*db,3,r); if(k) out[off++]='\n'; int L=strlen(r); memcpy(out+off,r,L); off+=L; } char f[16]; revLSD(a*b,5,f); strcat(out,"\n"); strcat(out,f); }
+  else { revLSD(a*b,5,out); }
+}
 typedef struct { char prompt[40]; char target[200]; } Item;
 static void drawAllT(Rng*rng,const char*arm,Item*it){
+  if(arm[0]=='M'){ int a=(int)floor(rng_next(rng)*100), b=(int)floor(rng_next(rng)*100); snprintf(it->prompt,sizeof(it->prompt),"%02d*%02d=",a,b); encMul(arm,a,b,it->target); return; }
   double u=rng_next(rng);
   if(u<0.3){
     int Wd = rng_next(rng)<0.5?5:4; int hi=1; for(int k=0;k<Wd;k++) hi*=10;
@@ -112,6 +118,7 @@ static void drawAllT(Rng*rng,const char*arm,Item*it){
   }
 }
 static void armSetBin(const char*arm,int Wd,int n,uint32_t seed,Item*set){
+  if(arm[0]=='M'){ Rng rm={seed}; for(int i=0;i<n;i++){ int a=(int)floor(rng_next(&rm)*100), b=(int)floor(rng_next(&rm)*100); snprintf(set[i].prompt,sizeof(set[i].prompt),"%02d*%02d=",a,b); encMul(arm,a,b,set[i].target); } return; }
   Rng r={seed}; int hi=1; for(int k=0;k<Wd;k++) hi*=10;
   for(int i=0;i<n;i++){ int a=(int)floor(rng_next(&r)*hi), b=(int)floor(rng_next(&r)*hi);
     snprintf(set[i].prompt,sizeof(set[i].prompt),"%0*d+%0*d=",Wd,a,Wd,b); encBin(arm,a,b,Wd,set[i].target); }
@@ -125,7 +132,17 @@ static void armSetTern(const char*arm,int n,uint32_t seed,Item*set){
 }
 
 // ---- positions ----
+static int POSCOUP=0;
 static double posSig(int p,const int*ids,int S){
+  if(POSCOUP){
+    int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;}
+    if(eq<0) return (double)p;
+    if(p<eq){ int end=p; while(end<eq && ids[end]!=1) end++; if(ids[p]==1) return -0.5; return (double)(end-p); }
+    if(p==eq) return 0.5;
+    int end=S; for(int i=p+1;i<S;i++) if(ids[i]==0){ end=i; break; }
+    if(ids[p]==0) return 100.5;
+    return 100.0 + (double)(end-p);
+  }
   int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;}
   if(eq<0) return (double)p;
   if(p<eq){ int end=p; while(end<eq && ids[end]!=1) end++; if(ids[p]==1) return -0.5; return (double)(p-end); }
@@ -141,7 +158,7 @@ static const int ALPHA_ORDER[16]={14,12,15,10,13,11,9,8,7,5,6,3,4,1,2,0};
 static int ALPHA_RANK[16];
 static void alphaVec(int step,int Hh,const char*pos,double*out){
   if(strcmp(pos,"id")==0){ for(int j=0;j<16;j++) out[j]=0.0; return; }
-  if(strcmp(pos,"sig")==0){ for(int j=0;j<16;j++) out[j]=1.0; return; }
+  if(strcmp(pos,"sig")==0||strcmp(pos,"coup")==0){ for(int j=0;j<16;j++) out[j]=1.0; return; }
   int Wd=Hh/2, span=Hh-Wd;
   for(int j=0;j<16;j++){ double st=ALPHA_RANK[j]*span/16.0; double a=(step-st)/Wd; out[j]= a<0?0.0:(a>1?1.0:a); }
 }
@@ -1462,7 +1479,7 @@ static int hasArg(int argc,char**argv,const char*name){ for(int i=0;i<argc;i++) 
 static int eval_main(int argc,char**argv){
   const char*binPath = argc>1?argv[1]:"";
   LOOPK=atoi(getArg(argc,argv,"--loop","1"));
-  LOOPA_CUR=1.0;
+  LOOPA_CUR=1.0; POSCOUP = !strcmp(getArg(argc,argv,"--pos","stag"),"coup");
   for(int j=0;j<16;j++) ALPHA[j]=1.0;
   const char*arm=getArg(argc,argv,"--arm","T1");
   double *W=dalloc(NPARAM);
@@ -1487,14 +1504,14 @@ static int train_main(int argc,char**argv){
   if(armsCsv[0]){
     const char*p=armsCsv;
     while(*p && nArms<4){ int n=0; while(p[n] && p[n]!=',' && n<7){ armsList[nArms][n]=p[n]; n++; } armsList[nArms][n]=0;
-      if(strcmp(armsList[nArms],"T1")&&strcmp(armsList[nArms],"T2")&&strcmp(armsList[nArms],"T3")){ printf("bad --arms entry %s\n",armsList[nArms]); return 1; }
+      if(strcmp(armsList[nArms],"T1")&&strcmp(armsList[nArms],"T2")&&strcmp(armsList[nArms],"T3")&&strcmp(armsList[nArms],"T4")&&strcmp(armsList[nArms],"M1")&&strcmp(armsList[nArms],"M2")){ printf("bad --arms entry %s\n",armsList[nArms]); return 1; }
       nArms++; p+=n; if(*p==',') p++; }
   }
   WDIGIT=atof(getArg(argc,argv,"--wdigit","1"));
   COLDPOLAR=hasArg(argc,argv,"--warmpolar")?0:1;
   if(!(WDIGIT>0)){ printf("bad --wdigit\n"); return 1; }
   printf("arms=%s wdigit=%g evalArm=%s\n", armsCsv[0]?armsCsv:"(single)", WDIGIT, arm); fflush(stdout);
-  const char*pos=getArg(argc,argv,"--pos","stag");
+  const char*pos=getArg(argc,argv,"--pos","stag"); POSCOUP = !strcmp(pos,"coup");
   const char*opt=getArg(argc,argv,"--opt","normon");
   FILTMODE = !strcmp(opt,"filt");
   FILTSIGDIV=atof(getArg(argc,argv,"--filtscale","1"));

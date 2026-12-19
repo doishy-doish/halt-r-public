@@ -419,7 +419,7 @@
         "streams",
         "optimizer"
       ],
-      "claimed": "B1 carry-state supervision (--carrybeta): aux head W2G (832 proc params) predicts per-column carry-out token at answer-digit positions of single-addition T1 items (carryTargets computed inside lossGradG from prompt ids; chains/multi-plus masked v1). IMTP-mirror loss+grad blocks; flagsOff187 extended; rejects: loop combo, imtp combo, non-T1/multi-arm. Default 0 bit-exact (no RNG, no alloc, den unchanged). Built local UNSTAGED pending c6375427 gate roll. Also doc233 eval_main: --pos id honored (ALPHA0; stag/coup eval unchanged) + --evaltern (tern60/quat60 exact counts) for wave10 cross-pos/operand interventions; default eval output unchanged. FIX doc234: carryTargets gate p>eq -> p>=eq (first answer digit predicts at \"=\" position; caught by offline JS port 300-case test, 300/300 fail before fix).",
+      "claimed": "B1 carry-state supervision (--carrybeta): aux head W2G (832 proc params) predicts per-column carry-out token at answer-digit positions of single-addition T1 items (carryTargets computed inside lossGradG from prompt ids; chains/multi-plus masked v1). IMTP-mirror loss+grad blocks; flagsOff187 extended; rejects: loop combo, imtp combo, non-T1/multi-arm. Default 0 bit-exact (no RNG, no alloc, den unchanged). Built local UNSTAGED pending c6375427 gate roll. Also doc233 eval_main: --pos id honored (ALPHA0; stag/coup eval unchanged) + --evaltern (tern60/quat60 exact counts) for wave10 cross-pos/operand interventions; default eval output unchanged. FIX doc234: carryTargets gate p>eq -> p>=eq (first answer digit predicts at \"=\" position; caught by offline JS port 300-case test, 300/300 fail before fix). FIX doc234: CARRYBETA decl moved above flagsOff187 (line60 use-before-decl) + ct alloc dalloc(double*) -> malloc(int*) (compile errors suites50452805102/succab50452809050, wave6/8 partial-checkout casualties).",
       "testsRequired": [
         "counts",
         "fixture",
@@ -432,7 +432,7 @@
       "losslessClass": "trajectory-bit-exact at defaults; B1 arms L1 training-objective (aux labels), delivered arch unchanged",
       "evidencePlan": "stage after c6375427 roll; suite x2 + succab vs c6375427 ndiff0 timing-excluded; wave emaslow+carrybeta{0.3,1.0} x4 seeds paired vs emaslow, falsifier doc229 (paired-med<=0 both) + evalcarry bucket pre-check from wave5 controls",
       "reversal": "stage c6375427 (halt-r-public prepool after roll) back to tiny-thinkact/",
-      "newSha256": "826b79125e664d1081474106c3e9df51335c5afa390b190911e31ba38561eceb",
+      "newSha256": "2e97f49586afc2e66f2262edf3b46933e113b0fc8eb458e79d6efdd56f8f746f",
       "status": "built-local-unstaged"
     }
   ]

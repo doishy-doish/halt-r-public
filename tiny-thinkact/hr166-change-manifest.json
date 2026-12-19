@@ -594,6 +594,31 @@
       "newSha256": "33579d3c7c638a601755a68e1da2e2be7aaa873bf60a8d1d66344035a53250f6",
       "status": "rolled",
       "baseRolled": "2026-12-19 after suites v20s1 PASSx2 receipt-verified (50467723640/50467735860 pass=true diffaware PASS theater0 all7) + succab50467737467 functional ndiff0 x5 timing-excluded doc273 (pred prepool 37261a4f)"
+    },
+    {
+      "id": "doc279-warmscale",
+      "date": "2026-12-19",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "--warmscale s flag (doc279 spec): after init selection (loadWarm or freshInit), if s!=1.0 multiply all NPARAM weights by s. Validation s>0 else exit1. Default 1.0: no loop executes, bit-exact at defaults (warm bins and cold inits unchanged). Acts on the actual mul starting state (warm mega9201 bin) unlike freshInit scale (cold-only, hardcoded 0.02, unchanged).",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults (flag-gated multiply, default off-path)",
+      "evidencePlan": "suites v20ws PASSx2 + succab vs 33579d3c prepool ndiff0 timing-excluded; then roll + wave25 warmscale {0.5,2} x {9228,9223} under ema0.999@1500 (falsifier doc279: all dead -> init-state scale closed)",
+      "reversal": "stage 33579d3c backup copy (src/halt-r/backup/hr166-c-train-33579d3c.c) back to tiny-thinkact/",
+      "newSha256": "a87498c1b69bee2f25551cc6a42fec36468ea2ceb758e9e422e80357f20f15cc",
+      "status": "staged-gate-pending"
     }
   ]
 }

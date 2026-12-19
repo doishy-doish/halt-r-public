@@ -1,0 +1,61 @@
+name: HR166 wave5 wd carryboost doc226
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: wd001_9201, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --wd 0.01 --seed 9201"}
+          - {name: wd001_9202, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --wd 0.01 --seed 9202"}
+          - {name: wd001_9206, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --wd 0.01 --seed 9206"}
+          - {name: wd001_9207, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --wd 0.01 --seed 9207"}
+          - {name: wd01_9201, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --wd 0.1 --seed 9201"}
+          - {name: wd01_9202, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --wd 0.1 --seed 9202"}
+          - {name: wd01_9206, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --wd 0.1 --seed 9206"}
+          - {name: wd01_9207, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --wd 0.1 --seed 9207"}
+          - {name: wd1_9201, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --wd 1.0 --seed 9201"}
+          - {name: wd1_9202, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --wd 1.0 --seed 9202"}
+          - {name: wd1_9206, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --wd 1.0 --seed 9206"}
+          - {name: wd1_9207, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --wd 1.0 --seed 9207"}
+          - {name: cb05_9201, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --carryboost 0.5 --seed 9201"}
+          - {name: cb05_9202, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --carryboost 0.5 --seed 9202"}
+          - {name: cb05_9206, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --carryboost 0.5 --seed 9206"}
+          - {name: cb05_9207, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --carryboost 0.5 --seed 9207"}
+          - {name: wd01cb05_9201, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --wd 0.1 --carryboost 0.5 --seed 9201"}
+          - {name: wd01cb05_9202, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --wd 0.1 --carryboost 0.5 --seed 9202"}
+          - {name: wd01cb05_9206, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --wd 0.1 --carryboost 0.5 --seed 9206"}
+          - {name: wd01cb05_9207, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --wd 0.1 --carryboost 0.5 --seed 9207"}
+          - {name: emaslow_9201, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --seed 9201"}
+          - {name: emaslow_9202, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --seed 9202"}
+          - {name: emaslow_9206, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --seed 9206"}
+          - {name: emaslow_9207, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --seed 9207"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train arm + eval
+        run: |
+          ./hr166c train ${{ matrix.args }} --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm ${{ matrix.arm }} --pos ${{ matrix.pos }} --evalcarry > ${{ matrix.name }}-eval.json || echo EVAL-FAIL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-wave5-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}.json
+            ${{ matrix.name }}-eval.json
+            ${{ matrix.name }}.bin

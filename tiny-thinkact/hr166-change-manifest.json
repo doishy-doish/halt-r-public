@@ -3,7 +3,7 @@
   "created": "2026-12-18",
   "rule": "baseShas = sha256 BEFORE the listed changes. diffAwareCheck FAILs (THEATER) if a claimed-changed file still equals its base. After a change is proven by suite PASS on both lanes, roll baseShas forward to the proven shas (new manifest version).",
   "baseShas": {
-    "hr166-c-train.c": "744fb563690fdfb2c76f6531d3a40200eb4bf8e657445d8e53a6efec5fd93c30",
+    "hr166-c-train.c": "e15ad110e49c735e1f970302847484b77e0f00756c353b8ff0f997312a7451b5",
     "hr166-c-parity.sh": "d42edc647811256046d100f07fb3cbf4b491bf8cb6b5bf18509f46ea9cea4e15",
     "hr166-cparity.yml": "477a6a0340807937ada388dc085ccfd82853007f47091a509bec8aeca8b0bf13",
     "hr166-c-compare.py": "b15414c4b06a114b53c90de15ffd4a4c84653e7d448c1b46336892802c8ba11d"
@@ -712,8 +712,8 @@
       "evidencePlan": "gate v20lsd hr312; roll-or-retire; consuming wave37 S3 vs S1ctl",
       "reversal": "restore branch hr166-c-train.c from hr166-c-train-opw.c (744fb563)",
       "newSha256": "e15ad110e49c735e1f970302847484b77e0f00756c353b8ff0f997312a7451b5",
-      "status": "staged-gate-pending",
-      "baseRolled": ""
+      "status": "rolled",
+      "baseRolled": "2026-12-19 after suites v20lsd PASSx2 receipt-verified (50482691011/50482764721 diffaware PASS theater0 trainer e15ad110) + succab50482789093 ndiff0x5 vs pred 744fb563 (hr312-lsdgate)"
     }
   ]
 }

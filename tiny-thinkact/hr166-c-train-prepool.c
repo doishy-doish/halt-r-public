@@ -98,6 +98,7 @@ static void encMul(const char*arm,int a,int b,char*out){
 static void encSub(int a,int b,int Wd,char*out){ snprintf(out,160,"%0*d",Wd+1,a-b); } // doc248 S1: plain MSD a-b (a>=b guaranteed by draw order)
 typedef struct { char prompt[40]; char target[200]; } Item;
 static double WDVAL=0.0; // doc226 B3: decoupled weight decay (--wd, default 0 bit-exact)
+static double WARMSCALE=1.0; // doc279: --warmscale s multiplies init weights post-load (default 1.0 bit-exact)
 static double CARRYBOOST=0.0; // doc226 B2: long-carry oversampling probability (--carryboost, default 0 bit-exact)
 
 static int carryChainLen(int a,int b){ int carry=0,run=0,best=0; while(a>0||b>0){ int sm=(a%10)+(b%10)+carry; carry=(sm>=10)?1:0; run=carry?run+1:0; if(run>best)best=run; a/=10; b/=10; } return best; }
@@ -1771,6 +1772,7 @@ static int train_main(int argc,char**argv){
   FILTMODE = !strcmp(opt,"filt");
   FILTSIGDIV=atof(getArg(argc,argv,"--filtscale","1"));
   if(!(FILTSIGDIV>0)){ printf("bad --filtscale\n"); return 1; }
+  WARMSCALE=atof(getArg(argc,argv,"--warmscale","1")); if(!(WARMSCALE>0)){ printf("bad --warmscale\n"); return 1; } // doc279
   WDVAL=atof(getArg(argc,argv,"--wd","0"));
   if(!(WDVAL>=0)){ printf("bad --wd\n"); return 1; }
   CARRYBOOST=atof(getArg(argc,argv,"--carryboost","0"));
@@ -1813,6 +1815,7 @@ static int train_main(int argc,char**argv){
   double *W=dalloc(NPARAM);
   if(strcmp(init,"warm")==0){ if(loadWarm(warmPath,W)!=0){ printf("warm load FAIL %s\n",warmPath); return 1; } }
   else freshInit(W,(uint32_t)seed);
+  if(WARMSCALE!=1.0){ for(int i=0;i<NPARAM;i++) W[i]*=WARMSCALE; } // doc279 warmscale (default 1.0: untouched, bit-exact)
   if(IMTPBETA>0||CARRYBETA>0){ W2G=dalloc(NPARAM2); Rng r2={777}; for(int i=0;i<NPARAM2;i++) W2G[i]=rng_next(&r2)*0.04-0.02; PROC_BYTES187+=NPARAM2*8; }
   if(TEACHMODE){ WtG=dalloc(NPARAM); PROC_BYTES187+=(long long)NPARAM*8;
     if(TEACHMODE==2){ if(loadWarm(warmPath,WtG)!=0){ printf("teacher warm load FAIL\n"); return 1; } }

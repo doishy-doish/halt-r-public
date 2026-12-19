@@ -620,6 +620,31 @@
       "newSha256": "a87498c1b69bee2f25551cc6a42fec36468ea2ceb758e9e422e80357f20f15cc",
       "status": "rolled",
       "baseRolled": "2026-12-19 after suites v20ws PASSx2 receipt-verified (50469066189/50469075046 pass=true diffaware PASS theater0 all7) + succab50469076863 functional ndiff0 x5 timing-excluded doc281 (pred prepool 33579d3c)"
+    },
+    {
+      "id": "doc277-s2",
+      "date": "2026-12-19",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "S2 subtraction arm (doc277 spec, doc282 build): encodeSubTrace emits per-column lines [digit][borrowOut] LSD->MSD (borrowCols mirrors carryCols lines74-83) plus final MSD>2 answer line; encSubArm dispatches S1 vs S2; drawAllT/armSetBin branch on (S1||S2) with swap-ordered a>=b sampling; --arms whitelist gains S2. Default-path behavior unchanged (arm-gated, bit-exact at defaults).",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults (new arm-gated trace mode, default off-path)",
+      "evidencePlan": "suites v20s2 PASSx2 + succab vs a87498c1 prepool ndiff0 timing-excluded; then roll + wave26 s2emaslow {9201,9202,9206,9207} pred med>=35 fresh60, falsifier med<20 closes subtraction axis at 100k (trace format does not save it; doc277)",
+      "reversal": "stage a87498c1 backup copy (src/halt-r/backup/hr166-c-train-a87498c1.c) back to tiny-thinkact/",
+      "newSha256": "c9294c0efaa7f56f4c59f76dd154146ebe766cd343144e9cbab957c67bd3c621",
+      "status": "staged-gate-pending"
     }
   ]
 }

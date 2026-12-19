@@ -1641,6 +1641,28 @@ static void auditAccumSet(const double*W,Item*set,int n){
     free(x0); free(tca); free(tsa);
   }
 }
+static double ITEMACC[2][4][60][170]; // doc253 audit-v2 per-item signed hid position-mean (CKA input)
+static void auditDumpItems(const double*W,Item*set,int n){
+  memset(ITEMACC,0,sizeof(ITEMACC));
+  if(n>60) n=60;
+  int K=LOOPK; if(K>4)K=4; if(K<1)K=1;
+  for(int it=0;it<n;it++){
+    int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&set[it],ids,lp,lt,&S,&pl,&np);
+    double *tca,*tsa; trigBuildG(ids,S,&tca,&tsa);
+    double *x0=embedG(W,ids,S); double *xin=x0; double *prev=NULL;
+    for(int p=0;p<K;p++){
+      PassCache pc; memset(&pc,0,sizeof(pc)); forwardPassG(W,xin,&pc,tca,tsa,S);
+      for(int l=0;l<2;l++) for(int pp=0;pp<S;pp++) for(int o=0;o<F;o++) ITEMACC[l][p][it][o]+=pc.lc[l].hid[pp*F+o]/(double)S;
+      double *nx=NULL;
+      if(p<K-1){ nx=dalloc((size_t)S*E); for(int i=0;i<S*E;i++) nx[i]=pc.xout[i]+x0[i]; }
+      freePassG(&pc);
+      if(prev) free(prev);
+      if(nx){ prev=nx; xin=nx; }
+    }
+    if(prev) free(prev);
+    free(x0); free(tca); free(tsa);
+  }
+}
 static int audit_main(int argc,char**argv){
   const char*binPath = argc>1?argv[1]:"";
   LOOPK=atoi(getArg(argc,argv,"--loop","1")); if(LOOPK>4)LOOPK=4; if(LOOPK<1)LOOPK=1;
@@ -1650,6 +1672,25 @@ static int audit_main(int argc,char**argv){
   const char*arm=getArg(argc,argv,"--arm","T1");
   double *W=dalloc(NPARAM);
   if(loadWarm(binPath,W)!=0){ printf("audit load FAIL %s\n",binPath); return 1; }
+  if(hasArg(argc,argv,"--dump-items")){ // doc253 audit-v2: per-item matrices for bin60arm only
+    Item*set=malloc(sizeof(Item)*60); armSetBin(arm,4,60,2026,set);
+    auditDumpItems(W,set,60);
+    int KK=LOOPK; if(KK>4)KK=4; if(KK<1)KK=1;
+    printf("{\"dump\":\"items\",\"arm\":\"%s\",\"loopK\":%d,\"bin60arm\":[",arm,KK);
+    for(int l=0;l<2;l++){
+      if(l) printf(",");
+      printf("{\"block\":%d,\"passes\":[",l);
+      for(int p=0;p<KK;p++){
+        if(p) printf(",");
+        printf("[");
+        for(int it=0;it<60;it++){ if(it) printf(","); printf("["); for(int o=0;o<F;o++) printf("%s%.5f",o?",":"",ITEMACC[l][p][it][o]); printf("]"); }
+        printf("]");
+      }
+      printf("]}");
+    }
+    printf("]}\n");
+    free(set); free(W); return 0;
+  }
   int K=LOOPK;
   const char*setNames[3]; Item*sets[3]; int nSets=0;
   sets[nSets]=malloc(sizeof(Item)*60); armSetBin(arm,4,60,2026,sets[nSets]); setNames[nSets++]="bin60arm";

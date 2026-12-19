@@ -3,7 +3,7 @@
   "created": "2026-12-18",
   "rule": "baseShas = sha256 BEFORE the listed changes. diffAwareCheck FAILs (THEATER) if a claimed-changed file still equals its base. After a change is proven by suite PASS on both lanes, roll baseShas forward to the proven shas (new manifest version).",
   "baseShas": {
-    "hr166-c-train.c": "367c40898a44f0b9196f3e4bcba66d3af55fd648ae10a77848628fd499f0ce56",
+    "hr166-c-train.c": "c9d06fd8a796606ec49d2dd1e046dfc0e6023da5ca78eecff54373a88c0016a4",
     "hr166-c-parity.sh": "d42edc647811256046d100f07fb3cbf4b491bf8cb6b5bf18509f46ea9cea4e15",
     "hr166-cparity.yml": "477a6a0340807937ada388dc085ccfd82853007f47091a509bec8aeca8b0bf13",
     "hr166-c-compare.py": "b15414c4b06a114b53c90de15ffd4a4c84653e7d448c1b46336892802c8ba11d"
@@ -513,7 +513,8 @@
       "evidencePlan": "suites v20audit2 PASSx2 + succab vs 367c4089 prepool ndiff0 timing-excluded; then roll + wave17 jobs append dump-items audit (composition per council 253x read, doc254)",
       "reversal": "stage 367c40898a44f0b9196f3e4bcba66d3af55fd648ae10a77848628fd499f0ce56 back to tiny-thinkact/",
       "newSha256": "c9d06fd8a796606ec49d2dd1e046dfc0e6023da5ca78eecff54373a88c0016a4",
-      "status": "staged-gate-pending"
+      "status": "rolled",
+      "baseRolled": "2026-12-19 after suites v20audit2 PASSx2 receipt-verified (50465053923/50465064065 pass=true all7 diffaware PASS) + succab50465066344 functional ndiff0 x5 timing-excluded doc260 (pred prepool 2e97f495 per doc259, wider-span proof)"
     }
   ]
 }

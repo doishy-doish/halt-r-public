@@ -86,7 +86,7 @@ static void encChainSeg(const char*arm,int x,int y,char*out){
   else revLSD(x+y,4,out);
 }
 static void encMul(const char*arm,int a,int b,char*out){
-  if(strcmp(arm,"M2")==0){ int off=0; for(int k=0;k<2;k++){ int db=(b/(k?10:1))%10; char r[16]; revLSD(a*db,3,r); if(k) out[off++]='\n'; int L=strlen(r); memcpy(out+off,r,L); off+=L; } char f[16]; revLSD(a*b,5,f); strcat(out,"\n"); strcat(out,f); }
+  if(strcmp(arm,"M2")==0){ int off=0; for(int k=0;k<2;k++){ int db=(b/(k?10:1))%10; char r[16]; revLSD(a*db,3,r); if(k) out[off++]='\n'; int L=strlen(r); memcpy(out+off,r,L); off+=L; } out[off]=0; char f[16]; revLSD(a*b,5,f); strcat(out,"\n"); strcat(out,f); }
   else { revLSD(a*b,5,out); }
 }
 typedef struct { char prompt[40]; char target[200]; } Item;

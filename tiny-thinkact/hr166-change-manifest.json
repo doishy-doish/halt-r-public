@@ -693,6 +693,27 @@
       "newSha256": "744fb563690fdfb2c76f6531d3a40200eb4bf8e657445d8e53a6efec5fd93c30",
       "status": "rolled",
       "baseRolled": "2026-12-19 after suites v20opw PASSx2 receipt-verified (50481431764/50481440109, diffaware PASS theater0 trainer 744fb563) + succab50481463993 ndiff0x5 timing-excluded vs pred cad927fb (hr312-opwgate)"
+    },
+    {
+      "id": "doc312-lsd",
+      "date": "2026-12-19",
+      "files": [
+        "tiny-thinkact/hr166-c-train.c"
+      ],
+      "subsystems": [
+        "S3 LSD-first subtraction format (encSubArm reversed digits; drawAllT/armSetBin S3; arms whitelist)"
+      ],
+      "claimed": "Fork D: LSD-first subtraction may reopen doc287 MSD closure; existing arms bit-exact",
+      "testsRequired": [
+        "suites v20lsd PASSx2 receipt-verified (trainer sha)",
+        "succab v20lsd ndiff0x5 timing-excluded vs pred 744fb563"
+      ],
+      "losslessClass": "bit-exact-existing-arms (S3 is new-arm only)",
+      "evidencePlan": "gate v20lsd hr312; roll-or-retire; consuming wave37 S3 vs S1ctl",
+      "reversal": "restore branch hr166-c-train.c from hr166-c-train-opw.c (744fb563)",
+      "newSha256": "e15ad110e49c735e1f970302847484b77e0f00756c353b8ff0f997312a7451b5",
+      "status": "staged-gate-pending",
+      "baseRolled": ""
     }
   ]
 }

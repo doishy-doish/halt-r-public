@@ -3,7 +3,7 @@
   "created": "2026-12-18",
   "rule": "baseShas = sha256 BEFORE the listed changes. diffAwareCheck FAILs (THEATER) if a claimed-changed file still equals its base. After a change is proven by suite PASS on both lanes, roll baseShas forward to the proven shas (new manifest version).",
   "baseShas": {
-    "hr166-c-train.c": "e5b16d4c17c282d5993dc584502194b85cb89b09437dc5abab922279b2e898da",
+    "hr166-c-train.c": "367c40898a44f0b9196f3e4bcba66d3af55fd648ae10a77848628fd499f0ce56",
     "hr166-c-parity.sh": "d42edc647811256046d100f07fb3cbf4b491bf8cb6b5bf18509f46ea9cea4e15",
     "hr166-cparity.yml": "477a6a0340807937ada388dc085ccfd82853007f47091a509bec8aeca8b0bf13",
     "hr166-c-compare.py": "b15414c4b06a114b53c90de15ffd4a4c84653e7d448c1b46336892802c8ba11d"
@@ -487,6 +487,32 @@
       "evidencePlan": "suites v20redo PASSx2 + succab vs e5b16d4c prepool ndiff0 timing-excluded; then roll + wave17 (audit bins ignited-vs-dead + redo pilot on mul dead set {9223,9228} post-lr05 + gradlog dose reads), falsifiers doc252",
       "reversal": "stage e5b16d4c17c282d5993dc584502194b85cb89b09437dc5abab922279b2e898da back to tiny-thinkact/",
       "newSha256": "367c40898a44f0b9196f3e4bcba66d3af55fd648ae10a77848628fd499f0ce56",
+      "status": "rolled",
+      "baseRolled": "2026-12-19 after suites v20redo PASSx2 receipt-verified (50461909255/50461919599 pass=true all7 diffaware PASS) + succab50461921620 functional ndiff0 x5 timing-excluded receipt-verified hr252-succab fresh{29,47,42,39,49} doc254"
+    },
+    {
+      "id": "doc253-auditv2",
+      "date": "2026-12-19",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "audit-v2: audit --dump-items emits per-item signed hid position-mean matrices ITEMACC[block][pass][item][unit] for bin60arm (fresh60 seed2026 n60) as JSON; CKA computed offline. Defaults bit-exact: new flag branch in audit_main only, v1 audit path and all train paths untouched.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults; audit read-only extension",
+      "evidencePlan": "suites v20audit2 PASSx2 + succab vs 367c4089 prepool ndiff0 timing-excluded; then roll + wave17 jobs append dump-items audit (composition per council 253x read, doc254)",
+      "reversal": "stage 367c40898a44f0b9196f3e4bcba66d3af55fd648ae10a77848628fd499f0ce56 back to tiny-thinkact/",
+      "newSha256": "c9d06fd8a796606ec49d2dd1e046dfc0e6023da5ca78eecff54373a88c0016a4",
       "status": "staged-gate-pending"
     }
   ]

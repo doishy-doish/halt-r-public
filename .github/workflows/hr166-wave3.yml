@@ -1,4 +1,4 @@
-name: HR166 wave3 filter wave (doc188 filt vs normon, filt+smtp, emafixed)
+name: HR166 wave3 builds doc222
 on:
   workflow_dispatch:
     inputs:
@@ -15,14 +15,54 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: ctl9201, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9201 --steps 1500 --homsteps 600"}
-          - {name: ctl9202, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9202 --steps 1500 --homsteps 600"}
-          - {name: filt9201, args: "--arm T1 --pos stag --opt filt --lr 0.003 --init warm --seed 9201 --steps 1500 --homsteps 600"}
-          - {name: filt9202, args: "--arm T1 --pos stag --opt filt --lr 0.003 --init warm --seed 9202 --steps 1500 --homsteps 600"}
-          - {name: filtsmtp9201, args: "--arm T1 --pos stag --opt filt --lr 0.003 --init warm --seed 9201 --steps 1500 --homsteps 600 --mtp 0.3"}
-          - {name: filtsmtp9202, args: "--arm T1 --pos stag --opt filt --lr 0.003 --init warm --seed 9202 --steps 1500 --homsteps 600 --mtp 0.3"}
-          - {name: emafixed9201, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9201 --steps 1500 --homsteps 600 --teach ema --teachhold 1000 --talpha 0.3 --ttemp 2"}
-          - {name: emafixed9202, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init warm --seed 9202 --steps 1500 --homsteps 600 --teach ema --teachhold 1000 --talpha 0.3 --ttemp 2"}
+          - {name: t4ema_9201, seed: 9201, arm: T4, pos: stag, args: "--arm T4 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2"}
+          - {name: t4ema_9202, seed: 9202, arm: T4, pos: stag, args: "--arm T4 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2"}
+          - {name: t4ema_9206, seed: 9206, arm: T4, pos: stag, args: "--arm T4 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2"}
+          - {name: t4ema_9207, seed: 9207, arm: T4, pos: stag, args: "--arm T4 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2"}
+          - {name: t4mtp_9201, seed: 9201, arm: T4, pos: stag, args: "--arm T4 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --mtp 0.3"}
+          - {name: t4mtp_9202, seed: 9202, arm: T4, pos: stag, args: "--arm T4 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --mtp 0.3"}
+          - {name: t4mtp_9206, seed: 9206, arm: T4, pos: stag, args: "--arm T4 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --mtp 0.3"}
+          - {name: t4mtp_9207, seed: 9207, arm: T4, pos: stag, args: "--arm T4 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --mtp 0.3"}
+          - {name: t4coup_9201, seed: 9201, arm: T4, pos: coup, args: "--arm T4 --pos coup --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2"}
+          - {name: t4coup_9202, seed: 9202, arm: T4, pos: coup, args: "--arm T4 --pos coup --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2"}
+          - {name: t4coup_9206, seed: 9206, arm: T4, pos: coup, args: "--arm T4 --pos coup --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2"}
+          - {name: t4coup_9207, seed: 9207, arm: T4, pos: coup, args: "--arm T4 --pos coup --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2"}
+          - {name: t1coup_9201, seed: 9201, arm: T1, pos: coup, args: "--arm T1 --pos coup --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2"}
+          - {name: t1coup_9202, seed: 9202, arm: T1, pos: coup, args: "--arm T1 --pos coup --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2"}
+          - {name: t1coup_9206, seed: 9206, arm: T1, pos: coup, args: "--arm T1 --pos coup --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2"}
+          - {name: t1coup_9207, seed: 9207, arm: T1, pos: coup, args: "--arm T1 --pos coup --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2"}
+          - {name: t1coupmtp_9201, seed: 9201, arm: T1, pos: coup, args: "--arm T1 --pos coup --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --mtp 0.3"}
+          - {name: t1coupmtp_9202, seed: 9202, arm: T1, pos: coup, args: "--arm T1 --pos coup --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --mtp 0.3"}
+          - {name: t1coupmtp_9206, seed: 9206, arm: T1, pos: coup, args: "--arm T1 --pos coup --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --mtp 0.3"}
+          - {name: t1coupmtp_9207, seed: 9207, arm: T1, pos: coup, args: "--arm T1 --pos coup --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --mtp 0.3"}
+          - {name: m1_9201, seed: 9201, arm: M1, pos: stag, args: "--arm M1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600"}
+          - {name: m1_9202, seed: 9202, arm: M1, pos: stag, args: "--arm M1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600"}
+          - {name: m1_9206, seed: 9206, arm: M1, pos: stag, args: "--arm M1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600"}
+          - {name: m1_9207, seed: 9207, arm: M1, pos: stag, args: "--arm M1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600"}
+          - {name: m1coup_9201, seed: 9201, arm: M1, pos: coup, args: "--arm M1 --pos coup --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600"}
+          - {name: m1coup_9202, seed: 9202, arm: M1, pos: coup, args: "--arm M1 --pos coup --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600"}
+          - {name: m1coup_9206, seed: 9206, arm: M1, pos: coup, args: "--arm M1 --pos coup --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600"}
+          - {name: m1coup_9207, seed: 9207, arm: M1, pos: coup, args: "--arm M1 --pos coup --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600"}
+          - {name: m2_9201, seed: 9201, arm: M2, pos: stag, args: "--arm M2 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600"}
+          - {name: m2_9202, seed: 9202, arm: M2, pos: stag, args: "--arm M2 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600"}
+          - {name: m2_9206, seed: 9206, arm: M2, pos: stag, args: "--arm M2 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600"}
+          - {name: m2_9207, seed: 9207, arm: M2, pos: stag, args: "--arm M2 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600"}
+          - {name: m2coup_9201, seed: 9201, arm: M2, pos: coup, args: "--arm M2 --pos coup --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600"}
+          - {name: m2coup_9202, seed: 9202, arm: M2, pos: coup, args: "--arm M2 --pos coup --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600"}
+          - {name: m2coup_9206, seed: 9206, arm: M2, pos: coup, args: "--arm M2 --pos coup --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600"}
+          - {name: m2coup_9207, seed: 9207, arm: M2, pos: coup, args: "--arm M2 --pos coup --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600"}
+          - {name: loop4t4_9201, seed: 9201, arm: T4, pos: stag, args: "--arm T4 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --loop 4"}
+          - {name: loop4t4_9202, seed: 9202, arm: T4, pos: stag, args: "--arm T4 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --loop 4"}
+          - {name: loop4t4_9206, seed: 9206, arm: T4, pos: stag, args: "--arm T4 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --loop 4"}
+          - {name: loop4t4_9207, seed: 9207, arm: T4, pos: stag, args: "--arm T4 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --loop 4"}
+          - {name: compA_9201, seed: 9201, arm: M1, pos: stag, args: "--arm M1 --pos stag --opt normon --lr 0.003 --steps 750 --homsteps 600"}
+          - {name: compA_9202, seed: 9202, arm: M1, pos: stag, args: "--arm M1 --pos stag --opt normon --lr 0.003 --steps 750 --homsteps 600"}
+          - {name: compA_9206, seed: 9206, arm: M1, pos: stag, args: "--arm M1 --pos stag --opt normon --lr 0.003 --steps 750 --homsteps 600"}
+          - {name: compA_9207, seed: 9207, arm: M1, pos: stag, args: "--arm M1 --pos stag --opt normon --lr 0.003 --steps 750 --homsteps 600"}
+          - {name: compCtl_9201, seed: 9201, arm: M1, pos: stag, args: "--arm M1 --pos stag --opt normon --lr 0.003 --steps 750 --homsteps 600"}
+          - {name: compCtl_9202, seed: 9202, arm: M1, pos: stag, args: "--arm M1 --pos stag --opt normon --lr 0.003 --steps 750 --homsteps 600"}
+          - {name: compCtl_9206, seed: 9206, arm: M1, pos: stag, args: "--arm M1 --pos stag --opt normon --lr 0.003 --steps 750 --homsteps 600"}
+          - {name: compCtl_9207, seed: 9207, arm: M1, pos: stag, args: "--arm M1 --pos stag --opt normon --lr 0.003 --steps 750 --homsteps 600"}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,8 +73,12 @@ jobs:
           cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
       - name: Train arm
         run: |
-          ./hr166c train ${{ matrix.args }} --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
-          ./hr166c eval ${{ matrix.name }}.bin --loop 1 > ${{ matrix.name }}-eval.json || echo EVAL-FAIL
+          case "${{ matrix.name }}" in
+            compA_*) ./hr166c train --arm T1 --pos stag --opt normon --lr 0.003 --init warm --steps 1500 --homsteps 600 --teach ema --ema 0.99 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --bin-out phase1.bin --out phase1.json && ./hr166c train ${{ matrix.args }} --warm phase1.bin --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json ;;
+            compCtl_*) ./hr166c train ${{ matrix.args }} --init fresh --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json ;;
+            *) ./hr166c train ${{ matrix.args }} --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json ;;
+          esac
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm ${{ matrix.arm }} --pos ${{ matrix.pos }} > ${{ matrix.name }}-eval.json || echo EVAL-FAIL
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -43,3 +87,4 @@ jobs:
             ${{ matrix.name }}.json
             ${{ matrix.name }}-eval.json
             ${{ matrix.name }}.bin
+            phase1.json

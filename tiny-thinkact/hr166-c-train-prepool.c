@@ -102,8 +102,10 @@ static void encChainSeg(const char*arm,int x,int y,char*out){
   if(strcmp(arm,"T2")==0||strcmp(arm,"T3")==0){ char c[64], r[16]; carryCols(x,y,4,c); revLSD(x+y,4,r); snprintf(out,160,"%s\n%s",c,r); }
   else revLSD(x+y,4,out);
 }
+static int OPW=2; // doc312 --opwidth: M operand digits (default 2 bit-exact)
+static int pow10i(int n){ int r=1; for(int k=0;k<n;k++) r*=10; return r; }
 static void encMul(const char*arm,int a,int b,char*out){
-  if(strcmp(arm,"M2")==0){ int off=0; for(int k=0;k<2;k++){ int db=(b/(k?10:1))%10; char r[16]; revLSD(a*db,3,r); if(k) out[off++]='\n'; int L=strlen(r); memcpy(out+off,r,L); off+=L; } out[off]=0; char f[16]; revLSD(a*b,5,f); strcat(out,"\n"); strcat(out,f); }
+  if(strcmp(arm,"M2")==0){ int off=0; for(int k=0;k<OPW;k++){ int db=(b/pow10i(k))%10; char r[16]; revLSD(a*db,OPW+1,r); if(k) out[off++]='\n'; int L=strlen(r); memcpy(out+off,r,L); off+=L; } out[off]=0; char f[16]; revLSD(a*b,2*OPW+1,f); strcat(out,"\n"); strcat(out,f); }
   else { revLSD(a*b,5,out); }
 }
 static void encSub(int a,int b,int Wd,char*out){ snprintf(out,160,"%0*d",Wd+1,a-b); } // doc248 S1: plain MSD a-b (a>=b guaranteed by draw order)
@@ -118,7 +120,7 @@ static int carryChainLen(int a,int b){ int carry=0,run=0,best=0; while(a>0||b>0)
 static void drawAllT(Rng*rng,const char*arm,Item*it){
   if(strcmp(arm,"T5")==0){ int Wd = rng_next(rng)<0.5?5:4; int hi=1; for(int k=0;k<Wd;k++) hi*=10; int a=(int)floor(rng_next(rng)*hi), b=(int)floor(rng_next(rng)*hi); snprintf(it->prompt,sizeof(it->prompt),"%0*d+%0*d=",Wd,a,Wd,b); encBin(arm,a,b,Wd,it->target); return; } // doc241 B6/T5 single-task
   if(strcmp(arm,"S1")==0||strcmp(arm,"S2")==0){ int Wd = rng_next(rng)<0.5?5:4; int hi=1; for(int k=0;k<Wd;k++) hi*=10; int a=(int)floor(rng_next(rng)*hi), b=(int)floor(rng_next(rng)*hi); if(b>a){ int t=a; a=b; b=t; } snprintf(it->prompt,sizeof(it->prompt),"%0*d+%0*d=",Wd,a,Wd,b); encSubArm(arm,a,b,Wd,it->target); return; } // doc248 S1 / doc277 S2 single-task: '+' bytes, subtraction semantics
-  if(arm[0]=='M'){ int a=(int)floor(rng_next(rng)*100), b=(int)floor(rng_next(rng)*100); snprintf(it->prompt,sizeof(it->prompt),"%02d*%02d=",a,b); encMul(arm,a,b,it->target); return; }
+  if(arm[0]=='M'){ int hi=pow10i(OPW); int a=(int)floor(rng_next(rng)*hi), b=(int)floor(rng_next(rng)*hi); snprintf(it->prompt,sizeof(it->prompt),"%0*d*%0*d=",OPW,a,OPW,b); encMul(arm,a,b,it->target); return; } // doc312 opwidth
   double u=rng_next(rng);
   if(u<0.3){
     int Wd = rng_next(rng)<0.5?5:4; int hi=1; for(int k=0;k<Wd;k++) hi*=10;
@@ -147,7 +149,7 @@ static void drawAllT(Rng*rng,const char*arm,Item*it){
 }
 static void armSetBin(const char*arm,int Wd,int n,uint32_t seed,Item*set){
   if(strcmp(arm,"S1")==0||strcmp(arm,"S2")==0){ Rng rm={seed}; int hi=1; for(int k=0;k<Wd;k++) hi*=10; for(int i=0;i<n;i++){ int a=(int)floor(rng_next(&rm)*hi), b=(int)floor(rng_next(&rm)*hi); if(b>a){ int t=a; a=b; b=t; } snprintf(set[i].prompt,sizeof(set[i].prompt),"%0*d+%0*d=",Wd,a,Wd,b); encSubArm(arm,a,b,Wd,set[i].target); } return; } // doc248 S1 / doc277 S2
-  if(arm[0]=='M'){ Rng rm={seed}; for(int i=0;i<n;i++){ int a=(int)floor(rng_next(&rm)*100), b=(int)floor(rng_next(&rm)*100); snprintf(set[i].prompt,sizeof(set[i].prompt),"%02d*%02d=",a,b); encMul(arm,a,b,set[i].target); } return; }
+  if(arm[0]=='M'){ Rng rm={seed}; int hi=pow10i(OPW); for(int i=0;i<n;i++){ int a=(int)floor(rng_next(&rm)*hi), b=(int)floor(rng_next(&rm)*hi); snprintf(set[i].prompt,sizeof(set[i].prompt),"%0*d*%0*d=",OPW,a,OPW,b); encMul(arm,a,b,set[i].target); } return; } // doc312 opwidth
   Rng r={seed}; int hi=1; for(int k=0;k<Wd;k++) hi*=10;
   for(int i=0;i<n;i++){ int a=(int)floor(rng_next(&r)*hi), b=(int)floor(rng_next(&r)*hi);
     snprintf(set[i].prompt,sizeof(set[i].prompt),"%0*d+%0*d=",Wd,a,Wd,b); encBin(arm,a,b,Wd,set[i].target); }
@@ -1605,6 +1607,7 @@ static int eval_main(int argc,char**argv){
   for(int j=0;j<16;j++) ALPHA[j]=posIsId?0.0:1.0;
   const char*arm=getArg(argc,argv,"--arm","T1");
   if(strcmp(arm,"T5")==0) EVALANS=1; // doc241 B6/T5
+  OPW=atoi(getArg(argc,argv,"--opwidth","2")); if(OPW<1||OPW>5){ printf("bad --opwidth\n"); return 1; } // doc312
   { const char*cl=getArg(argc,argv,"--clamp",""); if(cl[0]){ int cb=-1,cu=-1; if(sscanf(cl,"%d:%d",&cb,&cu)!=2||cb<0||cb>1||cu<0||cu>=170){ printf("bad --clamp B:U\n"); return 1; } CLAMPB=cb; CLAMPU=cu; } } // doc294
   double *W=dalloc(NPARAM);
   if(loadWarm(binPath,W)!=0){ printf("eval load FAIL %s\n",binPath); return 1; }
@@ -1783,6 +1786,7 @@ static int train_main(int argc,char**argv){
   WDIGIT=atof(getArg(argc,argv,"--wdigit","1"));
   COLDPOLAR=hasArg(argc,argv,"--warmpolar")?0:1;
   if(!(WDIGIT>0)){ printf("bad --wdigit\n"); return 1; }
+  OPW=atoi(getArg(argc,argv,"--opwidth","2")); if(OPW<1||OPW>5){ printf("bad --opwidth\n"); return 1; } // doc312
   printf("arms=%s wdigit=%g evalArm=%s\n", armsCsv[0]?armsCsv:"(single)", WDIGIT, arm); fflush(stdout);
   const char*pos=getArg(argc,argv,"--pos","stag"); POSCOUP = !strcmp(pos,"coup");
   const char*opt=getArg(argc,argv,"--opt","normon");

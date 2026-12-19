@@ -3,7 +3,7 @@
   "created": "2026-12-18",
   "rule": "baseShas = sha256 BEFORE the listed changes. diffAwareCheck FAILs (THEATER) if a claimed-changed file still equals its base. After a change is proven by suite PASS on both lanes, roll baseShas forward to the proven shas (new manifest version).",
   "baseShas": {
-    "hr166-c-train.c": "7c4b45de84b533a733f3a41856ff1ba13c05f29f224b89d19185937909081d61",
+    "hr166-c-train.c": "ddf530be7370d5483210779a0a8b4c41663ad86735a41a6854848208cf8b1580",
     "hr166-c-parity.sh": "d42edc647811256046d100f07fb3cbf4b491bf8cb6b5bf18509f46ea9cea4e15",
     "hr166-cparity.yml": "477a6a0340807937ada388dc085ccfd82853007f47091a509bec8aeca8b0bf13",
     "hr166-c-compare.py": "b15414c4b06a114b53c90de15ffd4a4c84653e7d448c1b46336892802c8ba11d"
@@ -377,7 +377,35 @@
       "losslessClass": "trajectory-bit-exact at defaults and on all non-M2 paths; M2 path changes from crash to defined behavior (no predecessor behavior to preserve)",
       "evidencePlan": "diff-aware suite x2 lanes PASS + succab L2 vs 7c4b45de ndiff0 (timing-excluded) + M2 redispatch 8 jobs train/eval clean. Suite goldens do not cover M2 encode path (fixture is T-arm based) — redispatch is the path test, stated plainly.",
       "reversal": "stage 7c4b45de copy (src/halt-r/backup/hr166-c-train.c) back to tiny-thinkact/",
-      "newSha256": "ddf530be7370d5483210779a0a8b4c41663ad86735a41a6854848208cf8b1580"
+      "newSha256": "ddf530be7370d5483210779a0a8b4c41663ad86735a41a6854848208cf8b1580",
+      "baseRolled": "2026-12-19 after suites v20m2fix PASS x2 receipt-verified (public50450803675/duck50450805701 pass=true all7 diffaware PASS theater0 trainerSha ddf530be) + succab50450807851 functional ndiff0 x5 arms timing-excluded (fresh 27/54/46/35/49 matched) doc227"
+    },
+    {
+      "id": "doc226-b2b3",
+      "date": "2026-12-19",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model",
+        "streams",
+        "optimizer"
+      ],
+      "claimed": "B3 --wd decoupled weight decay (normonStep matrices + adamNonHidden + adamAll, default 0 bit-exact, lion excluded); B2 --carryboost long-carry oversampling redraw in drawAllT binary branch (default 0, zero RNG consumed when off). Ledger wd/carryBoost keys emitted only when >0 (receipt format unchanged at defaults). Built locally sha 3180fd35, UNSTAGED pending ddf530be gate roll. Also eval_main --evalcarry: accuracy by longest-carry bucket (W4/W5 seed2026 sets) for B1 pre-check; default eval output unchanged.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults (flags gated, no RNG/step change when 0); B2/B3 arms = L1 training-objective/distribution changes",
+      "evidencePlan": "stage after ddf530be base roll; suite x2 PASS + succab vs ddf530be ndiff0 timing-excluded, then wave: wd sweep {0.01,0.1,1.0} + carryboost {0.5} on emaslow base x4 seeds, falsifiers in doc226",
+      "reversal": "stage ddf530be (halt-r-public prepool) back to tiny-thinkact/",
+      "newSha256": "1aa2767de579bedaf092f1e65a8efaed0b784e6817509a0810a1dee4fc66ea07",
+      "status": "built-local-unstaged"
     }
   ]
 }

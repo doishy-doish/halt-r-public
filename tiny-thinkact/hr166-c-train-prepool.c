@@ -110,7 +110,8 @@ static void encSub(int a,int b,int Wd,char*out){ snprintf(out,160,"%0*d",Wd+1,a-
 static void encSubArm(const char*arm,int a,int b,int Wd,char*out){ if(strcmp(arm,"S2")==0){ char c[64]; borrowCols(a,b,Wd,c); snprintf(out,160,"%s\n%0*d",c,Wd+1,a-b); } else encSub(a,b,Wd,out); } // doc277 S2 borrow-trace
 typedef struct { char prompt[40]; char target[200]; } Item;
 static double WDVAL=0.0; // doc226 B3: decoupled weight decay (--wd, default 0 bit-exact)
-static double WARMSCALE=1.0; // doc279: --warmscale s multiplies init weights post-load (default 1.0 bit-exact)
+static double WARMSCALE=1.0;
+static int CLAMPB=-1, CLAMPU=-1; // doc294 clampunit (eval-mode; default off) // doc279: --warmscale s multiplies init weights post-load (default 1.0 bit-exact)
 static double CARRYBOOST=0.0; // doc226 B2: long-carry oversampling probability (--carryboost, default 0 bit-exact)
 
 static int carryChainLen(int a,int b){ int carry=0,run=0,best=0; while(a>0||b>0){ int sm=(a%10)+(b%10)+carry; carry=(sm>=10)?1:0; run=carry?run+1:0; if(run>best)best=run; a/=10; b/=10; } return best; }
@@ -297,6 +298,7 @@ static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){
         for(int i=0;i<E;i++){ double xv=c->yn[yb+i]; sg+=W[OFFV[base+4]+ro+i]*xv; su+=W[OFFV[base+5]+ro+i]*xv; }
         c->gate[p*F+o]=sg; c->up[p*F+o]=su; c->hid[p*F+o]=silu(sg)*su; }
     }
+    if(CLAMPB==l){ for(int p=0;p<S;p++){ double mn=0; for(int o=0;o<F;o++) mn+=c->hid[p*F+o]; c->hid[p*F+CLAMPU]=mn/F; } } // doc294 clampunit mean-set (default off: bit-exact)
     double *mlpout=dalloc((size_t)S*E);
     for(int p=0;p<S;p++) mvF(W,OFFV[base+6],F,E,c->hid,p*F,mlpout,p*E);
     double *xn2=dalloc((size_t)S*E);
@@ -594,6 +596,7 @@ static double* blocksForwardG(const double*W,double*x_in,LayerCache*lc,const dou
         for(int i=0;i<E;i++){ double xv=c->yn[yb+i]; sg+=W[OFFV[base+4]+ro+i]*xv; su+=W[OFFV[base+5]+ro+i]*xv; }
         c->gate[p*F+o]=sg; c->up[p*F+o]=su; c->hid[p*F+o]=silu(sg)*su; }
     }
+    if(CLAMPB==l){ for(int p=0;p<S;p++){ double mn=0; for(int o=0;o<F;o++) mn+=c->hid[p*F+o]; c->hid[p*F+CLAMPU]=mn/F; } } // doc294 clampunit mean-set (default off: bit-exact)
     double *mlpout=dalloc((size_t)S*E);
     for(int p=0;p<S;p++) mvF(W,OFFV[base+6],F,E,c->hid,p*F,mlpout,p*E);
     double *xn2=dalloc((size_t)S*E);
@@ -1602,6 +1605,7 @@ static int eval_main(int argc,char**argv){
   for(int j=0;j<16;j++) ALPHA[j]=posIsId?0.0:1.0;
   const char*arm=getArg(argc,argv,"--arm","T1");
   if(strcmp(arm,"T5")==0) EVALANS=1; // doc241 B6/T5
+  { const char*cl=getArg(argc,argv,"--clamp",""); if(cl[0]){ int cb=-1,cu=-1; if(sscanf(cl,"%d:%d",&cb,&cu)!=2||cb<0||cb>1||cu<0||cu>=170){ printf("bad --clamp B:U\n"); return 1; } CLAMPB=cb; CLAMPU=cu; } } // doc294
   double *W=dalloc(NPARAM);
   if(loadWarm(binPath,W)!=0){ printf("eval load FAIL %s\n",binPath); return 1; }
   printf("{");
@@ -1613,6 +1617,7 @@ static int eval_main(int argc,char**argv){
     printf(",\"W%d\":%d", Wd, c);
     free(set);
   }
+  { int bigN=atoi(getArg(argc,argv,"--bign","0")); if(bigN>0){ Item *bset=malloc(sizeof(Item)*(size_t)bigN); armSetBin(arm,4,bigN,777001,bset); int bc=exactEval(W,bset,bigN); printf(",\"big%d\":%d",bigN,bc); free(bset); } } // doc294 bign (seed-disjoint 777001)
   if(hasArg(argc,argv,"--evalcarry")){
     printf(",\"carryBuckets\":{");
     for(int Wd=4;Wd<=5;Wd++){

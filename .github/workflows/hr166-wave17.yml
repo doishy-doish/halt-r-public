@@ -42,6 +42,7 @@ jobs:
           ./hr166c train ${{ matrix.args }} --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
           ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm ${{ matrix.arm }} --pos ${{ matrix.pos }} > ${{ matrix.name }}-eval.json || echo EVAL-FAIL
           ./hr166c audit ${{ matrix.name }}.bin --loop 1 --arm ${{ matrix.arm }} --pos ${{ matrix.pos }} > ${{ matrix.name }}-audit.json || echo AUDIT-FAIL
+          ./hr166c audit ${{ matrix.name }}.bin --loop 1 --arm ${{ matrix.arm }} --pos ${{ matrix.pos }} --dump-items > ${{ matrix.name }}-dump.json || echo DUMP-FAIL
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -50,4 +51,5 @@ jobs:
             ${{ matrix.name }}.json
             ${{ matrix.name }}-eval.json
             ${{ matrix.name }}-audit.json
+            ${{ matrix.name }}-dump.json
             ${{ matrix.name }}.bin

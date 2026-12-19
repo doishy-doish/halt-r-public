@@ -57,6 +57,7 @@ static int TEACHMODE=0;
 static double TEACH_ALPHA=0.3, TEACH_TEMP=2.0, EMA_DECAY=0.999;
 static double *WtG=NULL; static long long PROC_BYTES187=0;
 static int SNAP_STEP=600;
+static double CARRYBETA=0.0; // doc229 B1: carry-state supervision aux weight (--carrybeta, default 0 bit-exact)
 static int flagsOff187(){ return LOOPK==1 && MTPBETA==0 && IMTPBETA==0 && CARRYBETA==0 && TEACHMODE==0; }
 
 static double *Wglob=NULL;
@@ -92,7 +93,7 @@ static void encMul(const char*arm,int a,int b,char*out){
 typedef struct { char prompt[40]; char target[200]; } Item;
 static double WDVAL=0.0; // doc226 B3: decoupled weight decay (--wd, default 0 bit-exact)
 static double CARRYBOOST=0.0; // doc226 B2: long-carry oversampling probability (--carryboost, default 0 bit-exact)
-static double CARRYBETA=0.0; // doc229 B1: carry-state supervision aux weight (--carrybeta, default 0 bit-exact)
+
 static int carryChainLen(int a,int b){ int carry=0,run=0,best=0; while(a>0||b>0){ int sm=(a%10)+(b%10)+carry; carry=(sm>=10)?1:0; run=carry?run+1:0; if(run>best)best=run; a/=10; b/=10; } return best; }
 static void drawAllT(Rng*rng,const char*arm,Item*it){
   if(arm[0]=='M'){ int a=(int)floor(rng_next(rng)*100), b=(int)floor(rng_next(rng)*100); snprintf(it->prompt,sizeof(it->prompt),"%02d*%02d=",a,b); encMul(arm,a,b,it->target); return; }
@@ -810,7 +811,7 @@ static double lossGradG(const double*W,const int*ids,int S,const int*lossPos,con
     PassCache pc; memset(&pc,0,sizeof(pc)); forwardPassG(W,x0,&pc,tca,tsa,S);
     double auxSumW=0; for(int k=0;k<nPos;k++){ int pos=lossPos[k]; if(pos+2<S) auxSumW+=posWeight(lossTok[k]); }
     int *ct=NULL; double carrySumW=0;
-    if(CARRYBETA>0){ ct=dalloc((size_t)S*sizeof(int)); carrySumW=carryTargets(ids,S,lossPos,lossTok,nPos,ct); }
+    if(CARRYBETA>0){ ct=(int*)malloc((size_t)S*sizeof(int)); if(!ct){fprintf(stderr,"OOM\n"); exit(2);} carrySumW=carryTargets(ids,S,lossPos,lossTok,nPos,ct); }
     double den=sumW + MTPBETA*auxSumW + IMTPBETA*auxSumW + CARRYBETA*carrySumW;
     double invDen=1.0/den;
     double *dlogits=dalloc((size_t)S*V); memset(dlogits,0,(size_t)S*V*sizeof(double));

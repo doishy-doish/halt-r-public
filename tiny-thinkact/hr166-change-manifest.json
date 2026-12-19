@@ -3,7 +3,7 @@
   "created": "2026-12-18",
   "rule": "baseShas = sha256 BEFORE the listed changes. diffAwareCheck FAILs (THEATER) if a claimed-changed file still equals its base. After a change is proven by suite PASS on both lanes, roll baseShas forward to the proven shas (new manifest version).",
   "baseShas": {
-    "hr166-c-train.c": "a87498c1b69bee2f25551cc6a42fec36468ea2ceb758e9e422e80357f20f15cc",
+    "hr166-c-train.c": "c9294c0efaa7f56f4c59f76dd154146ebe766cd343144e9cbab957c67bd3c621",
     "hr166-c-parity.sh": "d42edc647811256046d100f07fb3cbf4b491bf8cb6b5bf18509f46ea9cea4e15",
     "hr166-cparity.yml": "477a6a0340807937ada388dc085ccfd82853007f47091a509bec8aeca8b0bf13",
     "hr166-c-compare.py": "b15414c4b06a114b53c90de15ffd4a4c84653e7d448c1b46336892802c8ba11d"
@@ -644,7 +644,8 @@
       "evidencePlan": "suites v20s2 PASSx2 + succab vs a87498c1 prepool ndiff0 timing-excluded; then roll + wave26 s2emaslow {9201,9202,9206,9207} pred med>=35 fresh60, falsifier med<20 closes subtraction axis at 100k (trace format does not save it; doc277)",
       "reversal": "stage a87498c1 backup copy (src/halt-r/backup/hr166-c-train-a87498c1.c) back to tiny-thinkact/",
       "newSha256": "c9294c0efaa7f56f4c59f76dd154146ebe766cd343144e9cbab957c67bd3c621",
-      "status": "staged-gate-pending"
+      "status": "rolled",
+      "baseRolled": "2026-12-19 after suites v20s2 PASSx2 receipt-verified + succab functional ndiff0 x5 timing-excluded doc283 (pred prepool a87498c1)"
     }
   ]
 }

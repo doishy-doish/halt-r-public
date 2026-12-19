@@ -672,6 +672,27 @@
       "newSha256": "cad927fbdcbd2516365197cb1723665a46120940bafbe5189bd52ac018552421",
       "status": "rolled",
       "baseRolled": "2026-12-19 after suites v20big PASSx2 receipts (pass=true, diffaware PASS theater0, trainer cad927fb) + succab50473548195 ndiff0x5 timing-excluded, verified hr312-cverify doc312"
+    },
+    {
+      "id": "doc312-opwidth",
+      "date": "2026-12-19",
+      "files": [
+        "tiny-thinkact/hr166-c-train.c"
+      ],
+      "subsystems": [
+        "--opwidth M operand digits (drawAllT/encMul/armSetBin M-branch; train+eval parse; default 2 bit-exact)"
+      ],
+      "claimed": "Fork B width curriculum support: train/eval M2 at operand width 2 (default) or 3; defaults bit-exact vs cad927fb",
+      "testsRequired": [
+        "suites v20opw PASSx2 receipt-verified (pass=true, diffaware PASS theater0, trainer 744fb563)",
+        "succab v20opw ndiff0x5 timing-excluded vs pred cad927fb"
+      ],
+      "losslessClass": "bit-exact-default (OPW=2 reproduces draws/formats exactly; pow10i(2)=100)",
+      "evidencePlan": "gate v20opw hr312; roll-or-retire at fork per L2-7; consuming wave36 curriculum",
+      "reversal": "restore branch hr166-c-train.c from cad927fb copy hr166-c-train-big.c (sha cad927fb...)",
+      "newSha256": "744fb563690fdfb2c76f6531d3a40200eb4bf8e657445d8e53a6efec5fd93c30",
+      "status": "staged-gate-pending",
+      "baseRolled": ""
     }
   ]
 }

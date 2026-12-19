@@ -3,7 +3,7 @@
   "created": "2026-12-18",
   "rule": "baseShas = sha256 BEFORE the listed changes. diffAwareCheck FAILs (THEATER) if a claimed-changed file still equals its base. After a change is proven by suite PASS on both lanes, roll baseShas forward to the proven shas (new manifest version).",
   "baseShas": {
-    "hr166-c-train.c": "c6375427ad841461222407661b6ac4f05c5ef1bfa584146c85b2cdf44e24451f",
+    "hr166-c-train.c": "2e97f49586afc2e66f2262edf3b46933e113b0fc8eb458e79d6efdd56f8f746f",
     "hr166-c-parity.sh": "d42edc647811256046d100f07fb3cbf4b491bf8cb6b5bf18509f46ea9cea4e15",
     "hr166-cparity.yml": "477a6a0340807937ada388dc085ccfd82853007f47091a509bec8aeca8b0bf13",
     "hr166-c-compare.py": "b15414c4b06a114b53c90de15ffd4a4c84653e7d448c1b46336892802c8ba11d"
@@ -433,7 +433,8 @@
       "evidencePlan": "stage after c6375427 roll; suite x2 + succab vs c6375427 ndiff0 timing-excluded; wave emaslow+carrybeta{0.3,1.0} x4 seeds paired vs emaslow, falsifier doc229 (paired-med<=0 both) + evalcarry bucket pre-check from wave5 controls",
       "reversal": "stage c6375427 (halt-r-public prepool after roll) back to tiny-thinkact/",
       "newSha256": "2e97f49586afc2e66f2262edf3b46933e113b0fc8eb458e79d6efdd56f8f746f",
-      "status": "built-local-unstaged"
+      "status": "rolled",
+      "baseRolled": "2026-12-19 after suites v20b1fix PASSx2 receipt-verified (50453201705/50453203586 pass=true all7 diffaware PASS trainerSha 2e97f495) + succab50453206025 functional ndiff0 x5 timing-excluded doc235"
     }
   ]
 }

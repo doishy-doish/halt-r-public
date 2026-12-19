@@ -446,7 +446,7 @@
     "model",
     "streams"
    ],
-   "claimed": "B6 carry-token scratchpad arm T5: encBin T5 branch emits carryCols LSD->MSD pairs + MSD answer (bytes = T2 branch); drawAllT T5 single-task binary-only draws (Wd4/5); EVALANS answer-line greedy scoring (greedyExactAns/GAns compare suffix after last newline) set only for T5 single-arm in train + eval_main --arm T5. Novelty vs banked T2: single-task restriction + answer-line scoring + emaslow stack pairing (T2 was multi-task, scored full-trace). Defaults bit-exact: T5 branches unreachable for T1/T3/T4/M arms, EVALANS=0 default, no RNG change for existing arms. Offline JS port: encT5 1000/1000 cases vs independent column arithmetic; answer-line extraction 4/4.",
+   "claimed": "B6 carry-token scratchpad arm T5: encBin T5 branch emits carryCols LSD->MSD pairs + MSD answer (bytes = T2 branch); drawAllT T5 single-task binary-only draws (Wd4/5); EVALANS answer-line greedy scoring (greedyExactAns/GAns compare suffix after last newline) set only for T5 single-arm in train + eval_main --arm T5. Novelty vs banked T2: single-task restriction + answer-line scoring + emaslow stack pairing (T2 was multi-task, scored full-trace). Defaults bit-exact: T5 branches unreachable for T1/T3/T4/M arms, EVALANS=0 default, no RNG change for existing arms. Offline JS port: encT5 1000/1000 cases vs independent column arithmetic; answer-line extraction 4/4. FIX doc245: exactOnSetAns forward declaration added before exactEval (compile error implicit-decl suites50455912856/succab50455916765, line668/1289).",
    "testsRequired": [
     "counts",
     "fixture",
@@ -459,7 +459,7 @@
    "losslessClass": "trajectory-bit-exact at defaults; T5 arms L1 data-format",
    "evidencePlan": "suites v20b6 PASSx2 + succab vs 2e97f495 prepool ndiff0 timing-excluded; then roll + wave12 t5emaslow/t5id paired vs emaslow T1 parent, falsifiers doc241 (exact medDelta<=0; bucket3+ gain<3pts or fresh<=55)",
    "reversal": "stage 2e97f495 back to tiny-thinkact/",
-   "newSha256": "96fc390e363da143c72f83020ab2acb91db27fef56afb57d5e2d0a4860dd514f",
+   "newSha256": "e5b16d4c17c282d5993dc584502194b85cb89b09437dc5abab922279b2e898da",
    "status": "gated-built"
   }
  ]

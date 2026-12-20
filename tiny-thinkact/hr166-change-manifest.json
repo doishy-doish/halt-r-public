@@ -992,7 +992,8 @@
       "evidencePlan": "suites v30queue PASSx2 + succab ndiff0 vs 413ae19e prepool; candidate already staged by this script at gate; on pass dispatch attn + abst2rep + randaux waves; on fail restage 413ae19e",
       "reversal": "restage actfix 413ae19e trainer (hr166-c-train-carrypatch.c) to tiny-thinkact/ both lanes",
       "newSha256": "92ff99c15e63af52023c04c39afce1d73c3ecee9a82d8e3c2977aff93c23a9fd",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled",
+      "evidence": "suites v30queue2 PASSx2 (pub50666993792 duck50666995856) + succab IDENTICALx5: pub50666998183; verdict queuebuild-gate-verdict.json (candidate 92ff99c1; superseded e220b092 gate void after flagsOff187 QA fix)"
     }
   ]
 }

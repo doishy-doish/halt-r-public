@@ -3,7 +3,7 @@
   "created": "2026-12-18",
   "rule": "baseShas = sha256 BEFORE the listed changes. diffAwareCheck FAILs (THEATER) if a claimed-changed file still equals its base. After a change is proven by suite PASS on both lanes, roll baseShas forward to the proven shas (new manifest version).",
   "baseShas": {
-    "hr166-c-train.c": "1b2b68154004a8b3409b9815ac0294aead9ac7f07524c42fe4ebe9f9fd3a99d7",
+    "hr166-c-train.c": "efe5a2850cf9f5a7a9ae4345f76bb3885ae596ef138c4bdbbc0cae75de7eb5bf",
     "hr166-c-parity.sh": "d42edc647811256046d100f07fb3cbf4b491bf8cb6b5bf18509f46ea9cea4e15",
     "hr166-cparity.yml": "477a6a0340807937ada388dc085ccfd82853007f47091a509bec8aeca8b0bf13",
     "hr166-c-compare.py": "b15414c4b06a114b53c90de15ffd4a4c84653e7d448c1b46336892802c8ba11d"
@@ -867,6 +867,32 @@
       "newSha256": "1b2b68154004a8b3409b9815ac0294aead9ac7f07524c42fe4ebe9f9fd3a99d7",
       "status": "rolled",
       "baseRolled": "2026-12-20 after suites v25hold PASSx2 + succab ndiff0x5 flag-off vs 04411709 prepool"
+    },
+    {
+      "id": "doc382-evalqk",
+      "date": "2026-12-20",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "eval"
+      ],
+      "claimed": "eval_main parses --qk (QKNORM=hasArg) one line; train path untouched. Fixes qk-trained bins evaluating as arch-mismatch garbage (loop4b found eval W4=0 despite train receipts own44_30=30).",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "train-path bit-exact flag-off (succab ndiffWords=0 x5 vs 1b2b6815 prepool); eval-only change when --qk absent",
+      "evidencePlan": "suites v26qk PASSx2 + succab ndiff0x5; loop5c T5 --qk @10000 rerun W5/W6/W7 endpoints (preds doc383)",
+      "reversal": "restage hr166-c-train-hold.c (1b2b6815) both lanes train+prepool",
+      "newSha256": "efe5a2850cf9f5a7a9ae4345f76bb3885ae596ef138c4bdbbc0cae75de7eb5bf",
+      "status": "rolled",
+      "baseRolled": "2026-12-20 after suites v26qk PASSx2 + succab ndiff0x5 vs 1b2b6815 prepool"
     }
   ]
 }

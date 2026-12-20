@@ -991,7 +991,7 @@
       "losslessClass": "trajectory-bit-exact at defaults (succab ndiff0 gate vs 413ae19e prepool)",
       "evidencePlan": "suites v30queue PASSx2 + succab ndiff0 vs 413ae19e prepool; candidate already staged by this script at gate; on pass dispatch attn + abst2rep + randaux waves; on fail restage 413ae19e",
       "reversal": "restage actfix 413ae19e trainer (hr166-c-train-carrypatch.c) to tiny-thinkact/ both lanes",
-      "newSha256": "e220b0926393b6eb08f78ad584b1faa5b6638dddfcf69a8d2f5f2bb2d9d85b18",
+      "newSha256": "92ff99c15e63af52023c04c39afce1d73c3ecee9a82d8e3c2977aff93c23a9fd",
       "status": "staged-gate-pending"
     }
   ]

@@ -1231,7 +1231,7 @@ static void normonStep(const double*g,int step,double lr,double*W){
   adamNonHidden(g,step,lr,W);
   double bc=1.0-pow(0.95,step);
   double _tpn=nowSec();
-#pragma omp parallel for schedule(static) /* doc342: per-matrix independent, same math */
+#pragma omp parallel for schedule(dynamic,1) /* doc342b: arena-only, dynamic restored (static schedule slowed polar in rung1) */
   for(int mi=0;mi<NMATS;mi++){
     Mat *mt=&MATS[mi]; int nE=mt->rows*mt->cols;
     double *mom=arenaM((size_t)nE);

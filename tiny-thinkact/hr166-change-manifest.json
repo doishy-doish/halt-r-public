@@ -967,7 +967,7 @@
       "evidencePlan": "suites v29carry PASSx2 + succab ndiff0 vs clarify prepool; roll both lanes only on gate pass; then 20-job wave stageA/cont per doc401",
       "reversal": "restage clarify 73f6c3e0 trainer (hr166-c-train-clarify.c) to tiny-thinkact/ both lanes",
       "newSha256": "413ae19e9433f6bc4a14c5fe6a26e67975d2bb5806185fd17a18b70eaa7acb24",
-      "status": "staged-gate-pending"
+      "status": "rolled"
     }
   ]
 }

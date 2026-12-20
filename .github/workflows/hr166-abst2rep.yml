@@ -1,0 +1,45 @@
+name: HR166 abst2rep fresh-seed replication doc411 queuebuild
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: abst2rep_9511, seed: 9511}
+          - {name: abst2rep_9512, seed: 9512}
+          - {name: abst2rep_9513, seed: 9513}
+          - {name: abst2rep_9514, seed: 9514}
+          - {name: abst2rep_9515, seed: 9515}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train + abst eval v2 shamfix
+        run: |
+          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --holdcarry 3 --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --abstpatch --abstmode full --abstn 60 > ${{ matrix.name }}-abstfull.json || echo ABSTFULL-FAIL
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --abstpatch --abstmode dir --abstn 60 > ${{ matrix.name }}-abstdir.json || echo ABSTDIR-FAIL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-abst2rep-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}.json
+            ${{ matrix.name }}-abstfull.json
+            ${{ matrix.name }}-abstdir.json
+            ${{ matrix.name }}.bin
+          if-no-files-found: warn

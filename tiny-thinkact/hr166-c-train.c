@@ -60,7 +60,8 @@ static int TEACHMODE=0;
 static double TEACH_ALPHA=0.3, TEACH_TEMP=2.0, EMA_DECAY=0.999;
 static double *WtG=NULL; static long long PROC_BYTES187=0;
 static int SNAP_STEP=600;
-static double CARRYBETA=0.0; // doc229 B1: carry-state supervision aux weight (--carrybeta, default 0 bit-exact)
+static double CARRYBETA=0.0;
+static double AUXRAND=0.0; // doc411 queuebuild: random-target aux control (--auxrand, default 0 bit-exact) // doc229 B1: carry-state supervision aux weight (--carrybeta, default 0 bit-exact)
 static int GRADLOG=0; // doc252: --gradlog pre-clip grad-norm receipt trace (default off bit-exact)
 static double REDOTAU=0.0; static int REDOEVERY=0; static int redoEvents=0; static int redoRecycled=0; // doc252 ReDo (--redo tau --redoevery N)
 static double redoAcc[2][170];
@@ -887,8 +888,8 @@ static double lossGradG(const double*W,const int*ids,int S,const int*lossPos,con
       redoAcc[l][qo]+=av; } }
     double auxSumW=0; for(int k=0;k<nPos;k++){ int pos=lossPos[k]; if(pos+2<S) auxSumW+=posWeight(lossTok[k]); }
     int *ct=NULL; double carrySumW=0;
-    if(CARRYBETA>0){ ct=(int*)malloc((size_t)S*sizeof(int)); if(!ct){fprintf(stderr,"OOM\n"); exit(2);} carrySumW=carryTargets(ids,S,lossPos,lossTok,nPos,ct); }
-    double den=sumW + MTPBETA*auxSumW + IMTPBETA*auxSumW + CARRYBETA*carrySumW;
+    if(CARRYBETA>0||AUXRAND>0){ ct=(int*)malloc((size_t)S*sizeof(int)); if(!ct){fprintf(stderr,"OOM\n"); exit(2);} carrySumW=carryTargets(ids,S,lossPos,lossTok,nPos,ct); }
+    double den=sumW + MTPBETA*auxSumW + IMTPBETA*auxSumW + (CARRYBETA+AUXRAND)*carrySumW;
     double invDen=1.0/den;
     double *dlogits=dalloc((size_t)S*V); memset(dlogits,0,(size_t)S*V*sizeof(double));
     double numH=0;
@@ -925,12 +926,12 @@ static double lossGradG(const double*W,const int*ids,int S,const int*lossPos,con
       }
       free(lg2);
     }
-    if(CARRYBETA>0 && ct){
+    if((CARRYBETA>0||AUXRAND>0) && ct){
       double *lg2=dalloc((size_t)S*V);
       for(int p2=0;p2<S;p2++) for(int t=0;t<V;t++){ double s2=0; for(int e=0;e<E;e++) s2+=pc.xnF[p2*E+e]*W2G[t*E+e]; lg2[p2*V+t]=s2; }
       for(int k=0;k<nPos;k++){
         int pos=lossPos[k]; if(ct[pos]<0) continue;
-        int tok2=ct[pos]; double wk=posWeight(lossTok[k]); double w2=wk*invDen*CARRYBETA;
+        int tok2=ct[pos]; if(AUXRAND>0){ uint32_t hh=2166136261u; for(int pp=0;pp<S;pp++) hh=(hh^(uint32_t)ids[pp])*16777619u; hh^=(uint32_t)((uint32_t)pos*97u+11u); tok2=2+((hh>>13)&1); } double wk=posWeight(lossTok[k]); double w2=wk*invDen*(CARRYBETA+AUXRAND);
         double mx=-1e300; for(int t=0;t<V;t++) if(lg2[pos*V+t]>mx) mx=lg2[pos*V+t];
         double sum=0; for(int t=0;t<V;t++) sum+=exp(lg2[pos*V+t]-mx);
         numAiC+=wk*(-(lg2[pos*V+tok2]-mx-log(sum)));
@@ -945,7 +946,7 @@ static double lossGradG(const double*W,const int*ids,int S,const int*lossPos,con
     }
     double numA=0;
     if(MTPBETA>0){ for(int k=0;k<nPos;k++){ int pos=lossPos[k]; if(pos+2<S) numA+=posWeight(lossTok[k])*ceOf(pc.logits,pos,ids[pos+2]); } }
-    double hard=(numH + MTPBETA*numA + IMTPBETA*numAi + CARRYBETA*numAiC)/den;
+    double hard=(numH + MTPBETA*numA + IMTPBETA*numAi + (CARRYBETA+AUXRAND)*numAiC)/den;
     loss=hard;
     if(ct) free(ct);
     if(TEACHMODE){
@@ -1699,6 +1700,37 @@ static void abstScoreR(const char*recipT,const char*donorT,const char*gen,int lo
     else if(gen[s]!=recipT[s]) (*nFO)++;
   }
 }
+static void attnRun(const double*W,int argc,char**argv){ // doc411 queuebuild: block attention prev/self mass by position x width (eval-only)
+  const char*arm=getArg(argc,argv,"--arm","T5");
+  int nWant=atoi(getArg(argc,argv,"--attnn","60"));
+  printf(",\"attn\":{\"arm\":\"%s\",\"heads\":%d,\"widths\":{",arm,H);
+  int firstW=1;
+  for(int Wd=4;Wd<=7;Wd++){
+    Item *set=(Item*)malloc(sizeof(Item)*(size_t)nWant); armSetBin(arm,Wd,nWant,2026,set);
+    double sumP[2][64]={0},sumS[2][64]={0}; long cnt[64]={0}; int maxS=0;
+    for(int iti=0;iti<nWant;iti++){
+      int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&set[iti],ids,lp,lt,&S,&pl,&np);
+      if(S>60) continue; if(S>maxS)maxS=S;
+      double *tca,*tsa; trigBuildG(ids,S,&tca,&tsa);
+      double *x0=embedG(W,ids,S);
+      PassCache pc; memset(&pc,0,sizeof(pc)); forwardPassG(W,x0,&pc,tca,tsa,S);
+      for(int b=0;b<2;b++) for(int i=0;i<S;i++){
+        double mp=0,ms=0;
+        for(int h=0;h<H;h++){ const double*am=pc.lc[b].attn+(h*S+i)*S; ms+=am[i]; if(i>0) mp+=am[i-1]; }
+        sumS[b][i]+=ms/H; if(i>0) sumP[b][i]+=mp/H;
+      }
+      for(int i=0;i<S;i++) cnt[i]++;
+      freePassG(&pc); free(x0); free(tca); free(tsa);
+    }
+    printf("%s\"W%d\":{\"blk0Prev\":[",firstW?"":",",Wd); firstW=0;
+    for(int b=0;b<2;b++){ if(b) printf("],\"blk%dPrev\":[",b); for(int i=0;i<maxS;i++) printf("%s%.4f",i?",":"",cnt[i]?sumP[b][i]/cnt[i]:0); }
+    printf("],\"blk0Self\":["); for(int i=0;i<maxS;i++) printf("%s%.4f",i?",":"",cnt[i]?sumS[0][i]/cnt[i]:0);
+    printf("],\"blk1Self\":["); for(int i=0;i<maxS;i++) printf("%s%.4f",i?",":"",cnt[i]?sumS[1][i]/cnt[i]:0);
+    printf("],\"maxS\":%d,\"n\":%d}",maxS,nWant);
+    free(set);
+  }
+  printf("}}");
+}
 static void abstRun(const double*W,int argc,char**argv){
   const char*modeS=getArg(argc,argv,"--abstmode","full");
   int mode=strcmp(modeS,"dir")==0?1:0;
@@ -1717,6 +1749,7 @@ static void abstRun(const double*W,int argc,char**argv){
   long scT=0,fdT=0,foT=0,scF=0,fdF=0,foF=0; // doc396 v2: trace/final split per condition
   long rScT=0,rFdT=0,rFoT=0,rScF=0,rFdF=0,rFoF=0;
   long sScT=0,sFdT=0,sFoT=0,sScF=0,sFdF=0,sFoF=0;
+  long sdScT=0,sdFdT=0,sdFoT=0; // doc411 queuebuild: sham patch scored on true-donor trace positions (non-vacuous control)
   long rdScT=0,rdFdT=0,rdFoT=0,rdScF=0,rdFdF=0,rdFoF=0;
   int plainR=0,plainD=0,done=0,att=0;
   char gR[512],gD[512],gP[512],gRec[512],gS[512],gRand[512];
@@ -1739,11 +1772,11 @@ static void abstRun(const double*W,int argc,char**argv){
     { int tl2=(int)strlen(it0.target); int tLo=3*k,tHi=3*Wd-1,fLo=3*Wd; // doc396 v2 trace [3k,3Wd-1) final [3Wd,tl)
       abstScoreR(it0.target,it1.target,gP,tLo,tHi,&scT,&fdT,&foT); abstScoreR(it0.target,it1.target,gP,fLo,tl2,&scF,&fdF,&foF);
       abstScoreR(it1.target,it0.target,gRec,tLo,tHi,&rScT,&rFdT,&rFoT); abstScoreR(it1.target,it0.target,gRec,fLo,tl2,&rScF,&rFdF,&rFoF);
-      abstScoreR(it0.target,itS.target,gS,tLo,tHi,&sScT,&sFdT,&sFoT); abstScoreR(it0.target,itS.target,gS,fLo,tl2,&sScF,&sFdF,&sFoF);
+      abstScoreR(it0.target,itS.target,gS,tLo,tHi,&sScT,&sFdT,&sFoT); abstScoreR(it0.target,itS.target,gS,fLo,tl2,&sScF,&sFdF,&sFoF); abstScoreR(it0.target,it1.target,gS,tLo,tHi,&sdScT,&sdFdT,&sdFoT);
       if(mode==1){ abstGen(W,&it0,&it1,1,uRand,lo,gRand); abstScoreR(it0.target,it1.target,gRand,tLo,tHi,&rdScT,&rdFdT,&rdFoT); abstScoreR(it0.target,it1.target,gRand,fLo,tl2,&rdScF,&rdFdF,&rdFoF); }
     }
   }
-  printf(",\"abst\":{\"mode\":\"%s\",\"nPairs\":%d,\"attempts\":%d,\"scored\":%ld,\"flipDonor\":%ld,\"flipOther\":%ld,\"traceScored\":%ld,\"flipDonorTrace\":%ld,\"flipOtherTrace\":%ld,\"flipDonorFinal\":%ld,\"flipOtherFinal\":%ld,\"recipTraceScored\":%ld,\"recipFlipDonorTrace\":%ld,\"recipFlipDonorFinal\":%ld,\"shamTraceScored\":%ld,\"shamFlipDonorTrace\":%ld,\"shamFlipDonorFinal\":%ld,\"shamFlipOtherTrace\":%ld,\"randFlipDonorTrace\":%ld,\"randFlipDonorFinal\":%ld,\"plainRecipExact\":%d,\"plainDonorExact\":%d,\"lo\":%d}",modeS,done,att,scT+scF,fdT+fdF,foT+foF,scT,fdT,foT,fdF,foF,rScT,rFdT,rFdF,sScT,sFdT,sFdF,sFoT,rdFdT,rdFdF,plainR,plainD,lo);
+  printf(",\"abst\":{\"mode\":\"%s\",\"nPairs\":%d,\"attempts\":%d,\"scored\":%ld,\"flipDonor\":%ld,\"flipOther\":%ld,\"traceScored\":%ld,\"flipDonorTrace\":%ld,\"flipOtherTrace\":%ld,\"flipDonorFinal\":%ld,\"flipOtherFinal\":%ld,\"recipTraceScored\":%ld,\"recipFlipDonorTrace\":%ld,\"recipFlipDonorFinal\":%ld,\"shamTraceScored\":%ld,\"shamFlipDonorTrace\":%ld,\"shamFlipDonorFinal\":%ld,\"shamFlipOtherTrace\":%ld,\"shamOnDirTraceScored\":%ld,\"shamOnDirFlipDonorTrace\":%ld,\"shamOnDirFlipOtherTrace\":%ld,\"randFlipDonorTrace\":%ld,\"randFlipDonorFinal\":%ld,\"plainRecipExact\":%d,\"plainDonorExact\":%d,\"lo\":%d}",modeS,done,att,scT+scF,fdT+fdF,foT+foF,scT,fdT,foT,fdF,foF,rScT,rFdT,rFdF,sScT,sFdT,sFdF,sFoT,sdScT,sdFdT,sdFoT,rdFdT,rdFdF,plainR,plainD,lo);
   LOOPK=savedK; free(uVec); free(uRand);
 }
 static void cpFitRun(const double*W,int argc,char**argv){ // doc401 phase-A: mean-diff carry direction from block0 outputs on chain<=2 items ONLY (doc389c), frozen to text vector
@@ -1848,6 +1881,7 @@ static int eval_main(int argc,char**argv){
     printf("}");
   }
   if(hasArg(argc,argv,"--abstpatch")){ abstRun(W,argc,argv); } // doc392 abst discriminator eval
+  if(hasArg(argc,argv,"--attndump")){ attnRun(W,argc,argv); } // doc411 queuebuild
   if(hasArg(argc,argv,"--evaltern")){
     Item *tset=malloc(sizeof(Item)*60); armSetTern(arm,60,2026,tset);
     int tc=exactEval(W,tset,60); free(tset);
@@ -2018,7 +2052,7 @@ static int train_main(int argc,char**argv){
   if(!(WDVAL>=0)){ printf("bad --wd\n"); return 1; }
   CARRYBOOST=atof(getArg(argc,argv,"--carryboost","0"));
   if(!(CARRYBOOST>=0 && CARRYBOOST<=1)){ printf("bad --carryboost\n"); return 1; }
-  CARRYBETA=atof(getArg(argc,argv,"--carrybeta","0"));
+  CARRYBETA=atof(getArg(argc,argv,"--carrybeta","0")); AUXRAND=atof(getArg(argc,argv,"--auxrand","0")); if(!(AUXRAND>=0)){ printf("bad --auxrand\n"); return 1; } if(AUXRAND>0 && CARRYBETA>0){ printf("carrybeta+auxrand exclusive v1\n"); return 1; }
   if(!(CARRYBETA>=0)){ printf("bad --carrybeta\n"); return 1; }
   GRADLOG=hasArg(argc,argv,"--gradlog")?1:0;
   REDOTAU=atof(getArg(argc,argv,"--redo","0"));
@@ -2048,10 +2082,10 @@ static int train_main(int argc,char**argv){
     if(!strcmp(tm,"ema")) TEACHMODE=1; else if(!strcmp(tm,"born")) TEACHMODE=2; else if(!strcmp(tm,"snap")) TEACHMODE=3;
     else if(tm[0]){ printf("bad --teach %s\n",tm); return 1; } }
   if(LOOPK<1||LOOPK>4){ printf("bad --loop\n"); return 1; }
-  if(CARRYBETA>0 && IMTPBETA>0){ printf("carrybeta+imtp combo unsupported v1\n"); return 1; }
-  if(CARRYBETA>0 && (strcmp(arm,"T1")!=0 || nArms>0)){ printf("carrybeta v1: T1 single-arm only\n"); return 1; }
+  if(CARRYBETA>0 && IMTPBETA>0){ printf("carrybeta+imtp combo unsupported v1\n"); return 1; } if(AUXRAND>0 && IMTPBETA>0){ printf("auxrand+imtp combo unsupported v1\n"); return 1; }
+  if(CARRYBETA>0 && (strcmp(arm,"T1")!=0 || nArms>0)){ printf("carrybeta v1: T1 single-arm only\n"); return 1; } if(AUXRAND>0 && (strcmp(arm,"T1")!=0 || nArms>0)){ printf("auxrand v1: T1 single-arm only\n"); return 1; }
   if(strcmp(arm,"T5")==0 && nArms==0) EVALANS=1; // doc241 B6/T5
-  if(LOOPK>1 && (MTPBETA>0||IMTPBETA>0||CARRYBETA>0||TEACHMODE)){ printf("combo loop+aux unsupported this wave\n"); return 1; }
+  if(LOOPK>1 && (MTPBETA>0||IMTPBETA>0||CARRYBETA>0||AUXRAND>0||TEACHMODE)){ printf("combo loop+aux unsupported this wave\n"); return 1; }
   if(CP_MASK_GE3||CP_ABLATE){ printf("cppatchmask/cpablate eval-only\n"); return 1; } // doc401
   if(CP_ON&&LOOPK<=1){ printf("carrypatch needs --loop>1\n"); return 1; } // doc401
   const char*outPath=getArg(argc,argv,"--out","receipt.json");
@@ -2061,7 +2095,7 @@ static int train_main(int argc,char**argv){
   else freshInit(W,(uint32_t)seed);
   if(WARMSCALE!=1.0){ for(int i=0;i<NPARAM;i++) W[i]*=WARMSCALE; } // doc279 warmscale (default 1.0: untouched, bit-exact)
   if(CLIPMULT>0){ int nR=0; for(int mi=0;mi<NMATS;mi++) nR+=MATS[mi].rows; double *rn=malloc(sizeof(double)*(size_t)nR); int ri=0; for(int mi=0;mi<NMATS;mi++){ Mat*mt=&MATS[mi]; for(int i=0;i<mt->rows;i++){ double s=0; double*row=W+mt->off+(size_t)i*mt->cols; for(int j=0;j<mt->cols;j++) s+=row[j]*row[j]; rn[ri++]=sqrt(s); } } for(int a=0;a<nR;a++) for(int b2=a+1;b2<nR;b2++) if(rn[b2]<rn[a]){ double tv=rn[a]; rn[a]=rn[b2]; rn[b2]=tv; } double med=rn[nR/2]; CLIPTHR=CLIPMULT*med; printf("cliprow mult=%g medianInitRowNorm=%.6f thr=%.6f rows=%d\n",CLIPMULT,med,CLIPTHR,nR); fflush(stdout); free(rn); } // doc368
-  if(IMTPBETA>0||CARRYBETA>0){ W2G=dalloc(NPARAM2); Rng r2={777}; for(int i=0;i<NPARAM2;i++) W2G[i]=rng_next(&r2)*0.04-0.02; PROC_BYTES187+=NPARAM2*8; }
+  if(IMTPBETA>0||CARRYBETA>0||AUXRAND>0){ W2G=dalloc(NPARAM2); Rng r2={777}; for(int i=0;i<NPARAM2;i++) W2G[i]=rng_next(&r2)*0.04-0.02; PROC_BYTES187+=NPARAM2*8; }
   if(TEACHMODE){ WtG=dalloc(NPARAM); PROC_BYTES187+=(long long)NPARAM*8;
     if(TEACHMODE==2){ if(loadWarm(warmPath,WtG)!=0){ printf("teacher warm load FAIL\n"); return 1; } }
     else memcpy(WtG,W,(size_t)NPARAM*sizeof(double)); }
@@ -2079,7 +2113,7 @@ static int train_main(int argc,char**argv){
   Rng rng={(uint32_t)seed};
   double *gAcc=dalloc(NPARAM), *gi=dalloc(NPARAM);
   double *g2Acc=NULL,*g2All=NULL,*m2A=NULL,*v2A=NULL;
-  if(IMTPBETA>0||CARRYBETA>0){ g2Acc=dalloc(NPARAM2); g2All=dalloc((size_t)bs*NPARAM2); m2A=dalloc(NPARAM2); v2A=dalloc(NPARAM2); }
+  if(IMTPBETA>0||CARRYBETA>0||AUXRAND>0){ g2Acc=dalloc(NPARAM2); g2All=dalloc((size_t)bs*NPARAM2); m2A=dalloc(NPARAM2); v2A=dalloc(NPARAM2); }
   Item *batchItems=malloc(sizeof(Item)*(size_t)bs); double *gAll=dalloc((size_t)bs*NPARAM); double *losses=dalloc((size_t)bs);
   double firstLoss=0; int haveFirst=0;
   double lossTrace[64]; int nTrace=0;
@@ -2091,7 +2125,7 @@ static int train_main(int argc,char**argv){
     LOOPA_CUR = LOOP_HOM>0 ? ((double)step/(double)LOOP_HOM<1.0?(double)step/(double)LOOP_HOM:1.0) : 1.0;
     if(TEACHMODE==3 && step==SNAP_STEP) memcpy(WtG,W,(size_t)NPARAM*sizeof(double));
     zeroGrad(gAcc);
-    if(IMTPBETA>0||CARRYBETA>0) memset(g2Acc,0,(size_t)NPARAM2*sizeof(double));
+    if(IMTPBETA>0||CARRYBETA>0||AUXRAND>0) memset(g2Acc,0,(size_t)NPARAM2*sizeof(double));
     double batchLoss=0;
     double _tfb=nowSec();
     for(int b=0;b<bs;b++) drawAllT(&rng, nArms?armsList[b%nArms]:arm, &batchItems[b]);
@@ -2105,11 +2139,11 @@ static int train_main(int argc,char**argv){
         FwdCache fct; memset(&fct,0,sizeof(fct)); forwardAll(WtG,ids,S,&fct);
         teachBuf=dalloc((size_t)S*V); memcpy(teachBuf,fct.logits,(size_t)S*V*sizeof(double)); freeFwd(&fct);
       }
-      losses[b]=lossGradG(W,ids,S,lp,lt,np,gi_b, (IMTPBETA>0||CARRYBETA>0)?(g2All+(size_t)b*NPARAM2):NULL, teachBuf);
+      losses[b]=lossGradG(W,ids,S,lp,lt,np,gi_b, (IMTPBETA>0||CARRYBETA>0||AUXRAND>0)?(g2All+(size_t)b*NPARAM2):NULL, teachBuf);
       free(teachBuf);
     }
     for(int b=0;b<bs;b++){ batchLoss+=losses[b]/bs; double *gi_b=gAll+(size_t)b*NPARAM; for(int i=0;i<NPARAM;i++) gAcc[i]+=gi_b[i]/bs; }
-    if(IMTPBETA>0||CARRYBETA>0){ for(int b=0;b<bs;b++){ double *g2_b=g2All+(size_t)b*NPARAM2; for(int i=0;i<NPARAM2;i++) g2Acc[i]+=g2_b[i]/bs; } }
+    if(IMTPBETA>0||CARRYBETA>0||AUXRAND>0){ for(int b=0;b<bs;b++){ double *g2_b=g2All+(size_t)b*NPARAM2; for(int i=0;i<NPARAM2;i++) g2Acc[i]+=g2_b[i]/bs; } }
     PROF_FB+=nowSec()-_tfb;
     if(step==1){ firstLoss=batchLoss; haveFirst=1; }
     if(GRADLOG && step%100==0 && nGrad<64){ double gs=0; for(int i=0;i<NPARAM;i++) gs+=gAcc[i]*gAcc[i]; gradTrace[nGrad++]=sqrt(gs); } // doc252 pre-clip norm
@@ -2145,7 +2179,7 @@ static int train_main(int argc,char**argv){
       redoEvents++; redoRecycled+=evRec;
       printf("redo step=%d recycled=%d\n",step,evRec); fflush(stdout);
     }
-    if(IMTPBETA>0||CARRYBETA>0){
+    if(IMTPBETA>0||CARRYBETA>0||AUXRAND>0){
       double b1c=1.0-pow(0.9,step), b2c=1.0-pow(0.999,step);
       for(int i=0;i<NPARAM2;i++){
         m2A[i]=0.9*m2A[i]+0.1*g2Acc[i]; v2A[i]=0.999*v2A[i]+0.001*g2Acc[i]*g2Acc[i];
@@ -2191,6 +2225,7 @@ static int train_main(int argc,char**argv){
     char suf226[1600]; suf226[0]=0; // doc252 enlarged for gradTrace/redo suffixes if(WDVAL>0) snprintf(suf226,sizeof(suf226),",\"wd\":%g",WDVAL); if(CARRYBOOST>0) snprintf(suf226+strlen(suf226),sizeof(suf226)-strlen(suf226),",\"carryBoost\":%g",CARRYBOOST); if(CARRYBETA>0) snprintf(suf226+strlen(suf226),sizeof(suf226)-strlen(suf226),",\"carryBeta\":%g",CARRYBETA);     if(CLIPMULT>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"cliprow\":%g,\"clipThr\":%g",CLIPMULT,CLIPTHR); } // doc368 (own line: base wd/carry clauses above sit after // and never emit)
     if(W6DRAW>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"w6draw\":1"); } // doc376 (live line; suf226 wd/carry/cliprow clauses above sit in //-comment)
     if(HOLDN>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"holdcarry\":%d",HOLDN); } // doc379
+    if(AUXRAND>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"auxrand\":%g",AUXRAND); } // doc411 queuebuild
     if(HOLDBN>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"holdborrow\":%d",HOLDBN); } // doc396
     if(CP_ON){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"carrypatch\":%d,\"cpRandSeed\":%d",CP_MODE,CP_RANDSEED); } // doc401
     if(GRADLOG){ int L=strlen(suf226); L+=snprintf(suf226+L,sizeof(suf226)-L,",\"gradTrace100\":["); for(int i=0;i<nGrad;i++) L+=snprintf(suf226+L,sizeof(suf226)-L,"%s%.4f",i?",":"",gradTrace[i]); snprintf(suf226+L,sizeof(suf226)-L,"]"); }

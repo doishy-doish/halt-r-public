@@ -764,6 +764,31 @@
       "reversal": "restage e15ad110 trainer (hr166-c-train-lsd.c) to tiny-thinkact/ both lanes",
       "newSha256": "c262cc2602579381bc25240bdbcdb57f414c07716c880232c4bfbbfa82e75aec",
       "status": "staged-gate-pending"
+    },
+    {
+      "id": "doc343-flop",
+      "date": "2026-12-20",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Flop rung on e15ad110: cached Jacobi column norms in polarJacobiTall/polarJacobiTallWarm/filtJacobiTall (norms computed once, updated by exact rotation formulas cs2*a+sn2*b-+2csn*gamma after each rotation; per-pair dots drop 3->1 (gamma only)). Sweep tolerances UNCHANGED (break maxOff<1e-13, skip ratio<1e-14, rank trunc smax*1e-12). Arena/schedule from doc342 NOT included (isolated flop effect). Rounding path differs at ~1e-16 level: NOT claimed ndiff0; loss gate = suites polar gates (JacobiVsCubic<1e-9, vsJS<1e-10, orthoResid<1e-12) + paired succab effect equivalence.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "tolerance-path change (same converged object targets, same tolerances); effect-equivalence gated, ndiff reported honestly either way",
+      "evidencePlan": "suites v22flop PASSx2 (polar gates are the loss check) + succab paired vs e15ad110 prepool: adopt only if polarSec paired median gain >=15% AND final-field diffs <=2pts/pair; else reject and stop flop line",
+      "reversal": "restage e15ad110 trainer (hr166-c-train-lsd.c) to tiny-thinkact/ both lanes",
+      "newSha256": "3bf6ecdbe1a97a8311da4019401b0300bbc60b8a40b3b8356d088436a21e3b97",
+      "status": "staged-gate-pending"
     }
   ]
 }

@@ -968,6 +968,31 @@
       "reversal": "restage clarify 73f6c3e0 trainer (hr166-c-train-clarify.c) to tiny-thinkact/ both lanes",
       "newSha256": "413ae19e9433f6bc4a14c5fe6a26e67975d2bb5806185fd17a18b70eaa7acb24",
       "status": "rolled"
+    },
+    {
+      "id": "doc411-queuebuild",
+      "date": "2026-12-20",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Queuebuild on actfix 413ae19e (doc411): --attndump eval-only block attention prev/self mass by position x width (W4-W7, seed2026 sets); abst sham-on-dir trace scoring (sham patch scored on true-donor trace positions, non-vacuous denominators); --auxrand <beta> random-target carry-aux control (hashed wrong carry targets, same aux head/magnitude as carrybeta, T1-only mirror guard). All default-off / eval-receipt-only; flag-off trajectory bit-exact required at gate.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults (succab ndiff0 gate vs 413ae19e prepool)",
+      "evidencePlan": "suites v30queue PASSx2 + succab ndiff0 vs 413ae19e prepool; candidate already staged by this script at gate; on pass dispatch attn + abst2rep + randaux waves; on fail restage 413ae19e",
+      "reversal": "restage actfix 413ae19e trainer (hr166-c-train-carrypatch.c) to tiny-thinkact/ both lanes",
+      "newSha256": "e220b0926393b6eb08f78ad584b1faa5b6638dddfcf69a8d2f5f2bb2d9d85b18",
+      "status": "staged-gate-pending"
     }
   ]
 }

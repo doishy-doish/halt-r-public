@@ -112,6 +112,7 @@ static void encSub(int a,int b,int Wd,char*out){ snprintf(out,160,"%0*d",Wd+1,a-
 static void encSubArm(const char*arm,int a,int b,int Wd,char*out){ if(strcmp(arm,"S2")==0){ char c[64]; borrowCols(a,b,Wd,c); snprintf(out,160,"%s\n%0*d",c,Wd+1,a-b); } else if(strcmp(arm,"S3")==0){ char t[32]; snprintf(t,sizeof(t),"%0*d",Wd+1,a-b); int L=strlen(t); for(int i=0;i<L;i++) out[i]=t[L-1-i]; out[L]=0; } else encSub(a,b,Wd,out); } // doc277 S2 borrow-trace; doc312 S3 LSD-first
 typedef struct { char prompt[40]; char target[200]; } Item;
 static double WDVAL=0.0; // doc226 B3: decoupled weight decay (--wd, default 0 bit-exact)
+static double CLIPMULT=0.0; static double CLIPTHR=0.0; // doc368 cliprow: --cliprow MULT x median init row norm over normon MATS rows, applied after each opt step; 0=off bit-exact
 static double WARMSCALE=1.0;
 static int CLAMPB=-1, CLAMPU=-1; // doc294 clampunit (eval-mode; default off) // doc279: --warmscale s multiplies init weights post-load (default 1.0 bit-exact)
 static double CARRYBOOST=0.0; // doc226 B2: long-carry oversampling probability (--carryboost, default 0 bit-exact)
@@ -1242,6 +1243,7 @@ static void normonStep(const double*g,int step,double lr,double*W){
   }
   PROF_POLAR+=nowSec()-_tpn;
 }
+static void clipRows(double*W){ if(CLIPTHR<=0) return; for(int mi=0;mi<NMATS;mi++){ Mat*mt=&MATS[mi]; for(int i=0;i<mt->rows;i++){ double s=0; double*row=W+mt->off+(size_t)i*mt->cols; for(int j=0;j<mt->cols;j++) s+=row[j]*row[j]; double nn=sqrt(s); if(nn>CLIPTHR){ double sc=CLIPTHR/nn; for(int j=0;j<mt->cols;j++) row[j]*=sc; } } } }
 static double clipGrad(double*g){
   double gn=0; for(int i=0;i<NPARAM;i++) gn+=g[i]*g[i]; gn=sqrt(gn);
   double clip = gn>1.0 ? 1.0/gn : 1.0;
@@ -1795,6 +1797,7 @@ static int train_main(int argc,char**argv){
   if(!(FILTSIGDIV>0)){ printf("bad --filtscale\n"); return 1; }
   WARMSCALE=atof(getArg(argc,argv,"--warmscale","1")); if(!(WARMSCALE>0)){ printf("bad --warmscale\n"); return 1; } // doc279
   WDVAL=atof(getArg(argc,argv,"--wd","0"));
+  CLIPMULT=atof(getArg(argc,argv,"--cliprow","0")); if(CLIPMULT<0){ printf("bad --cliprow\n"); return 1; } // doc368
   if(!(WDVAL>=0)){ printf("bad --wd\n"); return 1; }
   CARRYBOOST=atof(getArg(argc,argv,"--carryboost","0"));
   if(!(CARRYBOOST>=0 && CARRYBOOST<=1)){ printf("bad --carryboost\n"); return 1; }
@@ -1837,6 +1840,7 @@ static int train_main(int argc,char**argv){
   if(strcmp(init,"warm")==0){ if(loadWarm(warmPath,W)!=0){ printf("warm load FAIL %s\n",warmPath); return 1; } }
   else freshInit(W,(uint32_t)seed);
   if(WARMSCALE!=1.0){ for(int i=0;i<NPARAM;i++) W[i]*=WARMSCALE; } // doc279 warmscale (default 1.0: untouched, bit-exact)
+  if(CLIPMULT>0){ int nR=0; for(int mi=0;mi<NMATS;mi++) nR+=MATS[mi].rows; double *rn=malloc(sizeof(double)*(size_t)nR); int ri=0; for(int mi=0;mi<NMATS;mi++){ Mat*mt=&MATS[mi]; for(int i=0;i<mt->rows;i++){ double s=0; double*row=W+mt->off+(size_t)i*mt->cols; for(int j=0;j<mt->cols;j++) s+=row[j]*row[j]; rn[ri++]=sqrt(s); } } for(int a=0;a<nR;a++) for(int b2=a+1;b2<nR;b2++) if(rn[b2]<rn[a]){ double tv=rn[a]; rn[a]=rn[b2]; rn[b2]=tv; } double med=rn[nR/2]; CLIPTHR=CLIPMULT*med; printf("cliprow mult=%g medianInitRowNorm=%.6f thr=%.6f rows=%d\n",CLIPMULT,med,CLIPTHR,nR); fflush(stdout); free(rn); } // doc368
   if(IMTPBETA>0||CARRYBETA>0){ W2G=dalloc(NPARAM2); Rng r2={777}; for(int i=0;i<NPARAM2;i++) W2G[i]=rng_next(&r2)*0.04-0.02; PROC_BYTES187+=NPARAM2*8; }
   if(TEACHMODE){ WtG=dalloc(NPARAM); PROC_BYTES187+=(long long)NPARAM*8;
     if(TEACHMODE==2){ if(loadWarm(warmPath,WtG)!=0){ printf("teacher warm load FAIL\n"); return 1; } }
@@ -1895,6 +1899,7 @@ static int train_main(int argc,char**argv){
     else if(strcmp(opt,"lion")==0) lionAll(gAcc,step,lr,W);
     else adamAll(gAcc,step,lr,W);
     PROF_OPT+=nowSec()-_to;
+    clipRows(W); // doc368 cliprow row-norm clip (no-op when CLIPTHR<=0)
     if(TEACHMODE==1 && step>TEACH_HOLD){ for(int i=0;i<NPARAM;i++) WtG[i]=EMA_DECAY*WtG[i]+(1.0-EMA_DECAY)*W[i]; }
     if(REDOEVERY>0 && step<steps && step%REDOEVERY==0){ // doc252 ReDo: recycle dormant MLP units (reinit incoming, zero outgoing)
       int evRec=0;
@@ -1958,7 +1963,7 @@ static int train_main(int argc,char**argv){
     for(int i=0;i<nTrace;i++) fprintf(rf,"%s%.4f",i?",":"",lossTrace[i]);
     fprintf(rf,"],\"trainSec\":%.1f,\"profile\":{\"fbSec\":%.3f,\"polarSec\":%.3f,\"optSec\":%.3f},\"trajMarks\":[%s],\"final\":{\"ownBin44_30\":%d,\"ownBin55_30\":%d,\"ownBin44fresh60\":%d,\"ownTern60\":%d,\"tfBin44fresh60\":%.4f,\"tfTern50\":%.4f,\"meanTargetLen\":%.2f,\"byArmFresh44\":{",trainSec,PROF_FB,PROF_POLAR,PROF_OPT,trajBuf,f44,f55,fFresh,fTern,tf44,tfT,meanTgt);
     for(int a=0;a<nArms;a++) fprintf(rf,"%s\"%s\":%d",a?",":"",byArmNames[a],byArmFresh[a]);
-    char suf226[1600]; suf226[0]=0; // doc252 enlarged for gradTrace/redo suffixes if(WDVAL>0) snprintf(suf226,sizeof(suf226),",\"wd\":%g",WDVAL); if(CARRYBOOST>0) snprintf(suf226+strlen(suf226),sizeof(suf226)-strlen(suf226),",\"carryBoost\":%g",CARRYBOOST); if(CARRYBETA>0) snprintf(suf226+strlen(suf226),sizeof(suf226)-strlen(suf226),",\"carryBeta\":%g",CARRYBETA);
+    char suf226[1600]; suf226[0]=0; // doc252 enlarged for gradTrace/redo suffixes if(WDVAL>0) snprintf(suf226,sizeof(suf226),",\"wd\":%g",WDVAL); if(CARRYBOOST>0) snprintf(suf226+strlen(suf226),sizeof(suf226)-strlen(suf226),",\"carryBoost\":%g",CARRYBOOST); if(CARRYBETA>0) snprintf(suf226+strlen(suf226),sizeof(suf226)-strlen(suf226),",\"carryBeta\":%g",CARRYBETA); if(CLIPMULT>0) snprintf(suf226+strlen(suf226),sizeof(suf226)-strlen(suf226),",\"cliprow\":%g,\"clipThr\":%g",CLIPMULT,CLIPTHR); // doc368
     if(GRADLOG){ int L=strlen(suf226); L+=snprintf(suf226+L,sizeof(suf226)-L,",\"gradTrace100\":["); for(int i=0;i<nGrad;i++) L+=snprintf(suf226+L,sizeof(suf226)-L,"%s%.4f",i?",":"",gradTrace[i]); snprintf(suf226+L,sizeof(suf226)-L,"]"); }
     if(REDOEVERY>0){ int L=strlen(suf226); snprintf(suf226+L,sizeof(suf226)-L,",\"redo\":{\"tau\":%g,\"every\":%d,\"events\":%d,\"recycled\":%d}",REDOTAU,REDOEVERY,redoEvents,redoRecycled); }
     fprintf(rf,"}},\"ledger\":{\"trainableParams\":%d,\"dtype\":\"float64\",\"streams\":\"JS-LCG\",\"polar\":\"jacobi-rank-truncated\",\"impl\":\"hr166-c\",\"loopK\":%d,\"loopA\":%.3f,\"mtpBeta\":%g,\"imtpBeta\":%g,\"teachMode\":%d,\"teachAlpha\":%g,\"procBytes\":%lld%s}}",

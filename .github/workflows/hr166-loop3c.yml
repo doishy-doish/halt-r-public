@@ -1,0 +1,47 @@
+name: HR166 loop3c looparms teachoff doc378 amendment
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: t2lp4_9201, arm: T2, pos: stag, eloop: 4, args: "--arm T2 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --seed 9201 --gradlog --loop 4"}
+          - {name: t5lp4_9201, arm: T5, pos: stag, eloop: 4, args: "--arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --seed 9201 --gradlog --loop 4"}
+          - {name: t2lp4_9202, arm: T2, pos: stag, eloop: 4, args: "--arm T2 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --seed 9202 --gradlog --loop 4"}
+          - {name: t5lp4_9202, arm: T5, pos: stag, eloop: 4, args: "--arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --seed 9202 --gradlog --loop 4"}
+          - {name: t2lp4_9206, arm: T2, pos: stag, eloop: 4, args: "--arm T2 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --seed 9206 --gradlog --loop 4"}
+          - {name: t5lp4_9206, arm: T5, pos: stag, eloop: 4, args: "--arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --seed 9206 --gradlog --loop 4"}
+          - {name: t2lp4_9207, arm: T2, pos: stag, eloop: 4, args: "--arm T2 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --seed 9207 --gradlog --loop 4"}
+          - {name: t5lp4_9207, arm: T5, pos: stag, eloop: 4, args: "--arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --seed 9207 --gradlog --loop 4"}
+          - {name: t2lp4_9208, arm: T2, pos: stag, eloop: 4, args: "--arm T2 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --seed 9208 --gradlog --loop 4"}
+          - {name: t5lp4_9208, arm: T5, pos: stag, eloop: 4, args: "--arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --seed 9208 --gradlog --loop 4"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train + eval
+        run: |
+          ./hr166c train ${{ matrix.args }} --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop ${{ matrix.eloop }} --arm ${{ matrix.arm }} --pos ${{ matrix.pos }} > ${{ matrix.name }}-eval.json || echo EVAL-FAIL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-loop3c-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}.json
+            ${{ matrix.name }}-eval.json
+            ${{ matrix.name }}.bin

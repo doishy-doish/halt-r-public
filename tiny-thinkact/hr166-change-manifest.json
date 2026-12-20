@@ -3,7 +3,7 @@
   "created": "2026-12-18",
   "rule": "baseShas = sha256 BEFORE the listed changes. diffAwareCheck FAILs (THEATER) if a claimed-changed file still equals its base. After a change is proven by suite PASS on both lanes, roll baseShas forward to the proven shas (new manifest version).",
   "baseShas": {
-    "hr166-c-train.c": "4bebb1d5e8621482d5041a48470b08df7109e53e47f8346467edc9f613123bf1",
+    "hr166-c-train.c": "04411709a9c8bcf2a401e2a05b2d718062f0b24bf036f60da675409f414cc781",
     "hr166-c-parity.sh": "d42edc647811256046d100f07fb3cbf4b491bf8cb6b5bf18509f46ea9cea4e15",
     "hr166-cparity.yml": "477a6a0340807937ada388dc085ccfd82853007f47091a509bec8aeca8b0bf13",
     "hr166-c-compare.py": "b15414c4b06a114b53c90de15ffd4a4c84653e7d448c1b46336892802c8ba11d"
@@ -815,6 +815,32 @@
       "newSha256": "4bebb1d5e8621482d5041a48470b08df7109e53e47f8346467edc9f613123bf1",
       "status": "rolled",
       "baseRolled": "2026-12-20 after suites v23clipfix PASSx2 (pass=true diffaware PASS theater0) + succab ndiff0x5 flag-off vs e15ad110 prepool; pred1 wave evidence doc370 (cliprow@2 falsified as specified scope modern/M2/@1500; trajbuf fix enables >15k dose runs, E2 S3@30000 3/4 seeds fresh54-60)"
+    },
+    {
+      "id": "doc376-w6draw",
+      "date": "2026-12-20",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "data"
+      ],
+      "claimed": "--w6: single-pair draws Wd in {4,5,6} at T5/S/T sites (default off bit-exact, ternary false-branch = original expr, no extra RNG); receipt w6draw key on live line before GRADLOG only when on. suf226 wd/carryBoost/carryBeta/cliprow clauses sit after // comment on line1966 (dead since doc252 era, cliprow clause included) - untouched for bit-exactness.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "flag-off trajectory-bit-exact (succab ndiffWords=0 x5 arms vs 4bebb1d5 prepool, bins compared)",
+      "evidencePlan": "suites v24w6 PASSx2 (pass=true diffaware PASS) + succab ndiff0x5; loop3b: T2/T5@10000 + S3@30000 --w6, endpoints W6 trained-control + W7/W8 never-drawn zero-shot (doc376 prereg, preds doc377)",
+      "reversal": "restage hr166-c-train-clip2.c (4bebb1d5) to tiny-thinkact/hr166-c-train.c + prepool both lanes",
+      "newSha256": "04411709a9c8bcf2a401e2a05b2d718062f0b24bf036f60da675409f414cc781",
+      "status": "rolled",
+      "baseRolled": "2026-12-20 after suites v24w6 PASSx2 + succab ndiff0x5 flag-off vs 4bebb1d5 prepool; loop3 L3A evidence doc378"
     }
   ]
 }

@@ -667,7 +667,7 @@ static void forwardDeliverG(const double*W,const int*ids,int S,double*logitsOut)
     PassCache pcs[4]; double *xins[4]; int p;
     double *xin=x0; xins[0]=x0;
     for(p=0;p<K;p++){ memset(&pcs[p],0,sizeof(pcs[p])); forwardPassG(W,xin,&pcs[p],tca,tsa,S);
-      if(p<K-1){ double *nx=dalloc((size_t)S*E); for(int i=0;i<S*E;i++) nx[i]=pcs[p].xout[i]+x0[i]; if(CP_ON||CP_ABLATE) cpBoundApply(nx,pcs[p].xout,pcs[0].xout,S,p); xins[p+1]=nx; xin=nx; } // doc401 carrypatch boundary (default off) }
+      if(p<K-1){ double *nx=dalloc((size_t)S*E); for(int i=0;i<S*E;i++) nx[i]=pcs[p].xout[i]+x0[i]; if(CP_ON||CP_ABLATE) cpBoundApply(nx,pcs[p].xout,pcs[0].xout,S,p); xins[p+1]=nx; xin=nx; } /*doc401 boundary*/ }
     double *hd=dalloc((size_t)S*E);
     for(int i=0;i<S*E;i++) hd[i]=(1.0-LOOPA_CUR)*pcs[0].xout[i]+LOOPA_CUR*pcs[K-1].xout[i];
     double *xnF,*rF,*lg; finalHeadG(W,hd,S,&xnF,&rF,&lg);
@@ -746,7 +746,7 @@ static double lossOnlyG(const double*W,const int*ids,int S,const int*lossPos,con
     PassCache pcs[4]; double *xins[4]; int p;
     double *xin=x0; xins[0]=x0;
     for(p=0;p<K;p++){ memset(&pcs[p],0,sizeof(pcs[p])); forwardPassG(W,xin,&pcs[p],tca,tsa,S);
-      if(p<K-1){ double *nx=dalloc((size_t)S*E); for(int i=0;i<S*E;i++) nx[i]=pcs[p].xout[i]+x0[i]; if(CP_ON||CP_ABLATE) cpBoundApply(nx,pcs[p].xout,pcs[0].xout,S,p); xins[p+1]=nx; xin=nx; } // doc401 carrypatch boundary (default off) }
+      if(p<K-1){ double *nx=dalloc((size_t)S*E); for(int i=0;i<S*E;i++) nx[i]=pcs[p].xout[i]+x0[i]; if(CP_ON||CP_ABLATE) cpBoundApply(nx,pcs[p].xout,pcs[0].xout,S,p); xins[p+1]=nx; xin=nx; } /*doc401 boundary*/ }
     double *hd=dalloc((size_t)S*E);
     for(int i=0;i<S*E;i++) hd[i]=(1.0-LOOPA_CUR)*pcs[0].xout[i]+LOOPA_CUR*pcs[K-1].xout[i];
     double *xnF,*rF,*lgD; finalHeadG(W,hd,S,&xnF,&rF,&lgD);
@@ -828,7 +828,7 @@ static double lossGradG(const double*W,const int*ids,int S,const int*lossPos,con
       if(REDOEVERY>0){ for(int l=0;l<2;l++) for(int qa=0;qa<S;qa++) for(int qo=0;qo<F;qo++){ double av=fabs(pcs[p].lc[l].hid[qa*F+qo]);
 #pragma omp atomic
         redoAcc[l][qo]+=av; } }
-      if(p<K-1){ double *nx=dalloc((size_t)S*E); for(int i=0;i<S*E;i++) nx[i]=pcs[p].xout[i]+x0[i]; if(CP_ON||CP_ABLATE) cpBoundApply(nx,pcs[p].xout,pcs[0].xout,S,p); xins[p+1]=nx; xin=nx; } // doc401 carrypatch boundary (default off) }
+      if(p<K-1){ double *nx=dalloc((size_t)S*E); for(int i=0;i<S*E;i++) nx[i]=pcs[p].xout[i]+x0[i]; if(CP_ON||CP_ABLATE) cpBoundApply(nx,pcs[p].xout,pcs[0].xout,S,p); xins[p+1]=nx; xin=nx; } /*doc401 boundary*/ }
     double *hd=dalloc((size_t)S*E);
     for(int i=0;i<S*E;i++) hd[i]=(1.0-LOOPA_CUR)*pcs[0].xout[i]+LOOPA_CUR*pcs[K-1].xout[i];
     double *xnFd,*rFd,*lgD; finalHeadG(W,hd,S,&xnFd,&rFd,&lgD);

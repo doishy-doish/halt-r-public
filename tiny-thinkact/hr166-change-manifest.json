@@ -942,7 +942,7 @@
       "evidencePlan": "suites v28clarify PASSx2 + succab ndiff0 vs abstpatch prepool; roll both lanes only on gate pass",
       "reversal": "restage abstpatch fda3b778 trainer (hr166-c-train-abstpatch.c) to tiny-thinkact/ both lanes",
       "newSha256": "73f6c3e03f972ba71e8e98bc52e2e47d970a93c81c4159916a20fe7710d446e1",
-      "status": "staged-gate-pending"
+      "status": "rolled"
     }
   ]
 }

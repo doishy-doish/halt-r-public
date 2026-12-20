@@ -1,0 +1,56 @@
+name: HR166 seq1 carry-borrow doc392
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: seq_9201, kind: seq, seed: 9201}
+          - {name: seq_9202, kind: seq, seed: 9202}
+          - {name: seq_9206, kind: seq, seed: 9206}
+          - {name: seq_9207, kind: seq, seed: 9207}
+          - {name: seq_9208, kind: seq, seed: 9208}
+          - {name: cold_9201, kind: cold, seed: 9201}
+          - {name: cold_9202, kind: cold, seed: 9202}
+          - {name: cold_9206, kind: cold, seed: 9206}
+          - {name: cold_9207, kind: cold, seed: 9207}
+          - {name: cold_9208, kind: cold, seed: 9208}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Sequential (stage1 T5 holdcarry3 -> warm S3)
+        if: matrix.kind == 'seq'
+        run: |
+          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --holdcarry 3 --bin-out ${{ matrix.name }}-stage1.bin --out ${{ matrix.name }}-stage1.json
+          ./hr166c train --arm S3 --pos stag --opt normon --lr 0.003 --init warm --warm ${{ matrix.name }}-stage1.bin --steps 30000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm S3 --pos stag > ${{ matrix.name }}-eval.json || echo EVAL-FAIL
+      - name: Cold S3 control
+        if: matrix.kind == 'cold'
+        run: |
+          ./hr166c train --arm S3 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 30000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm S3 --pos stag > ${{ matrix.name }}-eval.json || echo EVAL-FAIL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-seq1-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}.json
+            ${{ matrix.name }}-stage1.json
+            ${{ matrix.name }}-eval.json
+            ${{ matrix.name }}.bin
+          if-no-files-found: warn

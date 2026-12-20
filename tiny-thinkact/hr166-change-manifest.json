@@ -918,6 +918,31 @@
       "reversal": "restage v5 efe5a285 trainer (hr166-c-train-holdqk.c) to tiny-thinkact/ both lanes",
       "newSha256": "fda3b7787e29e25be6609b858233718f4c44c8f0b13c4b53e29d72b49c30c6bf",
       "status": "rolled"
+    },
+    {
+      "id": "doc396-clarify",
+      "date": "2026-12-20",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Clarifying battery on abstpatch fda3b778: (1) abst receipt v2 (abstScoreR trace/final split + per-condition scored), (2) --trajfresh ownBin44fresh60 traj marks every 500 steps, (3) --holdborrow N borrow-chain redraw guard in S-branch + ledger + --evalborrow buckets. All default-off; train math/RNG untouched at defaults.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults (succab ndiff0 gate)",
+      "evidencePlan": "suites v28clarify PASSx2 + succab ndiff0 vs abstpatch prepool; roll both lanes only on gate pass",
+      "reversal": "restage abstpatch fda3b778 trainer (hr166-c-train-abstpatch.c) to tiny-thinkact/ both lanes",
+      "newSha256": "73f6c3e03f972ba71e8e98bc52e2e47d970a93c81c4159916a20fe7710d446e1",
+      "status": "staged-gate-pending"
     }
   ]
 }

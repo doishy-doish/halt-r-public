@@ -997,13 +997,12 @@ static void polarJacobiTall(const double*Xin,int m,int n,double*out){
   double *BC=dalloc((size_t)m*n), *VC=dalloc((size_t)n*n);
   for(int j=0;j<n;j++){ for(int i=0;i<m;i++) BC[j*m+i]=Xin[i*n+j]; }
   for(int i=0;i<n*n;i++) VC[i]=0; for(int j=0;j<n;j++) VC[j*n+j]=1.0;
-  double nrm[512]; for(int j0=0;j0<n;j0++){ double s0=0; const double* restrict b0=BC+j0*m; for(int i0=0;i0<n*0+m;i0++){ double xv=b0[i0]; s0+=xv*xv; } nrm[j0]=s0; } /* doc343 flop: cached col norms, exact rotation updates, tolerances unchanged */
   for(int sweep=0;sweep<20;sweep++){
     double maxOff=0;
     for(int p=0;p<n;p++) for(int q=p+1;q<n;q++){
       const double* restrict bp=BC+p*m; const double* restrict bq=BC+q*m;
-      double alpha=nrm[p],beta=nrm[q],gamma=0;
-      for(int i=0;i<m;i++){ gamma+=bp[i]*bq[i]; }
+      double alpha=0,beta=0,gamma=0;
+      for(int i=0;i<m;i++){ double xp=bp[i], xq=bq[i]; alpha+=xp*xp; beta+=xq*xq; gamma+=xp*xq; }
       if(alpha==0||beta==0) continue;
       double ratio=fabs(gamma)/sqrt(alpha*beta);
       if(ratio>maxOff) maxOff=ratio;
@@ -1015,7 +1014,6 @@ static void polarJacobiTall(const double*Xin,int m,int n,double*out){
       for(int i=0;i<m;i++){ double xp=wp[i], xq=wq[i]; wp[i]=cs*xp-sn*xq; wq[i]=sn*xp+cs*xq; }
       double* restrict vp=VC+p*n; double* restrict vq=VC+q*n;
       for(int i=0;i<n;i++){ double xp=vp[i], xq=vq[i]; vp[i]=cs*xp-sn*xq; vq[i]=sn*xp+cs*xq; }
-      { double cs2=cs*cs,sn2=sn*sn,csn=cs*sn; nrm[p]=cs2*alpha+sn2*beta-2*csn*gamma; nrm[q]=sn2*alpha+cs2*beta+2*csn*gamma; }
     }
     if(maxOff<1e-13) break;
   }
@@ -1049,13 +1047,12 @@ static void polarJacobiTallWarm(const double*Xin,int m,int n,double*out,double*V
     for(int j=0;j<n;j++) for(int i=0;i<m;i++) BC[j*m+i]=Xin[i*n+j];
     for(int i=0;i<n*n;i++) VC[i]=0; for(int j=0;j<n;j++) VC[j*n+j]=1.0;
   }
-  double nrm[512]; for(int j0=0;j0<n;j0++){ double s0=0; const double* restrict b0=BC+j0*m; for(int i0=0;i0<n*0+m;i0++){ double xv=b0[i0]; s0+=xv*xv; } nrm[j0]=s0; } /* doc343 flop: cached col norms, exact rotation updates, tolerances unchanged */
   for(int sweep=0;sweep<20;sweep++){
     double maxOff=0;
     for(int p=0;p<n;p++) for(int q=p+1;q<n;q++){
       const double* restrict bp=BC+p*m; const double* restrict bq=BC+q*m;
-      double alpha=nrm[p],beta=nrm[q],gamma=0;
-      for(int i=0;i<m;i++){ gamma+=bp[i]*bq[i]; }
+      double alpha=0,beta=0,gamma=0;
+      for(int i=0;i<m;i++){ double xp=bp[i], xq=bq[i]; alpha+=xp*xp; beta+=xq*xq; gamma+=xp*xq; }
       if(alpha==0||beta==0) continue;
       double ratio=fabs(gamma)/sqrt(alpha*beta);
       if(ratio>maxOff) maxOff=ratio;
@@ -1067,7 +1064,6 @@ static void polarJacobiTallWarm(const double*Xin,int m,int n,double*out,double*V
       for(int i=0;i<m;i++){ double xp=wp[i], xq=wq[i]; wp[i]=cs*xp-sn*xq; wq[i]=sn*xp+cs*xq; }
       double* restrict vp=VC+p*n; double* restrict vq=VC+q*n;
       for(int i=0;i<n;i++){ double xp=vp[i], xq=vq[i]; vp[i]=cs*xp-sn*xq; vq[i]=sn*xp+cs*xq; }
-      { double cs2=cs*cs,sn2=sn*sn,csn=cs*sn; nrm[p]=cs2*alpha+sn2*beta-2*csn*gamma; nrm[q]=sn2*alpha+cs2*beta+2*csn*gamma; }
     }
     if(maxOff<1e-13) break;
   }
@@ -1109,13 +1105,12 @@ static void filtJacobiTall(const double*Xin,int m,int n,double*out,double fa,dou
   double *BC=dalloc((size_t)m*n), *VC=dalloc((size_t)n*n);
   for(int j=0;j<n;j++){ for(int i=0;i<m;i++) BC[j*m+i]=Xin[i*n+j]; }
   for(int i=0;i<n*n;i++) VC[i]=0; for(int j=0;j<n;j++) VC[j*n+j]=1.0;
-  double nrm[512]; for(int j0=0;j0<n;j0++){ double s0=0; const double* restrict b0=BC+j0*m; for(int i0=0;i0<n*0+m;i0++){ double xv=b0[i0]; s0+=xv*xv; } nrm[j0]=s0; } /* doc343 flop: cached col norms, exact rotation updates, tolerances unchanged */
   for(int sweep=0;sweep<20;sweep++){
     double maxOff=0;
     for(int p=0;p<n;p++) for(int q=p+1;q<n;q++){
       const double* restrict bp=BC+p*m; const double* restrict bq=BC+q*m;
-      double alpha=nrm[p],beta=nrm[q],gamma=0;
-      for(int i=0;i<m;i++){ gamma+=bp[i]*bq[i]; }
+      double alpha=0,beta=0,gamma=0;
+      for(int i=0;i<m;i++){ double xp=bp[i], xq=bq[i]; alpha+=xp*xp; beta+=xq*xq; gamma+=xp*xq; }
       if(alpha==0||beta==0) continue;
       double ratio=fabs(gamma)/sqrt(alpha*beta);
       if(ratio>maxOff) maxOff=ratio;
@@ -1127,7 +1122,6 @@ static void filtJacobiTall(const double*Xin,int m,int n,double*out,double fa,dou
       for(int i=0;i<m;i++){ double xp=wp[i], xq=wq[i]; wp[i]=cs*xp-sn*xq; wq[i]=sn*xp+cs*xq; }
       double* restrict vp=VC+p*n; double* restrict vq=VC+q*n;
       for(int i=0;i<n;i++){ double xp=vp[i], xq=vq[i]; vp[i]=cs*xp-sn*xq; vq[i]=sn*xp+cs*xq; }
-      { double cs2=cs*cs,sn2=sn*sn,csn=cs*sn; nrm[p]=cs2*alpha+sn2*beta-2*csn*gamma; nrm[q]=sn2*alpha+cs2*beta+2*csn*gamma; }
     }
     if(maxOff<1e-13) break;
   }

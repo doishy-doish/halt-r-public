@@ -52,6 +52,7 @@ static inline double posWeight(int tok){ return (tok>=2&&tok<=11)?WDIGIT:1.0; }
 static int LOOPK=1; static double LOOPA_CUR=1.0; static int LOOP_HOM=600;
 static int ABST_ON=0; static const double* ABST_DONOR=NULL; static int ABST_LO=0; static int ABST_MODE=0; static double* ABST_U=NULL; // doc392 abst eval patch (default off: bit-exact)
 static int HOLDBN=0; static int TRAJFRESH=0; // doc396 clarify: --holdborrow N (default 0), --trajfresh fresh60 marks/500 (default off)
+static int CP_ON=0; static int CP_MODE=0; static int CP_RANDSEED=0; static int CP_MASK_GE3=0; static int CP_ABLATE=0; static double CP_U[64]; // doc401 carrypatch pass-boundary carry-component preservation (default off bit-exact; vector frozen non-trainable buffer)
 static void loopWeights(int K,double*w){ if(K==2){w[0]=0.4;w[1]=0.6;} else if(K==3){w[0]=0.2;w[1]=0.3;w[2]=0.5;} else if(K==4){w[0]=0.1;w[1]=0.2;w[2]=0.3;w[3]=0.4;} else { int i; for(i=0;i<K;i++) w[i]=1.0/K; } }
 static double MTPBETA=0.0, IMTPBETA=0.0;
 static double *W2G=NULL; static const int NPARAM2=832;
@@ -71,6 +72,13 @@ static double *Wglob=NULL;
 typedef struct { uint32_t s; } Rng;
 static double rng_next(Rng*r){ r->s = r->s*1664525u + 1013904223u; return (double)r->s/4294967296.0; }
 static double redoGauss(Rng*r){ double u1,u2; do{ u1=rng_next(r); }while(u1<1e-12); u2=rng_next(r); return sqrt(-2.0*log(u1))*cos(6.283185307179586*u2); } // doc252
+static void cpBoundApply(double*nx,const double*xp,const double*xout0,int S,int p){ // doc401: nx prefilled xp+x0; boundary into pass p+1
+  if(CP_ABLATE){ if(p>=1){ for(int q=0;q<S;q++){ double s=0; for(int i=0;i<E;i++) s+=nx[q*E+i]*CP_U[i]; for(int i=0;i<E;i++) nx[q*E+i]-=s*CP_U[i]; } } return; }
+  if(!CP_ON) return;
+  for(int q=0;q<S;q++){ if(CP_MASK_GE3&&q>=3) continue; double sp=0,s0=0; for(int i=0;i<E;i++){ sp+=xp[q*E+i]*CP_U[i]; s0+=xout0[q*E+i]*CP_U[i]; } double d=s0-sp; if(d!=0.0) for(int i=0;i<E;i++) nx[q*E+i]+=d*CP_U[i]; }
+}
+static int cpLoadU(const char*path){ FILE*f=fopen(path,"r"); if(!f) return 1; for(int i=0;i<E;i++){ if(fscanf(f,"%lf",&CP_U[i])!=1){ fclose(f); return 1; } } fclose(f); double n=0; for(int i=0;i<E;i++) n+=CP_U[i]*CP_U[i]; n=sqrt(n); if(!(n>0)) return 1; for(int i=0;i<E;i++) CP_U[i]/=n; CP_ON=1; CP_MODE=1; return 0; } // doc401
+static int cpRandU(int seed){ Rng r={(uint32_t)seed}; double n=0; for(int i=0;i<E;i++){ CP_U[i]=redoGauss(&r); n+=CP_U[i]*CP_U[i]; } n=sqrt(n); if(!(n>0)) return 1; for(int i=0;i<E;i++) CP_U[i]/=n; CP_ON=1; CP_MODE=2; CP_RANDSEED=seed; return 0; } // doc401 B1 random-projection control
 static int sampleLen(Rng*r,int ln){ int lo = (ln==1?0:1); for(int k=1;k<ln;k++) lo*=10; int hi=1; for(int k=0;k<ln;k++) hi*=10; return lo + (int)floor(rng_next(r)*(hi-lo)); }
 static void revLSD(int n,int w,char*out){ char tmp[32]; snprintf(tmp,sizeof(tmp),"%0*d",w,n); int L=strlen(tmp); for(int i=0;i<L;i++) out[i]=tmp[L-1-i]; out[L]=0; }
 static void carryCols(int a,int b,int Wd,char*out){
@@ -659,7 +667,7 @@ static void forwardDeliverG(const double*W,const int*ids,int S,double*logitsOut)
     PassCache pcs[4]; double *xins[4]; int p;
     double *xin=x0; xins[0]=x0;
     for(p=0;p<K;p++){ memset(&pcs[p],0,sizeof(pcs[p])); forwardPassG(W,xin,&pcs[p],tca,tsa,S);
-      if(p<K-1){ double *nx=dalloc((size_t)S*E); for(int i=0;i<S*E;i++) nx[i]=pcs[p].xout[i]+x0[i]; xins[p+1]=nx; xin=nx; } }
+      if(p<K-1){ double *nx=dalloc((size_t)S*E); for(int i=0;i<S*E;i++) nx[i]=pcs[p].xout[i]+x0[i]; if(CP_ON||CP_ABLATE) cpBoundApply(nx,pcs[p].xout,pcs[0].xout,S,p); xins[p+1]=nx; xin=nx; } // doc401 carrypatch boundary (default off) }
     double *hd=dalloc((size_t)S*E);
     for(int i=0;i<S*E;i++) hd[i]=(1.0-LOOPA_CUR)*pcs[0].xout[i]+LOOPA_CUR*pcs[K-1].xout[i];
     double *xnF,*rF,*lg; finalHeadG(W,hd,S,&xnF,&rF,&lg);
@@ -738,7 +746,7 @@ static double lossOnlyG(const double*W,const int*ids,int S,const int*lossPos,con
     PassCache pcs[4]; double *xins[4]; int p;
     double *xin=x0; xins[0]=x0;
     for(p=0;p<K;p++){ memset(&pcs[p],0,sizeof(pcs[p])); forwardPassG(W,xin,&pcs[p],tca,tsa,S);
-      if(p<K-1){ double *nx=dalloc((size_t)S*E); for(int i=0;i<S*E;i++) nx[i]=pcs[p].xout[i]+x0[i]; xins[p+1]=nx; xin=nx; } }
+      if(p<K-1){ double *nx=dalloc((size_t)S*E); for(int i=0;i<S*E;i++) nx[i]=pcs[p].xout[i]+x0[i]; if(CP_ON||CP_ABLATE) cpBoundApply(nx,pcs[p].xout,pcs[0].xout,S,p); xins[p+1]=nx; xin=nx; } // doc401 carrypatch boundary (default off) }
     double *hd=dalloc((size_t)S*E);
     for(int i=0;i<S*E;i++) hd[i]=(1.0-LOOPA_CUR)*pcs[0].xout[i]+LOOPA_CUR*pcs[K-1].xout[i];
     double *xnF,*rF,*lgD; finalHeadG(W,hd,S,&xnF,&rF,&lgD);
@@ -820,7 +828,7 @@ static double lossGradG(const double*W,const int*ids,int S,const int*lossPos,con
       if(REDOEVERY>0){ for(int l=0;l<2;l++) for(int qa=0;qa<S;qa++) for(int qo=0;qo<F;qo++){ double av=fabs(pcs[p].lc[l].hid[qa*F+qo]);
 #pragma omp atomic
         redoAcc[l][qo]+=av; } }
-      if(p<K-1){ double *nx=dalloc((size_t)S*E); for(int i=0;i<S*E;i++) nx[i]=pcs[p].xout[i]+x0[i]; xins[p+1]=nx; xin=nx; } }
+      if(p<K-1){ double *nx=dalloc((size_t)S*E); for(int i=0;i<S*E;i++) nx[i]=pcs[p].xout[i]+x0[i]; if(CP_ON||CP_ABLATE) cpBoundApply(nx,pcs[p].xout,pcs[0].xout,S,p); xins[p+1]=nx; xin=nx; } // doc401 carrypatch boundary (default off) }
     double *hd=dalloc((size_t)S*E);
     for(int i=0;i<S*E;i++) hd[i]=(1.0-LOOPA_CUR)*pcs[0].xout[i]+LOOPA_CUR*pcs[K-1].xout[i];
     double *xnFd,*rFd,*lgD; finalHeadG(W,hd,S,&xnFd,&rFd,&lgD);
@@ -866,7 +874,7 @@ static double lossGradG(const double*W,const int*ids,int S,const int*lossPos,con
     for(p=K-1;p>=0;p--){
       double *dxin=blocksBackwardG(W,pcs[p].lc,tca,tsa,S,dxout[p],grad);
       for(int pp=0;pp<S;pp++) for(int i=0;i<E;i++) grad[OFFV[0]+ids[pp]*E+i]+=dxin[pp*E+i];
-      if(p>0){ for(int i=0;i<S*E;i++) dxout[p-1][i]+=dxin[i]; }
+      if(p>0){ if(CP_ON){ for(int pp=0;pp<S;pp++){ double s=0; for(int i=0;i<E;i++) s+=dxin[pp*E+i]*CP_U[i]; for(int i=0;i<E;i++){ dxout[p-1][pp*E+i]+=dxin[pp*E+i]-s*CP_U[i]; dxout[0][pp*E+i]+=s*CP_U[i]; } } } else { for(int i=0;i<S*E;i++) dxout[p-1][i]+=dxin[i]; } } // doc401 patch Jacobian: (I-P) to prev pass, P to pass0
       free(dxin);
       free(xins[p]);
     }
@@ -1738,6 +1746,59 @@ static void abstRun(const double*W,int argc,char**argv){
   printf(",\"abst\":{\"mode\":\"%s\",\"nPairs\":%d,\"attempts\":%d,\"scored\":%ld,\"flipDonor\":%ld,\"flipOther\":%ld,\"traceScored\":%ld,\"flipDonorTrace\":%ld,\"flipOtherTrace\":%ld,\"flipDonorFinal\":%ld,\"flipOtherFinal\":%ld,\"recipTraceScored\":%ld,\"recipFlipDonorTrace\":%ld,\"recipFlipDonorFinal\":%ld,\"shamTraceScored\":%ld,\"shamFlipDonorTrace\":%ld,\"shamFlipDonorFinal\":%ld,\"shamFlipOtherTrace\":%ld,\"randFlipDonorTrace\":%ld,\"randFlipDonorFinal\":%ld,\"plainRecipExact\":%d,\"plainDonorExact\":%d,\"lo\":%d}",modeS,done,att,scT+scF,fdT+fdF,foT+foF,scT,fdT,foT,fdF,foF,rScT,rFdT,rFdF,sScT,sFdT,sFdF,sFoT,rdFdT,rdFdF,plainR,plainD,lo);
   LOOPK=savedK; free(uVec); free(uRand);
 }
+static void cpFitRun(const double*W,int argc,char**argv){ // doc401 phase-A: mean-diff carry direction from block0 outputs on chain<=2 items ONLY (doc389c), frozen to text vector
+  const char*path=getArg(argc,argv,"--cpfit","cpfit.txt");
+  int nWant=atoi(getArg(argc,argv,"--cpn","300"));
+  double *s0=(double*)calloc(E,sizeof(double)),*s1=(double*)calloc(E,sizeof(double)); long c0=0,c1=0,att=0;
+  Rng rng={771001}; int acc=0;
+  while(acc<nWant&&att<nWant*40){
+    att++; int Wd=(acc%2?5:4); int hi=1; for(int k=0;k<Wd;k++) hi*=10;
+    int a=(int)floor(rng_next(&rng)*hi), b=(int)floor(rng_next(&rng)*hi);
+    if(carryChainLen(a,b)>2) continue;
+    Item it; snprintf(it.prompt,sizeof(it.prompt),"%0*d+%0*d=",Wd,a,Wd,b); encBin("T5",a,b,Wd,it.target);
+    int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&it,ids,lp,lt,&S,&pl,&np);
+    int *ct=(int*)malloc(sizeof(int)*(size_t)S); carryTargets(ids,S,lp,lt,np,ct);
+    FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
+    for(int k=0;k<np;k++){ int p=lp[k]; if(ct[p]>=2){ int lab=ct[p]-2; double*dst=lab?s1:s0; const double*row=fc.lc[0].xOut+p*E; for(int i=0;i<E;i++) dst[i]+=row[i]; if(lab)c1++;else c0++; } }
+    free(ct); freeFwd(&fc); acc++;
+  }
+  FILE*f=fopen(path,"w"); double u[64]; double nrm=0;
+  for(int i=0;i<E;i++){ u[i]=(c1?s1[i]/(double)c1:0)-(c0?s0[i]/(double)c0:0); nrm+=u[i]*u[i]; }
+  nrm=sqrt(nrm); if(nrm>0) for(int i=0;i<E;i++) u[i]/=nrm;
+  if(f){ for(int i=0;i<E;i++) fprintf(f,"%.10g\n",u[i]); fclose(f); }
+  printf("{\"cpfit\":{\"path\":\"%s\",\"accepted\":%d,\"attempts\":%ld,\"nCarry0\":%ld,\"nCarry1\":%ld,\"unit\":%d}}\n",path,acc,att,c0,c1,nrm>0?1:0);
+  free(s0); free(s1);
+}
+static void cpActDump(const double*W,int argc,char**argv){ // doc401: block0 outputs at trace-digit positions per pass (teacher-forced, patch-aware chaining) for R2 signatures
+  const char*path=getArg(argc,argv,"--actdump","actdump.json");
+  const char*arm=getArg(argc,argv,"--arm","T5");
+  int K=LOOPK; if(K>4)K=4; if(K<1)K=1;
+  FILE*f=fopen(path,"w"); if(!f){ printf("actdump open FAIL\n"); return; }
+  fprintf(f,"{\"meta\":{\"arm\":\"%s\",\"loopK\":%d,\"cpOn\":%d,\"cpMode\":%d,\"cpAblate\":%d,\"cpMaskGe3\":%d},\"rows\":[",arm,K,CP_ON,CP_MODE,CP_ABLATE,CP_MASK_GE3);
+  int first=1;
+  for(int Wd=4;Wd<=5;Wd++){
+    Item *set=(Item*)malloc(sizeof(Item)*60); armSetBin(arm,Wd,60,2026,set);
+    for(int iti=0;iti<60;iti++){
+      int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&set[iti],ids,lp,lt,&S,&pl,&np);
+      int a=0,b=0; if(sscanf(set[iti].prompt,"%d+%d=",&a,&b)!=2) continue;
+      int cOut[16]; { int c=0; for(int k=0;k<Wd;k++){ int p10=1; for(int t=0;t<k;t++)p10*=10; int sm=((a/p10)%10)+((b/p10)%10)+c; c=(sm>=10)?1:0; cOut[k]=c; } }
+      int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;}
+      double *tca,*tsa; trigBuildG(ids,S,&tca,&tsa);
+      double *x0=embedG(W,ids,S);
+      PassCache pcs[4]; memset(pcs,0,sizeof(pcs)); double *xins[4]; double *xin=x0; xins[0]=x0;
+      for(int p=0;p<K;p++){ forwardPassG(W,xin,&pcs[p],tca,tsa,S);
+        for(int k=0;k<Wd;k++){ int sp=eq+1+3*k; if(sp<0||sp>=S) continue; const double*row=pcs[p].lc[0].xOut+sp*E;
+          fprintf(f,"%s[%d,%d,%d,%d,%d,%d,[",first?"":",",Wd,iti,p,k,sp,cOut[k]); first=0;
+          for(int i=0;i<E;i++) fprintf(f,"%s%.5f",i?",":"",row[i]); fprintf(f,"]]"); }
+        if(p<K-1){ double*nx=dalloc((size_t)S*E); for(int i=0;i<S*E;i++) nx[i]=pcs[p].xout[i]+x0[i]; if(CP_ON||CP_ABLATE) cpBoundApply(nx,pcs[p].xout,pcs[0].xout,S,p); xins[p+1]=nx; xin=nx; } }
+      for(int p=0;p<K;p++){ freePassG(&pcs[p]); free(xins[p]); }
+      free(x0); free(tca); free(tsa);
+    }
+    free(set);
+  }
+  fprintf(f,"]}\n"); fclose(f);
+  printf("{\"actdump\":\"%s\",\"done\":1}\n",path);
+}
 static int eval_main(int argc,char**argv){
   const char*binPath = argc>1?argv[1]:"";
   LOOPK=atoi(getArg(argc,argv,"--loop","1"));
@@ -1748,9 +1809,12 @@ static int eval_main(int argc,char**argv){
   if(strcmp(arm,"T5")==0) EVALANS=1; // doc241 B6/T5
   OPW=atoi(getArg(argc,argv,"--opwidth","2"));
   QKNORM=hasArg(argc,argv,"--qk")?1:0; // doc382 loop5: eval honors --qk (train-only parse before; qk bins evaluated as arch-mismatch garbage) if(OPW<1||OPW>5){ printf("bad --opwidth\n"); return 1; } // doc312
+  { const char*cpf=getArg(argc,argv,"--carrypatch",""); if(cpf[0]&&cpLoadU(cpf)){ printf("carrypatch load FAIL %s\n",cpf); return 1; } const char*cpr=getArg(argc,argv,"--carrypatchrand",""); if(cpr[0]&&cpRandU(atoi(cpr))){ printf("carrypatchrand FAIL\n"); return 1; } const char*cpm=getArg(argc,argv,"--cppatchmask",""); if(cpm[0]){ if(strcmp(cpm,"ge3")){ printf("bad --cppatchmask\n"); return 1; } CP_MASK_GE3=1; } CP_ABLATE=hasArg(argc,argv,"--cpablate")?1:0; if(CP_ABLATE&&!CP_ON){ printf("cpablate needs carrypatch vector\n"); return 1; } } // doc401
   { const char*cl=getArg(argc,argv,"--clamp",""); if(cl[0]){ int cb=-1,cu=-1; if(sscanf(cl,"%d:%d",&cb,&cu)!=2||cb<0||cb>1||cu<0||cu>=170){ printf("bad --clamp B:U\n"); return 1; } CLAMPB=cb; CLAMPU=cu; } } // doc294
   double *W=dalloc(NPARAM);
   if(loadWarm(binPath,W)!=0){ printf("eval load FAIL %s\n",binPath); return 1; }
+  if(hasArg(argc,argv,"--cpfit")){ cpFitRun(W,argc,argv); free(W); return 0; } // doc401
+  if(hasArg(argc,argv,"--actdump")){ cpActDump(W,argc,argv); free(W); return 0; } // doc401
   printf("{");
   { Item *set0=malloc(sizeof(Item)*30); armSetBin(arm,4,30,4242,set0);
     int c0=exactEval(W,set0,30); printf("\"own44\":%d",c0); free(set0); }
@@ -1972,6 +2036,7 @@ static int train_main(int argc,char**argv){
   QKNORM=hasArg(argc,argv,"--qk")?1:0;
   LOOPK=atoi(getArg(argc,argv,"--loop","1"));
   LOOP_HOM=atoi(getArg(argc,argv,"--loopa","600"));
+  { const char*cpf=getArg(argc,argv,"--carrypatch",""); if(cpf[0]&&cpLoadU(cpf)){ printf("carrypatch load FAIL %s\n",cpf); return 1; } const char*cpr=getArg(argc,argv,"--carrypatchrand",""); if(cpr[0]&&cpRandU(atoi(cpr))){ printf("carrypatchrand FAIL\n"); return 1; } const char*cpm=getArg(argc,argv,"--cppatchmask",""); if(cpm[0]){ if(strcmp(cpm,"ge3")){ printf("bad --cppatchmask\n"); return 1; } CP_MASK_GE3=1; } CP_ABLATE=hasArg(argc,argv,"--cpablate")?1:0; } // doc401
   MTPBETA=atof(getArg(argc,argv,"--mtp","0"));
   IMTPBETA=atof(getArg(argc,argv,"--imtp","0"));
   TEACH_ALPHA=atof(getArg(argc,argv,"--talpha","0.3"));
@@ -1987,6 +2052,8 @@ static int train_main(int argc,char**argv){
   if(CARRYBETA>0 && (strcmp(arm,"T1")!=0 || nArms>0)){ printf("carrybeta v1: T1 single-arm only\n"); return 1; }
   if(strcmp(arm,"T5")==0 && nArms==0) EVALANS=1; // doc241 B6/T5
   if(LOOPK>1 && (MTPBETA>0||IMTPBETA>0||CARRYBETA>0||TEACHMODE)){ printf("combo loop+aux unsupported this wave\n"); return 1; }
+  if(CP_MASK_GE3||CP_ABLATE){ printf("cppatchmask/cpablate eval-only\n"); return 1; } // doc401
+  if(CP_ON&&LOOPK<=1){ printf("carrypatch needs --loop>1\n"); return 1; } // doc401
   const char*outPath=getArg(argc,argv,"--out","receipt.json");
   const char*binOut=getArg(argc,argv,"--bin-out","");
   double *W=dalloc(NPARAM);
@@ -2125,6 +2192,7 @@ static int train_main(int argc,char**argv){
     if(W6DRAW>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"w6draw\":1"); } // doc376 (live line; suf226 wd/carry/cliprow clauses above sit in //-comment)
     if(HOLDN>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"holdcarry\":%d",HOLDN); } // doc379
     if(HOLDBN>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"holdborrow\":%d",HOLDBN); } // doc396
+    if(CP_ON){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"carrypatch\":%d,\"cpRandSeed\":%d",CP_MODE,CP_RANDSEED); } // doc401
     if(GRADLOG){ int L=strlen(suf226); L+=snprintf(suf226+L,sizeof(suf226)-L,",\"gradTrace100\":["); for(int i=0;i<nGrad;i++) L+=snprintf(suf226+L,sizeof(suf226)-L,"%s%.4f",i?",":"",gradTrace[i]); snprintf(suf226+L,sizeof(suf226)-L,"]"); }
     if(REDOEVERY>0){ int L=strlen(suf226); snprintf(suf226+L,sizeof(suf226)-L,",\"redo\":{\"tau\":%g,\"every\":%d,\"events\":%d,\"recycled\":%d}",REDOTAU,REDOEVERY,redoEvents,redoRecycled); }
     fprintf(rf,"}},\"ledger\":{\"trainableParams\":%d,\"dtype\":\"float64\",\"streams\":\"JS-LCG\",\"polar\":\"jacobi-rank-truncated\",\"impl\":\"hr166-c\",\"loopK\":%d,\"loopA\":%.3f,\"mtpBeta\":%g,\"imtpBeta\":%g,\"teachMode\":%d,\"teachAlpha\":%g,\"procBytes\":%lld%s}}",

@@ -943,6 +943,31 @@
       "reversal": "restage abstpatch fda3b778 trainer (hr166-c-train-abstpatch.c) to tiny-thinkact/ both lanes",
       "newSha256": "73f6c3e03f972ba71e8e98bc52e2e47d970a93c81c4159916a20fe7710d446e1",
       "status": "rolled"
+    },
+    {
+      "id": "doc401-carrypatch",
+      "date": "2026-12-20",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Carrypatch on clarify 73f6c3e0 (doc401 design, doc388/389 spec v2): --carrypatch <vecfile> / --carrypatchrand <seed> pass-boundary carry-component preservation in loop chaining (forwardDeliverG/lossOnlyG/lossGradG + backward Jacobian (I-P)/P split), --cpfit chain<=2-only mean-diff direction fit (eval mode), --actdump block0 trace-position activations per pass, eval-only --cppatchmask ge3 + --cpablate. Frozen vector is non-trainable buffer; trainable params stay 100,032. All default-off; flag-off trajectory bit-exact required at gate.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults (succab ndiff0 gate vs clarify prepool)",
+      "evidencePlan": "suites v29carry PASSx2 + succab ndiff0 vs clarify prepool; roll both lanes only on gate pass; then 20-job wave stageA/cont per doc401",
+      "reversal": "restage clarify 73f6c3e0 trainer (hr166-c-train-clarify.c) to tiny-thinkact/ both lanes",
+      "newSha256": "173a8f1763b79e93835e24b91a916d75083fac280203c739230e05f0250cb105",
+      "status": "staged-gate-pending"
     }
   ]
 }

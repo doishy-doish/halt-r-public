@@ -1,0 +1,73 @@
+name: HR166 loop2 autofire batch doc374
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: addT1d10_9201, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9201 --gradlog"}
+          - {name: addT1d10_9202, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9202 --gradlog"}
+          - {name: addT1d10_9206, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9206 --gradlog"}
+          - {name: addT1d10_9207, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9207 --gradlog"}
+          - {name: addT1d10_9208, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9208 --gradlog"}
+          - {name: addT2d10_9201, arm: T2, pos: stag, args: "--arm T2 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9201 --gradlog"}
+          - {name: addT2d10_9202, arm: T2, pos: stag, args: "--arm T2 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9202 --gradlog"}
+          - {name: addT2d10_9206, arm: T2, pos: stag, args: "--arm T2 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9206 --gradlog"}
+          - {name: addT2d10_9207, arm: T2, pos: stag, args: "--arm T2 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9207 --gradlog"}
+          - {name: addT2d10_9208, arm: T2, pos: stag, args: "--arm T2 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9208 --gradlog"}
+          - {name: addT4d10_9201, arm: T4, pos: stag, args: "--arm T4 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9201 --gradlog"}
+          - {name: addT4d10_9202, arm: T4, pos: stag, args: "--arm T4 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9202 --gradlog"}
+          - {name: addT4d10_9206, arm: T4, pos: stag, args: "--arm T4 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9206 --gradlog"}
+          - {name: addT4d10_9207, arm: T4, pos: stag, args: "--arm T4 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9207 --gradlog"}
+          - {name: addT4d10_9208, arm: T4, pos: stag, args: "--arm T4 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9208 --gradlog"}
+          - {name: addT5d10_9201, arm: T5, pos: stag, args: "--arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9201 --gradlog"}
+          - {name: addT5d10_9202, arm: T5, pos: stag, args: "--arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9202 --gradlog"}
+          - {name: addT5d10_9206, arm: T5, pos: stag, args: "--arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9206 --gradlog"}
+          - {name: addT5d10_9207, arm: T5, pos: stag, args: "--arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9207 --gradlog"}
+          - {name: addT5d10_9208, arm: T5, pos: stag, args: "--arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9208 --gradlog"}
+          - {name: s3ectl_9203, arm: S3, pos: stag, args: "--arm S3 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 3000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9203 --gradlog"}
+          - {name: s3ectl_9204, arm: S3, pos: stag, args: "--arm S3 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 3000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9204 --gradlog"}
+          - {name: s3ectl_9205, arm: S3, pos: stag, args: "--arm S3 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 3000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9205 --gradlog"}
+          - {name: s3ectl_9207, arm: S3, pos: stag, args: "--arm S3 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 3000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9207 --gradlog"}
+          - {name: s3ectl_9208, arm: S3, pos: stag, args: "--arm S3 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 3000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9208 --gradlog"}
+          - {name: s3ewd10_9203, arm: S3, pos: stag, args: "--arm S3 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 3000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9203 --gradlog --wd 0.1"}
+          - {name: s3ewd10_9204, arm: S3, pos: stag, args: "--arm S3 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 3000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9204 --gradlog --wd 0.1"}
+          - {name: s3ewd10_9205, arm: S3, pos: stag, args: "--arm S3 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 3000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9205 --gradlog --wd 0.1"}
+          - {name: s3ewd10_9207, arm: S3, pos: stag, args: "--arm S3 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 3000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9207 --gradlog --wd 0.1"}
+          - {name: s3ewd10_9208, arm: S3, pos: stag, args: "--arm S3 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 3000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9208 --gradlog --wd 0.1"}
+          - {name: s3ews01_9203, arm: S3, pos: stag, args: "--arm S3 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.1 --steps 3000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9203 --gradlog --warmscale 0.1"}
+          - {name: s3ews01_9204, arm: S3, pos: stag, args: "--arm S3 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.1 --steps 3000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9204 --gradlog --warmscale 0.1"}
+          - {name: s3ews01_9205, arm: S3, pos: stag, args: "--arm S3 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.1 --steps 3000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9205 --gradlog --warmscale 0.1"}
+          - {name: s3ews01_9207, arm: S3, pos: stag, args: "--arm S3 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.1 --steps 3000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9207 --gradlog --warmscale 0.1"}
+          - {name: s3ews01_9208, arm: S3, pos: stag, args: "--arm S3 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.1 --steps 3000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9208 --gradlog --warmscale 0.1"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train + eval
+        run: |
+          ./hr166c train ${{ matrix.args }} --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm ${{ matrix.arm }} --pos ${{ matrix.pos }} > ${{ matrix.name }}-eval.json || echo EVAL-FAIL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-loop2-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}.json
+            ${{ matrix.name }}-eval.json
+            ${{ matrix.name }}-evalopw3.json
+            ${{ matrix.name }}.bin

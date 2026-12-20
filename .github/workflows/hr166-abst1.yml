@@ -1,0 +1,42 @@
+name: HR166 abst1 discriminator dry-run doc392
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: abst_9211, seed: 9211}
+          - {name: abst_9202, seed: 9202}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train T5 holdcarry3 + abst eval
+        run: |
+          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --holdcarry 3 --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --abstpatch --abstmode full --abstn 60 > ${{ matrix.name }}-abstfull.json || echo ABSTFULL-FAIL
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --abstpatch --abstmode dir --abstn 60 > ${{ matrix.name }}-abstdir.json || echo ABSTDIR-FAIL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-abst1-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}.json
+            ${{ matrix.name }}-abstfull.json
+            ${{ matrix.name }}-abstdir.json
+            ${{ matrix.name }}.bin
+          if-no-files-found: warn

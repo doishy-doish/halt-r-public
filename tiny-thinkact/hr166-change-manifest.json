@@ -893,6 +893,31 @@
       "newSha256": "efe5a2850cf9f5a7a9ae4345f76bb3885ae596ef138c4bdbbc0cae75de7eb5bf",
       "status": "rolled",
       "baseRolled": "2026-12-20 after suites v26qk PASSx2 + succab ndiff0x5 vs 1b2b6815 prepool"
+    },
+    {
+      "id": "doc392-abstpatch",
+      "date": "2026-12-20",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Eval-only --abstpatch discriminator on v5 efe5a285: block0->block1 activation patch hook in blocksForwardG (l==0, rows>=--abstlo), modes full/dir(+random control), lockstep donor/recipient minimal-pair generation on held-out chain>=3, scored positions s>=3k. ABST_ON default 0: train path untouched, flag-off bit-exact by construction (succab gate). No param/RNG/data changes.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults (succab ndiff0 gate)",
+      "evidencePlan": "suites v27abst PASSx2 + succab ndiff0 vs v5 prepool; roll both lanes only on gate pass",
+      "reversal": "restage v5 efe5a285 trainer (hr166-c-train-holdqk.c) to tiny-thinkact/ both lanes",
+      "newSha256": "fda3b7787e29e25be6609b858233718f4c44c8f0b13c4b53e29d72b49c30c6bf",
+      "status": "staged-gate-pending"
     }
   ]
 }

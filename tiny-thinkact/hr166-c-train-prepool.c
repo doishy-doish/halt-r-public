@@ -50,6 +50,8 @@ static inline double posWeight(int tok){ return (tok>=2&&tok<=11)?WDIGIT:1.0; }
 
 // ---- doc187 run-all flags (defaults = predecessor path bit-exact) ----
 static int LOOPK=1; static double LOOPA_CUR=1.0; static int LOOP_HOM=600;
+static int ABST_ON=0; static const double* ABST_DONOR=NULL; static int ABST_LO=0; static int ABST_MODE=0; static double* ABST_U=NULL; // doc392 abst eval patch (default off: bit-exact)
+static int HOLDBN=0; static int TRAJFRESH=0; // doc396 clarify: --holdborrow N (default 0), --trajfresh fresh60 marks/500 (default off)
 static void loopWeights(int K,double*w){ if(K==2){w[0]=0.4;w[1]=0.6;} else if(K==3){w[0]=0.2;w[1]=0.3;w[2]=0.5;} else if(K==4){w[0]=0.1;w[1]=0.2;w[2]=0.3;w[3]=0.4;} else { int i; for(i=0;i<K;i++) w[i]=1.0/K; } }
 static double MTPBETA=0.0, IMTPBETA=0.0;
 static double *W2G=NULL; static const int NPARAM2=832;
@@ -120,9 +122,10 @@ static int CLAMPB=-1, CLAMPU=-1; // doc294 clampunit (eval-mode; default off) //
 static double CARRYBOOST=0.0; // doc226 B2: long-carry oversampling probability (--carryboost, default 0 bit-exact)
 
 static int carryChainLen(int a,int b){ int carry=0,run=0,best=0; while(a>0||b>0){ int sm=(a%10)+(b%10)+carry; carry=(sm>=10)?1:0; run=carry?run+1:0; if(run>best)best=run; a/=10; b/=10; } return best; }
+static int borrowChainLen(int a,int b){ int br=0,run=0,best=0; while(a>0||b>0){ int t=(a%10)-(b%10)-br; br=(t<0)?1:0; run=br?run+1:0; if(run>best)best=run; a/=10; b/=10; } return best; } // doc396 holdborrow mirror
 static void drawAllT(Rng*rng,const char*arm,Item*it){
   if(strcmp(arm,"T5")==0){ int Wd = W6DRAW ? 4+(int)(rng_next(rng)*3.0) : (rng_next(rng)<0.5?5:4); int hi=1; for(int k=0;k<Wd;k++) hi*=10; int a=(int)floor(rng_next(rng)*hi), b=(int)floor(rng_next(rng)*hi); int hg=0; while(HOLDN>0 && hg<12 && carryChainLen(a,b)>=HOLDN){ a=(int)floor(rng_next(rng)*hi); b=(int)floor(rng_next(rng)*hi); hg++; } snprintf(it->prompt,sizeof(it->prompt),"%0*d+%0*d=",Wd,a,Wd,b); encBin(arm,a,b,Wd,it->target); return; } // doc241 B6/T5 single-task
-  if(strcmp(arm,"S1")==0||strcmp(arm,"S2")==0||strcmp(arm,"S3")==0){ int Wd = W6DRAW ? 4+(int)(rng_next(rng)*3.0) : (rng_next(rng)<0.5?5:4); int hi=1; for(int k=0;k<Wd;k++) hi*=10; int a=(int)floor(rng_next(rng)*hi), b=(int)floor(rng_next(rng)*hi); if(b>a){ int t=a; a=b; b=t; } snprintf(it->prompt,sizeof(it->prompt),"%0*d+%0*d=",Wd,a,Wd,b); encSubArm(arm,a,b,Wd,it->target); return; } // doc248 S1 / doc277 S2 / doc312 S3 single-task: '+' bytes, subtraction semantics
+  if(strcmp(arm,"S1")==0||strcmp(arm,"S2")==0||strcmp(arm,"S3")==0){ int Wd = W6DRAW ? 4+(int)(rng_next(rng)*3.0) : (rng_next(rng)<0.5?5:4); int hi=1; for(int k=0;k<Wd;k++) hi*=10; int a=(int)floor(rng_next(rng)*hi), b=(int)floor(rng_next(rng)*hi); if(b>a){ int t=a; a=b; b=t; } int hg=0; while(HOLDBN>0&&hg<12&&borrowChainLen(a,b)>=HOLDBN){ a=(int)floor(rng_next(rng)*hi); b=(int)floor(rng_next(rng)*hi); if(b>a){ int t=a; a=b; b=t; } hg++; } snprintf(it->prompt,sizeof(it->prompt),"%0*d+%0*d=",Wd,a,Wd,b); encSubArm(arm,a,b,Wd,it->target); return; } // doc248 S1 / doc277 S2 / doc312 S3 single-task: '+' bytes, subtraction semantics
   if(arm[0]=='M'){ int hi=pow10i(OPW); int a=(int)floor(rng_next(rng)*hi), b=(int)floor(rng_next(rng)*hi); snprintf(it->prompt,sizeof(it->prompt),"%0*d*%0*d=",OPW,a,OPW,b); encMul(arm,a,b,it->target); return; } // doc312 opwidth
   double u=rng_next(rng);
   if(u<0.3){
@@ -609,6 +612,13 @@ static double* blocksForwardG(const double*W,double*x_in,LayerCache*lc,const dou
     for(int i=0;i<S*E;i++) xn2[i]=c->x1[i]+mlpout[i];
     free(mlpout);
     c->xOut=xn2; x=xn2;
+    if(ABST_ON&&l==0&&ABST_DONOR){ // doc392: eval-only block0->block1 activation patch (flag-off bit-exact)
+      for(int p=ABST_LO;p<S;p++){
+        double *row=x+p*E; const double *drow=ABST_DONOR+p*E;
+        if(ABST_MODE==0){ for(int i=0;i<E;i++) row[i]=drow[i]; }
+        else { double dd=0,rd=0; for(int i=0;i<E;i++){ dd+=drow[i]*ABST_U[i]; rd+=row[i]*ABST_U[i]; } double df=dd-rd; for(int i=0;i<E;i++) row[i]+=df*ABST_U[i]; }
+      }
+    }
   }
   return x;
 }
@@ -1604,6 +1614,130 @@ static const char* getArg(int argc,char**argv,const char*name,const char*def){
   return def;
 }
 static int hasArg(int argc,char**argv,const char*name){ for(int i=0;i<argc;i++) if(strcmp(argv[i],name)==0) return 1; return 0; }
+// ---- doc392 abst discriminator (eval-only): minimal-pair block0 activation patch, T5 ----
+// Pairs: columns>=k shared (digit pairs 5..9 -> carry propagates, chain>=3 by construction check);
+// lower columns force carry-in(k)=0 (it0, sums<=6) vs 1 (it1, 9+9). Sham itS: carry0, different lower digits.
+static void abstMakePair(Rng*rng,int Wd,int k,Item*it0,Item*it1,Item*itSh){
+  int da0[8]={0},db0[8]={0},da1[8]={0},db1[8]={0},das[8]={0},dbs[8]={0};
+  for(int j=k;j<Wd;j++){ int x=5+(int)(rng_next(rng)*5.0); int y=5+(int)(rng_next(rng)*5.0); da0[j]=da1[j]=das[j]=x; db0[j]=db1[j]=dbs[j]=y; }
+  for(int j=0;j<k;j++){
+    da0[j]=(int)(rng_next(rng)*4.0); db0[j]=(int)(rng_next(rng)*4.0);
+    da1[j]=9; db1[j]=9;
+    das[j]=1+(int)(rng_next(rng)*3.0); dbs[j]=1+(int)(rng_next(rng)*3.0);
+  }
+  int a0=0,b0=0,a1=0,b1=0,as=0,bs=0,p=1;
+  for(int j=0;j<Wd;j++){ a0+=da0[j]*p; b0+=db0[j]*p; a1+=da1[j]*p; b1+=db1[j]*p; as+=das[j]*p; bs+=dbs[j]*p; p*=10; }
+  snprintf(it0->prompt,sizeof(it0->prompt),"%0*d+%0*d=",Wd,a0,Wd,b0); encBin("T5",a0,b0,Wd,it0->target);
+  snprintf(it1->prompt,sizeof(it1->prompt),"%0*d+%0*d=",Wd,a1,Wd,b1); encBin("T5",a1,b1,Wd,it1->target);
+  snprintf(itSh->prompt,sizeof(itSh->prompt),"%0*d+%0*d=",Wd,as,Wd,bs); encBin("T5",as,bs,Wd,itSh->target);
+}
+static double* abstLc0(const double*W,const char*prompt){
+  int ids[512],S=0; for(int i=0;prompt[i];i++) ids[S++]=tok_of_char(prompt[i]);
+  double *tca,*tsa; trigBuildG(ids,S,&tca,&tsa);
+  double *x0=embedG(W,ids,S);
+  PassCache pc; memset(&pc,0,sizeof(pc)); forwardPassG(W,x0,&pc,tca,tsa,S);
+  double *out=dalloc((size_t)S*E); memcpy(out,pc.lc[0].xOut,(size_t)S*E*sizeof(double));
+  freePassG(&pc); free(x0); free(tca); free(tsa); return out;
+}
+static void abstCalibU(const double*W,int lo,double*uOut){ // dir from disjoint-seed calibration pairs, frozen before scored pairs
+  memset(uOut,0,(size_t)E*sizeof(double));
+  Rng rng={555001};
+  for(int it=0;it<40;it++){
+    int Wd=(it%2?5:4); int span=Wd-2; if(span<1) span=1;
+    int k=1+(int)(rng_next(&rng)*(double)span); if(k>Wd-1) k=Wd-1;
+    Item i0,i1,iS; abstMakePair(&rng,Wd,k,&i0,&i1,&iS);
+    double *r0=abstLc0(W,i0.prompt); double *r1=abstLc0(W,i1.prompt); int S=(int)strlen(i0.prompt);
+    for(int p=lo;p<S;p++) for(int i=0;i<E;i++) uOut[i]+=r1[p*E+i]-r0[p*E+i];
+    free(r0); free(r1);
+  }
+  double nrm=0; for(int i=0;i<E;i++) nrm+=uOut[i]*uOut[i]; nrm=sqrt(nrm);
+  if(nrm>0) for(int i=0;i<E;i++) uOut[i]/=nrm;
+}
+static void abstGen(const double*W,const Item*recip,const Item*donor,int mode,double*uVec,int lo,char*gen){
+  int ids[512],dids[512]; int S=0;
+  for(int i=0;recip->prompt[i];i++) ids[S++]=tok_of_char(recip->prompt[i]);
+  int tl=(int)strlen(recip->target);
+  double *lg=dalloc((size_t)512*V);
+  for(int s=0;s<tl;s++){
+    if(donor){
+      int Sd=0; for(int i=0;donor->prompt[i];i++) dids[Sd++]=tok_of_char(donor->prompt[i]);
+      for(int i=0;i<s;i++) dids[Sd++]=tok_of_char(gen[i]); // lockstep: donor prefix = recip generated so far
+      double *tca,*tsa; trigBuildG(dids,Sd,&tca,&tsa);
+      double *x0d=embedG(W,dids,Sd);
+      PassCache pcD; memset(&pcD,0,sizeof(pcD)); forwardPassG(W,x0d,&pcD,tca,tsa,Sd);
+      ABST_DONOR=pcD.lc[0].xOut; ABST_U=uVec; ABST_MODE=mode; ABST_LO=lo; ABST_ON=1;
+      double *tca2,*tsa2; trigBuildG(ids,S,&tca2,&tsa2);
+      double *x0=embedG(W,ids,S);
+      PassCache pcR; memset(&pcR,0,sizeof(pcR)); forwardPassG(W,x0,&pcR,tca2,tsa2,S);
+      ABST_ON=0; ABST_DONOR=NULL;
+      memcpy(lg,pcR.logits,(size_t)S*V*sizeof(double));
+      freePassG(&pcR); free(x0); free(tca2); free(tsa2);
+      freePassG(&pcD); free(x0d); free(tca); free(tsa);
+    } else {
+      forwardDeliverG(W,ids,S,lg);
+    }
+    int row=(S-1)*V,best=0; double bv=lg[row];
+    for(int t=1;t<V;t++) if(lg[row+t]>bv){ bv=lg[row+t]; best=t; }
+    gen[s]=VOCAB_STR[best]; ids[S++]=best;
+  }
+  gen[tl]=0; free(lg);
+}
+static void abstScoreR(const char*recipT,const char*donorT,const char*gen,int lo,int hi,long*nSc,long*nFD,long*nFO){ // doc396 v2: scored positions in [lo,hi)
+  int tl=(int)strlen(recipT); if(hi>tl) hi=tl;
+  for(int s=lo;s<hi;s++){
+    if(recipT[s]==donorT[s]) continue;
+    (*nSc)++;
+    if(gen[s]==donorT[s]) (*nFD)++;
+    else if(gen[s]!=recipT[s]) (*nFO)++;
+  }
+}
+static void abstRun(const double*W,int argc,char**argv){
+  const char*modeS=getArg(argc,argv,"--abstmode","full");
+  int mode=strcmp(modeS,"dir")==0?1:0;
+  int lo=atoi(getArg(argc,argv,"--abstlo","0"));
+  int nPairs=atoi(getArg(argc,argv,"--abstn","60"));
+  int seed=atoi(getArg(argc,argv,"--abstseed","99173"));
+  int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0;
+  double *uVec=NULL,*uRand=NULL;
+  if(mode==1){
+    uVec=dalloc(E); abstCalibU(W,lo,uVec);
+    uRand=dalloc(E); Rng rr={(uint32_t)(seed+777)}; double nrm=0;
+    for(int i=0;i<E;i++){ uRand[i]=redoGauss(&rr); nrm+=uRand[i]*uRand[i]; }
+    nrm=sqrt(nrm); if(nrm>0) for(int i=0;i<E;i++) uRand[i]/=nrm;
+  }
+  Rng rng={(uint32_t)seed};
+  long scT=0,fdT=0,foT=0,scF=0,fdF=0,foF=0; // doc396 v2: trace/final split per condition
+  long rScT=0,rFdT=0,rFoT=0,rScF=0,rFdF=0,rFoF=0;
+  long sScT=0,sFdT=0,sFoT=0,sScF=0,sFdF=0,sFoF=0;
+  long rdScT=0,rdFdT=0,rdFoT=0,rdScF=0,rdFdF=0,rdFoF=0;
+  int plainR=0,plainD=0,done=0,att=0;
+  char gR[512],gD[512],gP[512],gRec[512],gS[512],gRand[512];
+  while(done<nPairs&&att<nPairs*30){
+    att++;
+    int Wd=(rng_next(&rng)<0.5?4:5);
+    int kmax=Wd-3; if(kmax<1) continue;
+    int k=1+(int)(rng_next(&rng)*(double)kmax);
+    Item it0,it1,itS; abstMakePair(&rng,Wd,k,&it0,&it1,&itS);
+    int a0=0,b0=0,a1=0,b1=0; if(sscanf(it0.prompt,"%d+%d=",&a0,&b0)!=2) continue; if(sscanf(it1.prompt,"%d+%d=",&a1,&b1)!=2) continue;
+    if(carryChainLen(a0,b0)<3||carryChainLen(a1,b1)<3) continue;
+    done++;
+    abstGen(W,&it0,NULL,0,NULL,0,gR);
+    abstGen(W,&it1,NULL,0,NULL,0,gD);
+    if(strcmp(gR,it0.target)==0) plainR++;
+    if(strcmp(gD,it1.target)==0) plainD++;
+    abstGen(W,&it0,&it1,mode,uVec,lo,gP);
+    abstGen(W,&it1,&it0,mode,uVec,lo,gRec);
+    abstGen(W,&it0,&itS,mode,uVec,lo,gS);
+    { int tl2=(int)strlen(it0.target); int tLo=3*k,tHi=3*Wd-1,fLo=3*Wd; // doc396 v2 trace [3k,3Wd-1) final [3Wd,tl)
+      abstScoreR(it0.target,it1.target,gP,tLo,tHi,&scT,&fdT,&foT); abstScoreR(it0.target,it1.target,gP,fLo,tl2,&scF,&fdF,&foF);
+      abstScoreR(it1.target,it0.target,gRec,tLo,tHi,&rScT,&rFdT,&rFoT); abstScoreR(it1.target,it0.target,gRec,fLo,tl2,&rScF,&rFdF,&rFoF);
+      abstScoreR(it0.target,itS.target,gS,tLo,tHi,&sScT,&sFdT,&sFoT); abstScoreR(it0.target,itS.target,gS,fLo,tl2,&sScF,&sFdF,&sFoF);
+      if(mode==1){ abstGen(W,&it0,&it1,1,uRand,lo,gRand); abstScoreR(it0.target,it1.target,gRand,tLo,tHi,&rdScT,&rdFdT,&rdFoT); abstScoreR(it0.target,it1.target,gRand,fLo,tl2,&rdScF,&rdFdF,&rdFoF); }
+    }
+  }
+  printf(",\"abst\":{\"mode\":\"%s\",\"nPairs\":%d,\"attempts\":%d,\"scored\":%ld,\"flipDonor\":%ld,\"flipOther\":%ld,\"traceScored\":%ld,\"flipDonorTrace\":%ld,\"flipOtherTrace\":%ld,\"flipDonorFinal\":%ld,\"flipOtherFinal\":%ld,\"recipTraceScored\":%ld,\"recipFlipDonorTrace\":%ld,\"recipFlipDonorFinal\":%ld,\"shamTraceScored\":%ld,\"shamFlipDonorTrace\":%ld,\"shamFlipDonorFinal\":%ld,\"shamFlipOtherTrace\":%ld,\"randFlipDonorTrace\":%ld,\"randFlipDonorFinal\":%ld,\"plainRecipExact\":%d,\"plainDonorExact\":%d,\"lo\":%d}",modeS,done,att,scT+scF,fdT+fdF,foT+foF,scT,fdT,foT,fdF,foF,rScT,rFdT,rFdF,sScT,sFdT,sFdF,sFoT,rdFdT,rdFdF,plainR,plainD,lo);
+  LOOPK=savedK; free(uVec); free(uRand);
+}
 static int eval_main(int argc,char**argv){
   const char*binPath = argc>1?argv[1]:"";
   LOOPK=atoi(getArg(argc,argv,"--loop","1"));
@@ -1638,6 +1772,18 @@ static int eval_main(int argc,char**argv){
     }
     printf("}");
   }
+  if(hasArg(argc,argv,"--evalborrow")){ // doc396: borrow-chain buckets (S arms), mirror --evalcarry
+    printf(",\"borrowBuckets\":{");
+    for(int Wd=4;Wd<=5;Wd++){
+      Item *set=malloc(sizeof(Item)*60); armSetBin(arm,Wd,60,2026,set);
+      int corrB[4]={0,0,0,0}, totB[4]={0,0,0,0};
+      for(int i=0;i<60;i++){ int a=0,b=0; if(sscanf(set[i].prompt,"%d+%d=",&a,&b)!=2) continue; int L=borrowChainLen(a,b); if(L>3)L=3; totB[L]++; corrB[L]+=exactEval(W,&set[i],1); }
+      printf("%s\"W%d\":{\"0\":[%d,%d],\"1\":[%d,%d],\"2\":[%d,%d],\"3+\":[%d,%d]}",Wd==4?"":",",Wd,corrB[0],totB[0],corrB[1],totB[1],corrB[2],totB[2],corrB[3],totB[3]);
+      free(set);
+    }
+    printf("}");
+  }
+  if(hasArg(argc,argv,"--abstpatch")){ abstRun(W,argc,argv); } // doc392 abst discriminator eval
   if(hasArg(argc,argv,"--evaltern")){
     Item *tset=malloc(sizeof(Item)*60); armSetTern(arm,60,2026,tset);
     int tc=exactEval(W,tset,60); free(tset);
@@ -1804,6 +1950,7 @@ static int train_main(int argc,char**argv){
   CLIPMULT=atof(getArg(argc,argv,"--cliprow","0")); if(CLIPMULT<0){ printf("bad --cliprow\n"); return 1; } // doc368
   W6DRAW=hasArg(argc,argv,"--w6")?1:0; // doc376 loop3 w6 draws
   HOLDN=atoi(getArg(argc,argv,"--holdcarry","0")); if(HOLDN<0||HOLDN>9){ printf("bad --holdcarry\n"); return 1; } // doc379 loop4
+  HOLDBN=atoi(getArg(argc,argv,"--holdborrow","0")); if(HOLDBN<0||HOLDBN>9){ printf("bad --holdborrow\n"); return 1; } TRAJFRESH=hasArg(argc,argv,"--trajfresh")?1:0; // doc396 clarify
   if(!(WDVAL>=0)){ printf("bad --wd\n"); return 1; }
   CARRYBOOST=atof(getArg(argc,argv,"--carryboost","0"));
   if(!(CARRYBOOST>=0 && CARRYBOOST<=1)){ printf("bad --carryboost\n"); return 1; }
@@ -1943,7 +2090,12 @@ static int train_main(int argc,char**argv){
     if(isMark){
       armSetBin(arm,4,30,4242,set44); armSetBin(arm,5,30,4242,set55);
       int a=exactEval(W,set44,30), b55=exactEval(W,set55,30);
-      trajLen+=snprintf(trajBuf+trajLen,sizeof(trajBuf)-trajLen,",{\"step\":%d,\"ownBin44_30\":%d,\"ownBin55_30\":%d}",step,a,b55);
+      if(TRAJFRESH&&step%500==0){ // doc396: fresh60 marks every 500 steps (endpoint repair; default off)
+        static Item* fs60=NULL; if(!fs60) fs60=malloc(sizeof(Item)*60);
+        armSetBin(arm,4,60,2026,fs60);
+        int ff=exactEval(W,fs60,60);
+        trajLen+=snprintf(trajBuf+trajLen,sizeof(trajBuf)-trajLen,",{\"step\":%d,\"ownBin44_30\":%d,\"ownBin55_30\":%d,\"ownBin44fresh60\":%d}",step,a,b55,ff);
+      } else trajLen+=snprintf(trajBuf+trajLen,sizeof(trajBuf)-trajLen,",{\"step\":%d,\"ownBin44_30\":%d,\"ownBin55_30\":%d}",step,a,b55);
       printf("mark snap step=%d own44=%d own55=%d\n",step,a,b55); fflush(stdout);
     }
   }
@@ -1972,6 +2124,7 @@ static int train_main(int argc,char**argv){
     char suf226[1600]; suf226[0]=0; // doc252 enlarged for gradTrace/redo suffixes if(WDVAL>0) snprintf(suf226,sizeof(suf226),",\"wd\":%g",WDVAL); if(CARRYBOOST>0) snprintf(suf226+strlen(suf226),sizeof(suf226)-strlen(suf226),",\"carryBoost\":%g",CARRYBOOST); if(CARRYBETA>0) snprintf(suf226+strlen(suf226),sizeof(suf226)-strlen(suf226),",\"carryBeta\":%g",CARRYBETA);     if(CLIPMULT>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"cliprow\":%g,\"clipThr\":%g",CLIPMULT,CLIPTHR); } // doc368 (own line: base wd/carry clauses above sit after // and never emit)
     if(W6DRAW>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"w6draw\":1"); } // doc376 (live line; suf226 wd/carry/cliprow clauses above sit in //-comment)
     if(HOLDN>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"holdcarry\":%d",HOLDN); } // doc379
+    if(HOLDBN>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"holdborrow\":%d",HOLDBN); } // doc396
     if(GRADLOG){ int L=strlen(suf226); L+=snprintf(suf226+L,sizeof(suf226)-L,",\"gradTrace100\":["); for(int i=0;i<nGrad;i++) L+=snprintf(suf226+L,sizeof(suf226)-L,"%s%.4f",i?",":"",gradTrace[i]); snprintf(suf226+L,sizeof(suf226)-L,"]"); }
     if(REDOEVERY>0){ int L=strlen(suf226); snprintf(suf226+L,sizeof(suf226)-L,",\"redo\":{\"tau\":%g,\"every\":%d,\"events\":%d,\"recycled\":%d}",REDOTAU,REDOEVERY,redoEvents,redoRecycled); }
     fprintf(rf,"}},\"ledger\":{\"trainableParams\":%d,\"dtype\":\"float64\",\"streams\":\"JS-LCG\",\"polar\":\"jacobi-rank-truncated\",\"impl\":\"hr166-c\",\"loopK\":%d,\"loopA\":%.3f,\"mtpBeta\":%g,\"imtpBeta\":%g,\"teachMode\":%d,\"teachAlpha\":%g,\"procBytes\":%lld%s}}",

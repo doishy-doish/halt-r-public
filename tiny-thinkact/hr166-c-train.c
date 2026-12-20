@@ -232,18 +232,6 @@ static int exactOnSet(const double*W,Item*set,int n);
 static int exactOnSetAns(const double*W,Item*set,int n); // doc241 B6 fwd (def after exactOnSet)
 static double tfOnSet(const double*W,Item*set,int n);
 static double *dalloc(size_t n){ double*p=(double*)calloc(n?n:1,sizeof(double)); if(!p){fprintf(stderr,"OOM\n"); exit(2);} return p; }
-// doc342 lossless speed rung1: thread-local arena scratch (role-separated, grows on demand).
-// Every arena buffer below is fully overwritten before read at each use site (BC/VC init, mom loop, O zeroed in polar, U loop, T transpose loop, P zeroed in polar) => bit-identical math, no calloc-zero or malloc/free churn.
-static _Thread_local double *ARB=NULL,*ARV=NULL,*ARMm=NULL,*ARO=NULL,*ARO2=NULL,*ARU=NULL,*ART=NULL,*ARP=NULL;
-static _Thread_local size_t CAPB=0,CAPV=0,CAPM=0,CAPO=0,CAPU=0,CAPT=0,CAPP=0;
-static double* arenaGrow(double**p,size_t*cap,size_t n){ if(n>*cap){ size_t nc=n*2+1024; double*np=(double*)realloc(*p,nc*sizeof(double)); if(!np){fprintf(stderr,"OOM\n"); exit(2);} *p=np; *cap=nc; } return *p; }
-static double* arenaBC(size_t n){ return arenaGrow(&ARB,&CAPB,n); }
-static double* arenaVC(size_t n){ return arenaGrow(&ARV,&CAPV,n); }
-static double* arenaM(size_t n){ return arenaGrow(&ARMm,&CAPM,n); }
-static double* arenaO(size_t n){ return arenaGrow(&ARO,&CAPO,n); }
-static double* arenaU(size_t n){ return arenaGrow(&ARU,&CAPU,n); }
-static double* arenaT(size_t n){ return arenaGrow(&ART,&CAPT,n); }
-static double* arenaP(size_t n){ return arenaGrow(&ARP,&CAPP,n); }
 static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){
   fc->S=S;
   fc->tca=dalloc((size_t)S*16); fc->tsa=dalloc((size_t)S*16); // doc175: hoist cos/sin (fwd Hx + bwd Hx recomputation -> once per (p,j); same eff expression, bit-identical)
@@ -1006,7 +994,7 @@ static void polarCubic(const double*Xin,int rows0,int cols0,double*out){
 // One-sided Jacobi orthogonalization on the tall orientation, then P = sum_{sigma_j > smax*1e-12} u_j v_j^T.
 static void polarJacobiTall(const double*Xin,int m,int n,double*out){
   // Column-major work copies BC (n cols x m) and VC (n cols x n): contiguous dots/rotations.
-  double *BC=arenaBC((size_t)m*n), *VC=arenaVC((size_t)n*n);
+  double *BC=dalloc((size_t)m*n), *VC=dalloc((size_t)n*n);
   for(int j=0;j<n;j++){ for(int i=0;i<m;i++) BC[j*m+i]=Xin[i*n+j]; }
   for(int i=0;i<n*n;i++) VC[i]=0; for(int j=0;j<n;j++) VC[j*n+j]=1.0;
   for(int sweep=0;sweep<20;sweep++){
@@ -1041,7 +1029,7 @@ static void polarJacobiTall(const double*Xin,int m,int n,double*out){
       for(int i=0;i<m;i++){ double u=b[i]*inv; if(u==0) continue; double* restrict o=out+i*n; for(int k=0;k<n;k++) o[k]+=u*v[k]; }
     }
   }
-  /* doc342 arena: no free */
+  free(BC); free(VC);
 }
 // Warm-started Jacobi polar (doc171 v9): previous step's V per Normuon matrix is cached;
 // init BC=A*Vprev, VC=Vprev, sweep to the SAME tolerances => same converged truncated object
@@ -1051,7 +1039,7 @@ static double *VCACHE[16];
 static int VCINIT[16];
 static int COLDPOLAR=1; // doc172: DEFAULT COLD (warm V-cache poisoned stag recovery: 0/11 arms warm vs recovery cold, wall-equal). --warmpolar opts back in.
 static void polarJacobiTallWarm(const double*Xin,int m,int n,double*out,double*Vcache,int useWarm){
-  double *BC=arenaBC((size_t)m*n), *VC=arenaVC((size_t)n*n);
+  double *BC=dalloc((size_t)m*n), *VC=dalloc((size_t)n*n);
   if(useWarm && Vcache){
     for(int j=0;j<n;j++) for(int i=0;i<m;i++){ double s=0; for(int k=0;k<n;k++) s+=Xin[i*n+k]*Vcache[k*n+j]; BC[j*m+i]=s; }
     memcpy(VC,Vcache,(size_t)n*n*sizeof(double));
@@ -1092,7 +1080,7 @@ static void polarJacobiTallWarm(const double*Xin,int m,int n,double*out,double*V
       for(int i=0;i<m;i++){ double u=b[i]*inv; if(u==0) continue; double* restrict o=out+i*n; for(int k=0;k<n;k++) o[k]+=u*v[k]; }
     }
   }
-  /* doc342 arena: no free */
+  free(BC); free(VC);
 }
 // ---- derived spectral filter (doc187 rung4 fits, HR194): polar gains 1 -> phi(sigma)=sigma/(a*sigma^b+mu) per matrix (specIdx-keyed, measured on grad blocks mega9201 batch16). Downstream NorMuon row-norm + RMS rescale unchanged (absolute scale cancels). Cold Jacobi only.
 static int FILTMODE=0;
@@ -1114,7 +1102,7 @@ static void filtFit(int specIdx,double*fa,double*fb,double*fmu){
   }
 }
 static void filtJacobiTall(const double*Xin,int m,int n,double*out,double fa,double fb,double fmu){
-  double *BC=arenaBC((size_t)m*n), *VC=arenaVC((size_t)n*n);
+  double *BC=dalloc((size_t)m*n), *VC=dalloc((size_t)n*n);
   for(int j=0;j<n;j++){ for(int i=0;i<m;i++) BC[j*m+i]=Xin[i*n+j]; }
   for(int i=0;i<n*n;i++) VC[i]=0; for(int j=0;j<n;j++) VC[j*n+j]=1.0;
   for(int sweep=0;sweep<20;sweep++){
@@ -1152,32 +1140,32 @@ static void filtJacobiTall(const double*Xin,int m,int n,double*out,double fa,dou
       for(int i=0;i<m;i++){ double u=b[i]*cf; if(u==0) continue; double* restrict o=out+i*n; for(int k=0;k<n;k++) o[k]+=u*v[k]; }
     }
   }
-  /* doc342 arena: no free */
+  free(BC); free(VC);
 }
 static void filtJacobi(const double*Xin,int rows0,int cols0,double*out,double fa,double fb,double fmu){
   if(rows0>=cols0){ filtJacobiTall(Xin,rows0,cols0,out,fa,fb,fmu); return; }
-  double *T=arenaT((size_t)rows0*cols0), *P=arenaP((size_t)rows0*cols0);
+  double *T=dalloc((size_t)rows0*cols0), *P=dalloc((size_t)rows0*cols0);
   for(int i=0;i<rows0;i++) for(int j=0;j<cols0;j++) T[j*rows0+i]=Xin[i*cols0+j];
   filtJacobiTall(T,cols0,rows0,P,fa,fb,fmu);
   for(int i=0;i<rows0;i++) for(int j=0;j<cols0;j++) out[i*cols0+j]=P[j*rows0+i];
-  /* doc342 arena: no free */
+  free(T); free(P);
 }
 static void polarWarm(int mi,const double*Xin,int rows0,int cols0,double*out){
   double *Vc=VCACHE[mi]; int useWarm=COLDPOLAR?0:VCINIT[mi];
   if(rows0>=cols0){ polarJacobiTallWarm(Xin,rows0,cols0,out,Vc,useWarm); VCINIT[mi]=1; return; }
-  double *T=arenaT((size_t)rows0*cols0), *P=arenaP((size_t)rows0*cols0);
+  double *T=dalloc((size_t)rows0*cols0), *P=dalloc((size_t)rows0*cols0);
   for(int i=0;i<rows0;i++) for(int j=0;j<cols0;j++) T[j*rows0+i]=Xin[i*cols0+j];
   polarJacobiTallWarm(T,cols0,rows0,P,Vc,useWarm); VCINIT[mi]=1;
   for(int i=0;i<rows0;i++) for(int j=0;j<cols0;j++) out[i*cols0+j]=P[j*rows0+i];
-  /* doc342 arena: no free */
+  free(T); free(P);
 }
 static void polarJacobi(const double*Xin,int rows0,int cols0,double*out){
   if(rows0>=cols0){ polarJacobiTall(Xin,rows0,cols0,out); return; }
-  double *T=arenaT((size_t)rows0*cols0), *P=arenaP((size_t)rows0*cols0);
+  double *T=dalloc((size_t)rows0*cols0), *P=dalloc((size_t)rows0*cols0);
   for(int i=0;i<rows0;i++) for(int j=0;j<cols0;j++) T[j*rows0+i]=Xin[i*cols0+j];
   polarJacobiTall(T,cols0,rows0,P);
   for(int i=0;i<rows0;i++) for(int j=0;j<cols0;j++) out[i*cols0+j]=P[j*rows0+i];
-  /* doc342 arena: no free */
+  free(T); free(P);
 }
 
 // ---- optimizer state ----
@@ -1231,18 +1219,18 @@ static void normonStep(const double*g,int step,double lr,double*W){
   adamNonHidden(g,step,lr,W);
   double bc=1.0-pow(0.95,step);
   double _tpn=nowSec();
-#pragma omp parallel for schedule(dynamic,1) /* doc342b: arena-only, dynamic restored (static schedule slowed polar in rung1) */
+#pragma omp parallel for schedule(dynamic,1)
   for(int mi=0;mi<NMATS;mi++){
     Mat *mt=&MATS[mi]; int nE=mt->rows*mt->cols;
-    double *mom=arenaM((size_t)nE);
+    double *mom=dalloc(nE);
     for(int k=0;k<nE;k++){ int ix=mt->off+k; BUFs[ix]=0.95*BUFs[ix]+g[ix]; mom[k]=g[ix]+0.95*BUFs[ix]; }
-    double *O=arenaO((size_t)nE);
+    double *O=dalloc(nE);
     if(FILTMODE){ double fa,fb,fmu; filtFit(mt->specIdx,&fa,&fb,&fmu); filtJacobi(mom,mt->rows,mt->cols,O,fa,fb,fmu); }
     else polarWarm(mi,mom,mt->rows,mt->cols,O);
-    /* doc342 arena: no free */
+    free(mom);
     double *vr=VROW[mi];
     for(int i=0;i<mt->rows;i++){ double s=0; for(int j=0;j<mt->cols;j++){ double v=O[i*mt->cols+j]; s+=v*v; } vr[i]=0.95*vr[i]+0.05*(s/mt->cols); }
-    double *U=arenaU((size_t)nE);
+    double *U=dalloc(nE);
     for(int i=0;i<mt->rows;i++){ double sc=1.0/sqrt(vr[i]/bc+1e-10); for(int j=0;j<mt->cols;j++) U[i*mt->cols+j]=O[i*mt->cols+j]*sc; }
     double so=0,su=0; for(int k=0;k<nE;k++){ so+=O[k]*O[k]; su+=U[k]*U[k]; }
     double rs=sqrt((so?so:1.0)/(su?su:1.0));
@@ -1250,7 +1238,7 @@ static void normonStep(const double*g,int step,double lr,double*W){
     double scale=lr*sqrt((double)(mt->rows>mt->cols?mt->rows:mt->cols));
     for(int k=0;k<nE;k++) W[mt->off+k]-=scale*U[k];
     for(int k=0;k<nE;k++) if(WDVAL>0) W[mt->off+k]-=lr*WDVAL*W[mt->off+k];
-    /* doc342 arena: no free */
+    free(O); free(U);
   }
   PROF_POLAR+=nowSec()-_tpn;
 }

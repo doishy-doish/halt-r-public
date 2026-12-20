@@ -789,6 +789,31 @@
       "reversal": "restage e15ad110 trainer (hr166-c-train-lsd.c) to tiny-thinkact/ both lanes",
       "newSha256": "3bf6ecdbe1a97a8311da4019401b0300bbc60b8a40b3b8356d088436a21e3b97",
       "status": "staged-gate-pending"
+    },
+    {
+      "id": "doc368-cliprow",
+      "date": "2026-12-20",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "optimizer"
+      ],
+      "claimed": "Cliprow (doc336b spec, doc368 pred1 E1): --cliprow MULT (default 0=off bit-exact) per-row L2 clip over normon MATS rows after each optimizer step; threshold = MULT x median init row norm computed post-init (post-warmscale), printed at init; receipt ledger keys cliprow/clipThr emitted only when MULT>0. Tok/head specs excluded (adamNonHidden path untouched). No RNG/data/objective change at defaults.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "flag-off trajectory-bit-exact; flag-on L1 training-objective (norm-competition lever, gh-lane grokking lit 18-66x reported)",
+      "evidencePlan": "suites v23clip PASSx2 + succab ndiff0x5 flag-off vs e15ad110 prepool; then pred1 wave37-pattern: M2 cold1500 dead{9220,9223,9227,9228}+ctl{9201,9221} clip2 vs off, endpoint final.ownBin44fresh60, falsifier doc368",
+      "reversal": "restage e15ad110 trainer (hr166-c-train-lsd.c) to tiny-thinkact/ both lanes",
+      "newSha256": "f0ba017717565aa0a46d9e71a971e39cfe2d1f6237e6935d4150145b6a4f1dad",
+      "status": "staged-gate-pending"
     }
   ]
 }

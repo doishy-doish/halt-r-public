@@ -739,6 +739,31 @@
       "reversal": "restage e15ad110 trainer (hr166-c-train-lsd.c) to tiny-thinkact/ both lanes",
       "newSha256": "fccf153e49c4d8587315aa68bc810f348e3bab9448b01a5af3bd69a4254d32a7",
       "status": "staged-gate-pending"
+    },
+    {
+      "id": "doc342-fast2",
+      "date": "2026-12-20",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Lossless speed rung1 on e15ad110: thread-local role-separated arena scratch for polar BC/VC (3 sites), transpose T/P (3 sites), normonStep mom/O/U; calloc-zero + malloc/free churn removed (every arena buffer fully overwritten before read at each use site); normonStep schedule UNCHANGED dynamic,1 (rung1 static schedule slowed polarSec +3-11% in paired succab; rung1b isolates arena-only effect). No math/tolerance/RNG/data-stream changes. Rung2 deferred: data pool, partitioned accumulators.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults (succab ndiff0 gate; same -ffast-math caveat as all candidates)",
+      "evidencePlan": "suites v21fast2 PASSx2 + succab ndiff0 vs e15ad110 prepool; timing from trainSec/profile (fbSec/polarSec/optSec) vs wave37 baseline (1500-step medians polar~14.5s opt~25s), runner-variance caveat; roll only on gate pass + explicit user go",
+      "reversal": "restage e15ad110 trainer (hr166-c-train-lsd.c) to tiny-thinkact/ both lanes",
+      "newSha256": "c262cc2602579381bc25240bdbcdb57f414c07716c880232c4bfbbfa82e75aec",
+      "status": "staged-gate-pending"
     }
   ]
 }

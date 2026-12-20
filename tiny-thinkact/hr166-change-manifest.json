@@ -3,7 +3,7 @@
   "created": "2026-12-18",
   "rule": "baseShas = sha256 BEFORE the listed changes. diffAwareCheck FAILs (THEATER) if a claimed-changed file still equals its base. After a change is proven by suite PASS on both lanes, roll baseShas forward to the proven shas (new manifest version).",
   "baseShas": {
-    "hr166-c-train.c": "04411709a9c8bcf2a401e2a05b2d718062f0b24bf036f60da675409f414cc781",
+    "hr166-c-train.c": "1b2b68154004a8b3409b9815ac0294aead9ac7f07524c42fe4ebe9f9fd3a99d7",
     "hr166-c-parity.sh": "d42edc647811256046d100f07fb3cbf4b491bf8cb6b5bf18509f46ea9cea4e15",
     "hr166-cparity.yml": "477a6a0340807937ada388dc085ccfd82853007f47091a509bec8aeca8b0bf13",
     "hr166-c-compare.py": "b15414c4b06a114b53c90de15ffd4a4c84653e7d448c1b46336892802c8ba11d"
@@ -841,6 +841,32 @@
       "newSha256": "04411709a9c8bcf2a401e2a05b2d718062f0b24bf036f60da675409f414cc781",
       "status": "rolled",
       "baseRolled": "2026-12-20 after suites v24w6 PASSx2 + succab ndiff0x5 flag-off vs 4bebb1d5 prepool; loop3 L3A evidence doc378"
+    },
+    {
+      "id": "doc379-holdcarry",
+      "date": "2026-12-20",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "data"
+      ],
+      "claimed": "--holdcarry N: redraw single-pair draws while carryChainLen>=N (<=12 tries) at T5 + T-single sites; default 0 bit-exact (short-circuit, no RNG consumed when off); receipt holdcarry key live-line only when >0.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "flag-off trajectory-bit-exact (succab ndiffWords=0 x5 arms vs 04411709 prepool)",
+      "evidencePlan": "suites v25hold PASSx2 + succab ndiff0x5; loop4b T5 hold2/hold3 @10000 evalcarry bucket endpoints (doc379 prereg, preds doc380)",
+      "reversal": "restage hr166-c-train-w6.c (04411709) both lanes train+prepool",
+      "newSha256": "1b2b68154004a8b3409b9815ac0294aead9ac7f07524c42fe4ebe9f9fd3a99d7",
+      "status": "rolled",
+      "baseRolled": "2026-12-20 after suites v25hold PASSx2 + succab ndiff0x5 flag-off vs 04411709 prepool"
     }
   ]
 }

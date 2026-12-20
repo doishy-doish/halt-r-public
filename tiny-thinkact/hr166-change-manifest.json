@@ -714,6 +714,31 @@
       "newSha256": "e15ad110e49c735e1f970302847484b77e0f00756c353b8ff0f997312a7451b5",
       "status": "rolled",
       "baseRolled": "2026-12-19 after suites v20lsd PASSx2 receipt-verified (50482691011/50482764721 diffaware PASS theater0 trainer e15ad110) + succab50482789093 ndiff0x5 vs pred 744fb563 (hr312-lsdgate)"
+    },
+    {
+      "id": "doc342-fast",
+      "date": "2026-12-20",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Lossless speed rung1 on e15ad110: thread-local role-separated arena scratch for polar BC/VC (3 sites), transpose T/P (3 sites), normonStep mom/O/U; calloc-zero + malloc/free churn removed (every arena buffer fully overwritten before read at each use site); normonStep schedule(dynamic,1)->static (per-matrix independent). No math/tolerance/RNG/data-stream changes. Rung2 deferred: data pool, partitioned accumulators.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults (succab ndiff0 gate; same -ffast-math caveat as all candidates)",
+      "evidencePlan": "suites v21fast PASSx2 + succab ndiff0 vs e15ad110 prepool; timing from trainSec/profile (fbSec/polarSec/optSec) vs wave37 baseline (1500-step medians polar~14.5s opt~25s), runner-variance caveat; roll only on gate pass + explicit user go",
+      "reversal": "restage e15ad110 trainer (hr166-c-train-lsd.c) to tiny-thinkact/ both lanes",
+      "newSha256": "fccf153e49c4d8587315aa68bc810f348e3bab9448b01a5af3bd69a4254d32a7",
+      "status": "staged-gate-pending"
     }
   ]
 }

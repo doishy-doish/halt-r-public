@@ -1,0 +1,76 @@
+name: HR166 seq2 repaired endpoint doc398
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: cold_9301, kind: cold, seed: 9301}
+          - {name: cold_9302, kind: cold, seed: 9302}
+          - {name: cold_9303, kind: cold, seed: 9303}
+          - {name: cold_9304, kind: cold, seed: 9304}
+          - {name: cold_9305, kind: cold, seed: 9305}
+          - {name: cold_9306, kind: cold, seed: 9306}
+          - {name: cold_9307, kind: cold, seed: 9307}
+          - {name: cold_9308, kind: cold, seed: 9308}
+          - {name: carry_9301, kind: carry, seed: 9301}
+          - {name: carry_9302, kind: carry, seed: 9302}
+          - {name: carry_9303, kind: carry, seed: 9303}
+          - {name: carry_9304, kind: carry, seed: 9304}
+          - {name: carry_9305, kind: carry, seed: 9305}
+          - {name: carry_9306, kind: carry, seed: 9306}
+          - {name: carry_9307, kind: carry, seed: 9307}
+          - {name: carry_9308, kind: carry, seed: 9308}
+          - {name: unrel_9301, kind: unrel, seed: 9301}
+          - {name: unrel_9302, kind: unrel, seed: 9302}
+          - {name: unrel_9303, kind: unrel, seed: 9303}
+          - {name: unrel_9304, kind: unrel, seed: 9304}
+          - {name: unrel_9305, kind: unrel, seed: 9305}
+          - {name: unrel_9306, kind: unrel, seed: 9306}
+          - {name: unrel_9307, kind: unrel, seed: 9307}
+          - {name: unrel_9308, kind: unrel, seed: 9308}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Cold S3
+        if: matrix.kind == 'cold'
+        run: |
+          ./hr166c train --arm S3 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 30000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --trajfresh --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm S3 --pos stag > ${{ matrix.name }}-eval.json || echo EVAL-FAIL
+      - name: Carrywarm (T5 holdcarry3 -> S3)
+        if: matrix.kind == 'carry'
+        run: |
+          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --holdcarry 3 --bin-out ${{ matrix.name }}-stage1.bin --out ${{ matrix.name }}-stage1.json
+          ./hr166c train --arm S3 --pos stag --opt normon --lr 0.003 --init warm --warm ${{ matrix.name }}-stage1.bin --steps 30000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --trajfresh --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm S3 --pos stag > ${{ matrix.name }}-eval.json || echo EVAL-FAIL
+      - name: Unrelwarm (M2 -> S3)
+        if: matrix.kind == 'unrel'
+        run: |
+          ./hr166c train --arm M2 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --bin-out ${{ matrix.name }}-stage1.bin --out ${{ matrix.name }}-stage1.json
+          ./hr166c train --arm S3 --pos stag --opt normon --lr 0.003 --init warm --warm ${{ matrix.name }}-stage1.bin --steps 30000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --trajfresh --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm S3 --pos stag > ${{ matrix.name }}-eval.json || echo EVAL-FAIL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-seq2-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}.json
+            ${{ matrix.name }}-stage1.json
+            ${{ matrix.name }}-eval.json
+            ${{ matrix.name }}.bin
+          if-no-files-found: warn

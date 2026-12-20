@@ -1792,7 +1792,7 @@ static void cpActDump(const double*W,int argc,char**argv){ // doc401: block0 out
           for(int i=0;i<E;i++) fprintf(f,"%s%.5f",i?",":"",row[i]); fprintf(f,"]]"); }
         if(p<K-1){ double*nx=dalloc((size_t)S*E); for(int i=0;i<S*E;i++) nx[i]=pcs[p].xout[i]+x0[i]; if(CP_ON||CP_ABLATE) cpBoundApply(nx,pcs[p].xout,pcs[0].xout,S,p); xins[p+1]=nx; xin=nx; } }
       for(int p=0;p<K;p++){ freePassG(&pcs[p]); free(xins[p]); }
-      free(x0); free(tca); free(tsa);
+      free(tca); free(tsa); // x0 already freed via xins[0] in loop above (doc401 fix: was double-free)
     }
     free(set);
   }

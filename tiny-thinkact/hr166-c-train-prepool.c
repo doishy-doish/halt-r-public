@@ -1612,7 +1612,8 @@ static int eval_main(int argc,char**argv){
   for(int j=0;j<16;j++) ALPHA[j]=posIsId?0.0:1.0;
   const char*arm=getArg(argc,argv,"--arm","T1");
   if(strcmp(arm,"T5")==0) EVALANS=1; // doc241 B6/T5
-  OPW=atoi(getArg(argc,argv,"--opwidth","2")); if(OPW<1||OPW>5){ printf("bad --opwidth\n"); return 1; } // doc312
+  OPW=atoi(getArg(argc,argv,"--opwidth","2"));
+  QKNORM=hasArg(argc,argv,"--qk")?1:0; // doc382 loop5: eval honors --qk (train-only parse before; qk bins evaluated as arch-mismatch garbage) if(OPW<1||OPW>5){ printf("bad --opwidth\n"); return 1; } // doc312
   { const char*cl=getArg(argc,argv,"--clamp",""); if(cl[0]){ int cb=-1,cu=-1; if(sscanf(cl,"%d:%d",&cb,&cu)!=2||cb<0||cb>1||cu<0||cu>=170){ printf("bad --clamp B:U\n"); return 1; } CLAMPB=cb; CLAMPU=cu; } } // doc294
   double *W=dalloc(NPARAM);
   if(loadWarm(binPath,W)!=0){ printf("eval load FAIL %s\n",binPath); return 1; }

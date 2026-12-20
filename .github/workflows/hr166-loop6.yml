@@ -1,0 +1,47 @@
+name: HR166 loop6 carrybeta dose duration doc384
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: t1cb1_9201, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9201 --gradlog --carrybeta 1.0"}
+          - {name: t1cb3d30_9201, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 30000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9201 --gradlog --carrybeta 0.3"}
+          - {name: t1cb1_9202, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9202 --gradlog --carrybeta 1.0"}
+          - {name: t1cb3d30_9202, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 30000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9202 --gradlog --carrybeta 0.3"}
+          - {name: t1cb1_9206, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9206 --gradlog --carrybeta 1.0"}
+          - {name: t1cb3d30_9206, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 30000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9206 --gradlog --carrybeta 0.3"}
+          - {name: t1cb1_9207, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9207 --gradlog --carrybeta 1.0"}
+          - {name: t1cb3d30_9207, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 30000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9207 --gradlog --carrybeta 0.3"}
+          - {name: t1cb1_9208, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9208 --gradlog --carrybeta 1.0"}
+          - {name: t1cb3d30_9208, arm: T1, pos: stag, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 30000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9208 --gradlog --carrybeta 0.3"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train + eval
+        run: |
+          ./hr166c train ${{ matrix.args }} --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T1 --pos stag > ${{ matrix.name }}-eval.json || echo EVAL-FAIL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-loop6-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}.json
+            ${{ matrix.name }}-eval.json
+            ${{ matrix.name }}.bin

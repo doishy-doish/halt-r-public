@@ -50,6 +50,7 @@ static inline double posWeight(int tok){ return (tok>=2&&tok<=11)?WDIGIT:1.0; }
 
 // ---- doc187 run-all flags (defaults = predecessor path bit-exact) ----
 static int LOOPK=1; static double LOOPA_CUR=1.0; static int LOOP_HOM=600;
+static int ABST_ON=0; static const double* ABST_DONOR=NULL; static int ABST_LO=0; static int ABST_MODE=0; static double* ABST_U=NULL; // doc392 abst eval patch (default off: bit-exact)
 static void loopWeights(int K,double*w){ if(K==2){w[0]=0.4;w[1]=0.6;} else if(K==3){w[0]=0.2;w[1]=0.3;w[2]=0.5;} else if(K==4){w[0]=0.1;w[1]=0.2;w[2]=0.3;w[3]=0.4;} else { int i; for(i=0;i<K;i++) w[i]=1.0/K; } }
 static double MTPBETA=0.0, IMTPBETA=0.0;
 static double *W2G=NULL; static const int NPARAM2=832;
@@ -609,6 +610,13 @@ static double* blocksForwardG(const double*W,double*x_in,LayerCache*lc,const dou
     for(int i=0;i<S*E;i++) xn2[i]=c->x1[i]+mlpout[i];
     free(mlpout);
     c->xOut=xn2; x=xn2;
+    if(ABST_ON&&l==0&&ABST_DONOR){ // doc392: eval-only block0->block1 activation patch (flag-off bit-exact)
+      for(int p=ABST_LO;p<S;p++){
+        double *row=x+p*E; const double *drow=ABST_DONOR+p*E;
+        if(ABST_MODE==0){ for(int i=0;i<E;i++) row[i]=drow[i]; }
+        else { double dd=0,rd=0; for(int i=0;i<E;i++){ dd+=drow[i]*ABST_U[i]; rd+=row[i]*ABST_U[i]; } double df=dd-rd; for(int i=0;i<E;i++) row[i]+=df*ABST_U[i]; }
+      }
+    }
   }
   return x;
 }
@@ -1604,6 +1612,125 @@ static const char* getArg(int argc,char**argv,const char*name,const char*def){
   return def;
 }
 static int hasArg(int argc,char**argv,const char*name){ for(int i=0;i<argc;i++) if(strcmp(argv[i],name)==0) return 1; return 0; }
+// ---- doc392 abst discriminator (eval-only): minimal-pair block0 activation patch, T5 ----
+// Pairs: columns>=k shared (digit pairs 5..9 -> carry propagates, chain>=3 by construction check);
+// lower columns force carry-in(k)=0 (it0, sums<=6) vs 1 (it1, 9+9). Sham itS: carry0, different lower digits.
+static void abstMakePair(Rng*rng,int Wd,int k,Item*it0,Item*it1,Item*itSh){
+  int da0[8]={0},db0[8]={0},da1[8]={0},db1[8]={0},das[8]={0},dbs[8]={0};
+  for(int j=k;j<Wd;j++){ int x=5+(int)(rng_next(rng)*5.0); int y=5+(int)(rng_next(rng)*5.0); da0[j]=da1[j]=das[j]=x; db0[j]=db1[j]=dbs[j]=y; }
+  for(int j=0;j<k;j++){
+    da0[j]=(int)(rng_next(rng)*4.0); db0[j]=(int)(rng_next(rng)*4.0);
+    da1[j]=9; db1[j]=9;
+    das[j]=1+(int)(rng_next(rng)*3.0); dbs[j]=1+(int)(rng_next(rng)*3.0);
+  }
+  int a0=0,b0=0,a1=0,b1=0,as=0,bs=0,p=1;
+  for(int j=0;j<Wd;j++){ a0+=da0[j]*p; b0+=db0[j]*p; a1+=da1[j]*p; b1+=db1[j]*p; as+=das[j]*p; bs+=dbs[j]*p; p*=10; }
+  snprintf(it0->prompt,sizeof(it0->prompt),"%0*d+%0*d=",Wd,a0,Wd,b0); encBin("T5",a0,b0,Wd,it0->target);
+  snprintf(it1->prompt,sizeof(it1->prompt),"%0*d+%0*d=",Wd,a1,Wd,b1); encBin("T5",a1,b1,Wd,it1->target);
+  snprintf(itSh->prompt,sizeof(itSh->prompt),"%0*d+%0*d=",Wd,as,Wd,bs); encBin("T5",as,bs,Wd,itSh->target);
+}
+static double* abstLc0(const double*W,const char*prompt){
+  int ids[512],S=0; for(int i=0;prompt[i];i++) ids[S++]=tok_of_char(prompt[i]);
+  double *tca,*tsa; trigBuildG(ids,S,&tca,&tsa);
+  double *x0=embedG(W,ids,S);
+  PassCache pc; memset(&pc,0,sizeof(pc)); forwardPassG(W,x0,&pc,tca,tsa,S);
+  double *out=dalloc((size_t)S*E); memcpy(out,pc.lc[0].xOut,(size_t)S*E*sizeof(double));
+  freePassG(&pc); free(x0); free(tca); free(tsa); return out;
+}
+static void abstCalibU(const double*W,int lo,double*uOut){ // dir from disjoint-seed calibration pairs, frozen before scored pairs
+  memset(uOut,0,(size_t)E*sizeof(double));
+  Rng rng={555001};
+  for(int it=0;it<40;it++){
+    int Wd=(it%2?5:4); int span=Wd-2; if(span<1) span=1;
+    int k=1+(int)(rng_next(&rng)*(double)span); if(k>Wd-1) k=Wd-1;
+    Item i0,i1,iS; abstMakePair(&rng,Wd,k,&i0,&i1,&iS);
+    double *r0=abstLc0(W,i0.prompt); double *r1=abstLc0(W,i1.prompt); int S=(int)strlen(i0.prompt);
+    for(int p=lo;p<S;p++) for(int i=0;i<E;i++) uOut[i]+=r1[p*E+i]-r0[p*E+i];
+    free(r0); free(r1);
+  }
+  double nrm=0; for(int i=0;i<E;i++) nrm+=uOut[i]*uOut[i]; nrm=sqrt(nrm);
+  if(nrm>0) for(int i=0;i<E;i++) uOut[i]/=nrm;
+}
+static void abstGen(const double*W,const Item*recip,const Item*donor,int mode,double*uVec,int lo,char*gen){
+  int ids[512],dids[512]; int S=0;
+  for(int i=0;recip->prompt[i];i++) ids[S++]=tok_of_char(recip->prompt[i]);
+  int tl=(int)strlen(recip->target);
+  double *lg=dalloc((size_t)512*V);
+  for(int s=0;s<tl;s++){
+    if(donor){
+      int Sd=0; for(int i=0;donor->prompt[i];i++) dids[Sd++]=tok_of_char(donor->prompt[i]);
+      for(int i=0;i<s;i++) dids[Sd++]=tok_of_char(gen[i]); // lockstep: donor prefix = recip generated so far
+      double *tca,*tsa; trigBuildG(dids,Sd,&tca,&tsa);
+      double *x0d=embedG(W,dids,Sd);
+      PassCache pcD; memset(&pcD,0,sizeof(pcD)); forwardPassG(W,x0d,&pcD,tca,tsa,Sd);
+      ABST_DONOR=pcD.lc[0].xOut; ABST_U=uVec; ABST_MODE=mode; ABST_LO=lo; ABST_ON=1;
+      double *tca2,*tsa2; trigBuildG(ids,S,&tca2,&tsa2);
+      double *x0=embedG(W,ids,S);
+      PassCache pcR; memset(&pcR,0,sizeof(pcR)); forwardPassG(W,x0,&pcR,tca2,tsa2,S);
+      ABST_ON=0; ABST_DONOR=NULL;
+      memcpy(lg,pcR.logits,(size_t)S*V*sizeof(double));
+      freePassG(&pcR); free(x0); free(tca2); free(tsa2);
+      freePassG(&pcD); free(x0d); free(tca); free(tsa);
+    } else {
+      forwardDeliverG(W,ids,S,lg);
+    }
+    int row=(S-1)*V,best=0; double bv=lg[row];
+    for(int t=1;t<V;t++) if(lg[row+t]>bv){ bv=lg[row+t]; best=t; }
+    gen[s]=VOCAB_STR[best]; ids[S++]=best;
+  }
+  gen[tl]=0; free(lg);
+}
+static void abstScore(const char*recipT,const char*donorT,const char*gen,int minS,long*nSc,long*nFD,long*nFO){ // scored positions s>=minS (=3k: trace col k onward)
+  int tl=(int)strlen(recipT);
+  for(int s=minS;s<tl;s++){
+    if(recipT[s]==donorT[s]) continue;
+    (*nSc)++;
+    if(gen[s]==donorT[s]) (*nFD)++;
+    else if(gen[s]!=recipT[s]) (*nFO)++;
+  }
+}
+static void abstRun(const double*W,int argc,char**argv){
+  const char*modeS=getArg(argc,argv,"--abstmode","full");
+  int mode=strcmp(modeS,"dir")==0?1:0;
+  int lo=atoi(getArg(argc,argv,"--abstlo","0"));
+  int nPairs=atoi(getArg(argc,argv,"--abstn","60"));
+  int seed=atoi(getArg(argc,argv,"--abstseed","99173"));
+  int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0;
+  double *uVec=NULL,*uRand=NULL;
+  if(mode==1){
+    uVec=dalloc(E); abstCalibU(W,lo,uVec);
+    uRand=dalloc(E); Rng rr={(uint32_t)(seed+777)}; double nrm=0;
+    for(int i=0;i<E;i++){ uRand[i]=redoGauss(&rr); nrm+=uRand[i]*uRand[i]; }
+    nrm=sqrt(nrm); if(nrm>0) for(int i=0;i<E;i++) uRand[i]/=nrm;
+  }
+  Rng rng={(uint32_t)seed};
+  long scored=0,fD=0,fO=0,rFD=0,rFO=0,sFD=0,sFO=0,randFD=0;
+  int plainR=0,plainD=0,done=0,att=0;
+  char gR[512],gD[512],gP[512],gRec[512],gS[512],gRand[512];
+  while(done<nPairs&&att<nPairs*30){
+    att++;
+    int Wd=(rng_next(&rng)<0.5?4:5);
+    int kmax=Wd-3; if(kmax<1) continue;
+    int k=1+(int)(rng_next(&rng)*(double)kmax);
+    Item it0,it1,itS; abstMakePair(&rng,Wd,k,&it0,&it1,&itS);
+    int a0=0,b0=0,a1=0,b1=0; if(sscanf(it0.prompt,"%d+%d=",&a0,&b0)!=2) continue; if(sscanf(it1.prompt,"%d+%d=",&a1,&b1)!=2) continue;
+    if(carryChainLen(a0,b0)<3||carryChainLen(a1,b1)<3) continue;
+    done++;
+    abstGen(W,&it0,NULL,0,NULL,0,gR);
+    abstGen(W,&it1,NULL,0,NULL,0,gD);
+    if(strcmp(gR,it0.target)==0) plainR++;
+    if(strcmp(gD,it1.target)==0) plainD++;
+    abstGen(W,&it0,&it1,mode,uVec,lo,gP);
+    abstGen(W,&it1,&it0,mode,uVec,lo,gRec);
+    abstGen(W,&it0,&itS,mode,uVec,lo,gS);
+    abstScore(it0.target,it1.target,gP,3*k,&scored,&fD,&fO);
+    { long ns=0; abstScore(it1.target,it0.target,gRec,3*k,&ns,&rFD,&rFO); }
+    { long ns=0; abstScore(it0.target,itS.target,gS,3*k,&ns,&sFD,&sFO); }
+    if(mode==1){ abstGen(W,&it0,&it1,1,uRand,lo,gRand); long ns=0,of=0; abstScore(it0.target,it1.target,gRand,3*k,&ns,&randFD,&of); }
+  }
+  printf(",\"abst\":{\"mode\":\"%s\",\"nPairs\":%d,\"attempts\":%d,\"scored\":%ld,\"flipDonor\":%ld,\"flipOther\":%ld,\"recipFlipDonor\":%ld,\"recipFlipOther\":%ld,\"shamFlipDonor\":%ld,\"shamFlipOther\":%ld,\"randFlipDonor\":%ld,\"plainRecipExact\":%d,\"plainDonorExact\":%d,\"lo\":%d}",modeS,done,att,scored,fD,fO,rFD,rFO,sFD,sFO,randFD,plainR,plainD,lo);
+  LOOPK=savedK; free(uVec); free(uRand);
+}
 static int eval_main(int argc,char**argv){
   const char*binPath = argc>1?argv[1]:"";
   LOOPK=atoi(getArg(argc,argv,"--loop","1"));
@@ -1638,6 +1765,7 @@ static int eval_main(int argc,char**argv){
     }
     printf("}");
   }
+  if(hasArg(argc,argv,"--abstpatch")){ abstRun(W,argc,argv); } // doc392 abst discriminator eval
   if(hasArg(argc,argv,"--evaltern")){
     Item *tset=malloc(sizeof(Item)*60); armSetTern(arm,60,2026,tset);
     int tc=exactEval(W,tset,60); free(tset);

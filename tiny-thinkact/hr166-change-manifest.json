@@ -917,7 +917,7 @@
       "evidencePlan": "suites v27abst PASSx2 + succab ndiff0 vs v5 prepool; roll both lanes only on gate pass",
       "reversal": "restage v5 efe5a285 trainer (hr166-c-train-holdqk.c) to tiny-thinkact/ both lanes",
       "newSha256": "fda3b7787e29e25be6609b858233718f4c44c8f0b13c4b53e29d72b49c30c6bf",
-      "status": "staged-gate-pending"
+      "status": "rolled"
     }
   ]
 }

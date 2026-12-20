@@ -1,0 +1,53 @@
+name: HR166 randaux control doc411 queuebuild
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: ctl_9531, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9531 --gradlog"}
+          - {name: cb03_9531, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9531 --gradlog --carrybeta 0.3"}
+          - {name: rnd03_9531, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9531 --gradlog --auxrand 0.3"}
+          - {name: ctl_9532, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9532 --gradlog"}
+          - {name: cb03_9532, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9532 --gradlog --carrybeta 0.3"}
+          - {name: rnd03_9532, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9532 --gradlog --auxrand 0.3"}
+          - {name: ctl_9533, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9533 --gradlog"}
+          - {name: cb03_9533, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9533 --gradlog --carrybeta 0.3"}
+          - {name: rnd03_9533, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9533 --gradlog --auxrand 0.3"}
+          - {name: ctl_9534, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9534 --gradlog"}
+          - {name: cb03_9534, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9534 --gradlog --carrybeta 0.3"}
+          - {name: rnd03_9534, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9534 --gradlog --auxrand 0.3"}
+          - {name: ctl_9535, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9535 --gradlog"}
+          - {name: cb03_9535, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9535 --gradlog --carrybeta 0.3"}
+          - {name: rnd03_9535, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9535 --gradlog --auxrand 0.3"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train + eval
+        run: |
+          ./hr166c train ${{ matrix.args }} --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T1 --pos stag > ${{ matrix.name }}-eval.json || echo EVAL-FAIL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-randaux-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}.json
+            ${{ matrix.name }}-eval.json
+            ${{ matrix.name }}.bin
+          if-no-files-found: warn

@@ -1,0 +1,109 @@
+name: HR166 carrypatch doc401
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [9201, 9202, 9206, 9207, 9208]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: StageA loop4 teach-off + cpfit
+        run: |
+          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 5000 --homsteps 600 --seed ${{ matrix.seed }} --gradlog --loop 4 --bin-out stage_${{ matrix.seed }}.bin --out stage_${{ matrix.seed }}.json
+          ./hr166c eval stage_${{ matrix.seed }}.bin --loop 4 --arm T5 --pos stag > stage_${{ matrix.seed }}-eval.json || echo STAGE-EVAL-FAIL
+          ./hr166c eval stage_${{ matrix.seed }}.bin --loop 1 --arm T5 --pos stag --cpfit cpfit_${{ matrix.seed }}.txt > cpfit_${{ matrix.seed }}.json || echo CPFIT-FAIL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-${{ matrix.seed }}
+          path: |
+            stage_${{ matrix.seed }}.bin
+            stage_${{ matrix.seed }}.json
+            stage_${{ matrix.seed }}-eval.json
+            cpfit_${{ matrix.seed }}.txt
+            cpfit_${{ matrix.seed }}.json
+          if-no-files-found: warn
+  cont:
+    needs: stage
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: A_9201, kind: A, seed: 9201}
+          - {name: B1_9201, kind: B1, seed: 9201}
+          - {name: B2_9201, kind: B2, seed: 9201}
+          - {name: A_9202, kind: A, seed: 9202}
+          - {name: B1_9202, kind: B1, seed: 9202}
+          - {name: B2_9202, kind: B2, seed: 9202}
+          - {name: A_9206, kind: A, seed: 9206}
+          - {name: B1_9206, kind: B1, seed: 9206}
+          - {name: B2_9206, kind: B2, seed: 9206}
+          - {name: A_9207, kind: A, seed: 9207}
+          - {name: B1_9207, kind: B1, seed: 9207}
+          - {name: B2_9207, kind: B2, seed: 9207}
+          - {name: A_9208, kind: A, seed: 9208}
+          - {name: B1_9208, kind: B1, seed: 9208}
+          - {name: B2_9208, kind: B2, seed: 9208}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage-${{ matrix.seed }}
+          path: .
+      - name: Arm A unpatched continuation
+        if: matrix.kind == 'A'
+        run: |
+          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init warm --warm stage_${{ matrix.seed }}.bin --steps 5000 --homsteps 600 --seed ${{ matrix.seed }} --gradlog --loop 4 --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 4 --arm T5 --pos stag > ${{ matrix.name }}-eval.json || echo EVAL-FAIL
+          ./hr166c eval ${{ matrix.name }}.bin --loop 4 --arm T5 --pos stag --actdump ${{ matrix.name }}-act.json > ${{ matrix.name }}-actdump.json || echo ACTDUMP-FAIL
+      - name: Arm B1 random-projection patch
+        if: matrix.kind == 'B1'
+        run: |
+          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init warm --warm stage_${{ matrix.seed }}.bin --steps 5000 --homsteps 600 --seed ${{ matrix.seed }} --gradlog --loop 4 --carrypatchrand ${{ matrix.seed }} --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 4 --arm T5 --pos stag --carrypatchrand ${{ matrix.seed }} > ${{ matrix.name }}-eval.json || echo EVAL-FAIL
+          ./hr166c eval ${{ matrix.name }}.bin --loop 4 --arm T5 --pos stag --carrypatchrand ${{ matrix.seed }} --actdump ${{ matrix.name }}-act.json > ${{ matrix.name }}-actdump.json || echo ACTDUMP-FAIL
+      - name: Arm B2 probe-fit carry patch + ablations
+        if: matrix.kind == 'B2'
+        run: |
+          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init warm --warm stage_${{ matrix.seed }}.bin --steps 5000 --homsteps 600 --seed ${{ matrix.seed }} --gradlog --loop 4 --carrypatch cpfit_${{ matrix.seed }}.txt --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 4 --arm T5 --pos stag --carrypatch cpfit_${{ matrix.seed }}.txt > ${{ matrix.name }}-eval.json || echo EVAL-FAIL
+          ./hr166c eval ${{ matrix.name }}.bin --loop 4 --arm T5 --pos stag --carrypatch cpfit_${{ matrix.seed }}.txt --cpablate > ${{ matrix.name }}-evalablate.json || echo EVALABLATE-FAIL
+          ./hr166c eval ${{ matrix.name }}.bin --loop 4 --arm T5 --pos stag --carrypatch cpfit_${{ matrix.seed }}.txt --cppatchmask ge3 > ${{ matrix.name }}-evalmask.json || echo EVALMASK-FAIL
+          ./hr166c eval ${{ matrix.name }}.bin --loop 4 --arm T5 --pos stag --carrypatch cpfit_${{ matrix.seed }}.txt --actdump ${{ matrix.name }}-act.json > ${{ matrix.name }}-actdump.json || echo ACTDUMP-FAIL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-carrypatch-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}.json
+            ${{ matrix.name }}-eval.json
+            ${{ matrix.name }}-evalablate.json
+            ${{ matrix.name }}-evalmask.json
+            ${{ matrix.name }}-actdump.json
+            ${{ matrix.name }}-act.json
+            ${{ matrix.name }}.bin
+          if-no-files-found: warn

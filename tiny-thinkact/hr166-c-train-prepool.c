@@ -67,13 +67,13 @@ static int GRADLOG=0; // doc252: --gradlog pre-clip grad-norm receipt trace (def
 static int LOCDUMP=0; static int EMITLP=0; static int LP_TF_ONLY=0; static double POSEFF_CLAMP=-1; static double POSEFF_FLOOR=0; static double ATTNTEMP=1.0; static int TEACH=0; static double BLK1BIAS=0; static double LP_SUM=0; static long LP_CNT=0; // doc424 locbuild: --locdump/--emit-target-logprob (default off bit-exact)
 static double REDOTAU=0.0; static int REDOEVERY=0; static int redoEvents=0; static int redoRecycled=0; // doc252 ReDo (--redo tau --redoevery N)
 static double redoAcc[2][170];
-static int RELADDR=0; static int RELADDRK=0; static int RELADDRGS=0; static double SIGA[512]; static int flagsOff187(){ return LOOPK==1 && MTPBETA==0 && IMTPBETA==0 && CARRYBETA==0 && AUXRAND==0 && TEACHMODE==0 && REDOEVERY==0 && RELADDR==0 && RELADDRK==0 && RELADDRGS==0; }
+static int RELADDR=0; static int RELADDRK=0; static int RELADDRGS=0; static int RPSIG=0; static double SIGA[512]; static int flagsOff187(){ return LOOPK==1 && MTPBETA==0 && IMTPBETA==0 && CARRYBETA==0 && AUXRAND==0 && TEACHMODE==0 && REDOEVERY==0 && RELADDR==0 && RELADDRK==0 && RELADDRGS==0 && RPSIG==0; }
 
 static double *Wglob=NULL;
 
 // ---- RNG (JS makeRng/makeRngObj exact) ----
 typedef struct { uint32_t s; } Rng;
-static double rng_next(Rng*r){ r->s = r->s*1664525u + 1013904223u; return (double)r->s/4294967296.0; }
+static double rng_next(Rng*r){ r->s = r->s*1664525u + 1013904223u; return (double)r->s/4294967296.0; } static Rng RSRNG; static int RSRNG_INIT=0; static long RSN=0;
 static double redoGauss(Rng*r){ double u1,u2; do{ u1=rng_next(r); }while(u1<1e-12); u2=rng_next(r); return sqrt(-2.0*log(u1))*cos(6.283185307179586*u2); } // doc252
 static void cpBoundApply(double*nx,const double*xp,const double*xout0,int S,int p){ // doc401: nx prefilled xp+x0; boundary into pass p+1
   if(CP_ABLATE){ if(p>=1){ for(int q=0;q<S;q++){ double s=0; for(int i=0;i<E;i++) s+=nx[q*E+i]*CP_U[i]; for(int i=0;i<E;i++) nx[q*E+i]-=s*CP_U[i]; } } return; }
@@ -284,7 +284,7 @@ static void trigCachePut(const int*ids,int S,const double*tca,const double*tsa){
 static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){
   fc->S=S;
   fc->tca=dalloc((size_t)S*16); fc->tsa=dalloc((size_t)S*16); // doc175: hoist cos/sin (fwd Hx + bwd Hx recomputation -> once per (p,j); same eff expression, bit-identical)
-  if(!trigCacheGet(ids,S,fc->tca,fc->tsa)){ for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); SIGA[p]=sig; for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; fc->tca[p*16+j]=cos(eff*THETA[j]); fc->tsa[p*16+j]=sin(eff*THETA[j]); } } trigCachePut(ids,S,fc->tca,fc->tsa); }
+  if(RPSIG){ if(!RSRNG_INIT){ RSRNG.s=22222u; RSRNG_INIT=1; } int eqr=-1; for(int i=0;i<S;i++) if(ids[i]==12){eqr=i;break;} int Jp=(int)(rng_next(&RSRNG)*3.0); int Ja=(int)(rng_next(&RSRNG)*3.0); if(Jp||Ja) RSN++; for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); if(eqr>=0&&p<eqr) sig-=(double)Jp; else if(eqr>=0&&p>eqr) sig-=(double)Ja; SIGA[p]=sig; for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; fc->tca[p*16+j]=cos(eff*THETA[j]); fc->tsa[p*16+j]=sin(eff*THETA[j]); } } } else if(!trigCacheGet(ids,S,fc->tca,fc->tsa)){ for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); SIGA[p]=sig; for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; fc->tca[p*16+j]=cos(eff*THETA[j]); fc->tsa[p*16+j]=sin(eff*THETA[j]); } } trigCachePut(ids,S,fc->tca,fc->tsa); }
   double *x=dalloc((size_t)S*E);
   int tokOff=OFFV[0];
   for(int p=0;p<S;p++){ int b=tokOff+ids[p]*E; for(int i=0;i<E;i++) x[p*E+i]=W[b+i]; }
@@ -2016,7 +2016,7 @@ static void cpActDump(const double*W,int argc,char**argv){ if(hasArg(argc,argv,"
 }
 static int eval_main(int argc,char**argv){
   const char*binPath = argc>1?argv[1]:"";
-  LOOPK=atoi(getArg(argc,argv,"--loop","1")); { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; if(hasArg(argc,argv,"--reladdr")) RELADDR=1; if(hasArg(argc,argv,"--reladdrk")) RELADDRK=1; if(hasArg(argc,argv,"--reladdrgs")) RELADDRGS=1; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; if(EMITLP) LP_TF_ONLY=1; } // doc424 iter2 eval-path parse (eval_main)
+  LOOPK=atoi(getArg(argc,argv,"--loop","1")); { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; if(hasArg(argc,argv,"--reladdr")) RELADDR=1; if(hasArg(argc,argv,"--reladdrk")) RELADDRK=1; if(hasArg(argc,argv,"--reladdrgs")) RELADDRGS=1; if(hasArg(argc,argv,"--randsig")) RPSIG=1; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; if(EMITLP) LP_TF_ONLY=1; } // doc424 iter2 eval-path parse (eval_main)
   LOOPA_CUR=1.0; POSCOUP = !strcmp(getArg(argc,argv,"--pos","stag"),"coup");
   int posIsId = !strcmp(getArg(argc,argv,"--pos","stag"),"id"); // doc233: eval honors --pos id (ALPHA 0 => eff=p); stag/coup unchanged (ALPHA 1)
   for(int j=0;j<16;j++) ALPHA[j]=posIsId?0.0:1.0;
@@ -2239,7 +2239,7 @@ static int train_main(int argc,char**argv){
   if(!(CARRYBOOST>=0 && CARRYBOOST<=1)){ printf("bad --carryboost\n"); return 1; }
   CARRYBETA=atof(getArg(argc,argv,"--carrybeta","0")); AUXRAND=atof(getArg(argc,argv,"--auxrand","0")); if(!(AUXRAND>=0)){ printf("bad --auxrand\n"); return 1; } if(AUXRAND>0 && CARRYBETA>0){ printf("carrybeta+auxrand exclusive v1\n"); return 1; }
   if(!(CARRYBETA>=0)){ printf("bad --carrybeta\n"); return 1; }
-  GRADLOG=hasArg(argc,argv,"--gradlog")?1:0; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; if(hasArg(argc,argv,"--reladdr")) RELADDR=1; if(hasArg(argc,argv,"--reladdrk")) RELADDRK=1; if(hasArg(argc,argv,"--reladdrgs")) RELADDRGS=1; } // doc424 iter2
+  GRADLOG=hasArg(argc,argv,"--gradlog")?1:0; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; if(hasArg(argc,argv,"--reladdr")) RELADDR=1; if(hasArg(argc,argv,"--reladdrk")) RELADDRK=1; if(hasArg(argc,argv,"--reladdrgs")) RELADDRGS=1; if(hasArg(argc,argv,"--randsig")) RPSIG=1; } // doc424 iter2
   REDOTAU=atof(getArg(argc,argv,"--redo","0"));
   if(!(REDOTAU>=0 && REDOTAU<1)){ printf("bad --redo tau\n"); return 1; }
   REDOEVERY=atoi(getArg(argc,argv,"--redoevery","0"));
@@ -2247,7 +2247,7 @@ static int train_main(int argc,char**argv){
   if((REDOEVERY>0)!=(REDOTAU>0)){ printf("redo needs both --redo tau>0 and --redoevery>0\n"); return 1; }
   const char*init=getArg(argc,argv,"--init","warm");
   const char*warmPath=getArg(argc,argv,"--warm","hr166-warm-mega9201.bin");
-  int seed=atoi(getArg(argc,argv,"--seed","9201"));
+  int seed=atoi(getArg(argc,argv,"--seed","9201")); RSRNG.s=(uint32_t)((unsigned)seed*2654435761u+22222u); RSRNG_INIT=1;
   int steps=atoi(getArg(argc,argv,"--steps","1500"));
   int homsteps=atoi(getArg(argc,argv,"--homsteps","600"));
   int bs=atoi(getArg(argc,argv,"--bs","16"));
@@ -2408,7 +2408,7 @@ static int train_main(int argc,char**argv){
     fprintf(rf,"],\"trainSec\":%.1f,\"profile\":{\"fbSec\":%.3f,\"polarSec\":%.3f,\"optSec\":%.3f},\"trajMarks\":[%s],\"final\":{\"ownBin44_30\":%d,\"ownBin55_30\":%d,\"ownBin44fresh60\":%d,\"ownTern60\":%d,\"tfBin44fresh60\":%.4f,\"tfTern50\":%.4f,\"meanTargetLen\":%.2f,\"byArmFresh44\":{",trainSec,PROF_FB,PROF_POLAR,PROF_OPT,trajBuf,f44,f55,fFresh,fTern,tf44,tfT,meanTgt);
     for(int a=0;a<nArms;a++) fprintf(rf,"%s\"%s\":%d",a?",":"",byArmNames[a],byArmFresh[a]);
     char suf226[1600]; suf226[0]=0; // doc252 enlarged for gradTrace/redo suffixes if(WDVAL>0) snprintf(suf226,sizeof(suf226),",\"wd\":%g",WDVAL); if(CARRYBOOST>0) snprintf(suf226+strlen(suf226),sizeof(suf226)-strlen(suf226),",\"carryBoost\":%g",CARRYBOOST); if(CARRYBETA>0) snprintf(suf226+strlen(suf226),sizeof(suf226)-strlen(suf226),",\"carryBeta\":%g",CARRYBETA);     if(CLIPMULT>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"cliprow\":%g,\"clipThr\":%g",CLIPMULT,CLIPTHR); } // doc368 (own line: base wd/carry clauses above sit after // and never emit)
-    if(W6DRAW>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"w6draw\":1"); } if(ENRICH6>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"enrich6\":%g,\"enrich6n\":%ld",ENRICH6,ENRICH6N); } // doc376 (live line; suf226 wd/carry/cliprow clauses above sit in //-comment)
+    if(W6DRAW>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"w6draw\":1"); } if(ENRICH6>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"enrich6\":%g,\"enrich6n\":%ld",ENRICH6,ENRICH6N); } if(RPSIG>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"randsig\":1,\"randsigN\":%ld",RSN); } // doc376 (live line; suf226 wd/carry/cliprow clauses above sit in //-comment)
     if(HOLDN>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"holdcarry\":%d",HOLDN); } // doc379
     if(AUXRAND>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"auxrand\":%g",AUXRAND); } if(EMITLP){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"emitLogprob\":{\"meanBitsPerTok\":%g,\"ntok\":%ld}",LP_CNT?LP_SUM/(double)LP_CNT:0.0,LP_CNT); } // doc411 queuebuild + doc424
     if(HOLDBN>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"holdborrow\":%d",HOLDBN); } // doc396

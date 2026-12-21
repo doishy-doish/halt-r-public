@@ -1044,6 +1044,31 @@
       "reversal": "restage locbuild d2ffe354 trainer (hr166-c-train-locbuild.c) to tiny-thinkact/ both lanes",
       "newSha256": "ad0b46a3c4265e3c1163a75fef86bb6629ce30ca84e8b0afea111e4cc8a4b0bf",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc429-bitsbuild",
+      "date": "2026-12-21",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Bits micro-build on iter2 ad0b46a3 (doc429): mirrors the EMITLP target-logprob accumulation (correct-prefix, before freeFwd) from greedyExactG into greedyExact and greedyExactAns, the paths --loop 1 exactEval actually dispatches; evalcarry resets LP_SUM/LP_CNT and emits pooled mean bits/token (W4+W5 pooled in v1). Default-off identical when --emit-target-logprob absent (EMITLP=0 accumulates nothing). 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults (succab ndiff0 gate vs iter2 ad0b46a3 prepool)",
+      "evidencePlan": "suites v35bits PASSx2 + succab IDENTICALx5 vs iter2 ad0b46a3 prepool; candidate already staged by this script at gate; on pass roll + bits endpoint live for chain-wave train receipts (--emit-target-logprob already in hr166-chain.yml train); on fail restage iter2 ad0b46a3",
+      "reversal": "restage iter2 ad0b46a3 trainer (hr166-c-train-locbuild2.c) to tiny-thinkact/ both lanes",
+      "newSha256": "ff8aa692abc12b0e29ed8fcc3dd1769a4d874e91a007776fa017ea38f7047a2c",
+      "status": "staged-gate-pending"
     }
   ]
 }

@@ -1168,7 +1168,7 @@
       "evidencePlan": "suites v39teach PASSx2 + succab IDENTICALx5 vs iter3bias2 ecf484a5 prepool; candidate staged at gate; on pass roll + fire teachtape wave (hr166-teachtape.yml seeds9671-75); on fail restage iter3bias2 ecf484a5",
       "reversal": "restage iter3bias2 ecf484a5 trainer (hr166-c-train-iter3bias2.c) to tiny-thinkact/ both lanes",
       "newSha256": "1857ed2c79493f33982c3a806e9997cc453380ddf3662fb97ee1eaa6867b0c60",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

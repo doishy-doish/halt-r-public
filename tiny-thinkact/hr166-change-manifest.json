@@ -1143,7 +1143,7 @@
       "evidencePlan": "suites v38bias2 PASSx2 + succab IDENTICALx5 vs iter2 ad0b46a3 prepool; candidate staged at gate; on pass roll + fire iter3bias wave (hr166-iter3bias.yml seeds9641-45 eval sweep); on fail restage iter2 ad0b46a3",
       "reversal": "restage iter2 ad0b46a3 trainer (hr166-c-train-locbuild2.c) to tiny-thinkact/ both lanes",
       "newSha256": "ecf484a5e286b9b6784cf4e7b6e8f3535103df58ffe8c4926a54c9192818da63",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

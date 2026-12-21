@@ -1244,6 +1244,31 @@
       "reversal": "restage bitsfix c1c8e9bf trainer (hr166-c-train-bitsfix.c) to tiny-thinkact/ both lanes",
       "newSha256": "ba7a8cdf1188e469290b4526bca68a2a0d0ae00629ff1f90b059f3e09f8dd4f0",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc462-attnoff",
+      "date": "2026-12-21",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc462 attnoff candidate on perwidth ba7a8cdf: attnRun (--attndump eval-only) gains offset-mass accumulation sumO[blk][off1..16] + offMass print; training/eval paths untouched => flag-off succab-identical by construction. 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults (succab ndiff0 gate vs perwidth ba7a8cdf prepool)",
+      "evidencePlan": "suites v43attnoff PASSx2 + succab IDENTICALx5 vs perwidth prepool; candidate staged at gate; on pass roll attnoff to lanes; on fail restage perwidth ba7a8cdf",
+      "reversal": "restage perwidth ba7a8cdf trainer (hr166-c-train-perwidth.c) to tiny-thinkact/ both lanes",
+      "newSha256": "f8fac6a5a6ae1d29cc12ca5f5e01ce8ab22559bfd20df8fa60a574c375b9b723",
+      "status": "staged-gate-pending"
     }
   ]
 }

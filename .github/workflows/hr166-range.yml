@@ -1,0 +1,63 @@
+name: HR166 range ladder doc453 (P1 enrichment + J joint-width, seeds 9686-90)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: rg_9686_base, seed: 9686, cellflags: ""}
+          - {name: rg_9686_e50, seed: 9686, cellflags: "--enrich6 0.0003125"}
+          - {name: rg_9686_e150, seed: 9686, cellflags: "--enrich6 0.0009375"}
+          - {name: rg_9686_e500, seed: 9686, cellflags: "--enrich6 0.003125"}
+          - {name: rg_9686_jw6, seed: 9686, cellflags: "--w6"}
+          - {name: rg_9687_base, seed: 9687, cellflags: ""}
+          - {name: rg_9687_e50, seed: 9687, cellflags: "--enrich6 0.0003125"}
+          - {name: rg_9687_e150, seed: 9687, cellflags: "--enrich6 0.0009375"}
+          - {name: rg_9687_e500, seed: 9687, cellflags: "--enrich6 0.003125"}
+          - {name: rg_9687_jw6, seed: 9687, cellflags: "--w6"}
+          - {name: rg_9688_base, seed: 9688, cellflags: ""}
+          - {name: rg_9688_e50, seed: 9688, cellflags: "--enrich6 0.0003125"}
+          - {name: rg_9688_e150, seed: 9688, cellflags: "--enrich6 0.0009375"}
+          - {name: rg_9688_e500, seed: 9688, cellflags: "--enrich6 0.003125"}
+          - {name: rg_9688_jw6, seed: 9688, cellflags: "--w6"}
+          - {name: rg_9689_base, seed: 9689, cellflags: ""}
+          - {name: rg_9689_e50, seed: 9689, cellflags: "--enrich6 0.0003125"}
+          - {name: rg_9689_e150, seed: 9689, cellflags: "--enrich6 0.0009375"}
+          - {name: rg_9689_e500, seed: 9689, cellflags: "--enrich6 0.003125"}
+          - {name: rg_9689_jw6, seed: 9689, cellflags: "--w6"}
+          - {name: rg_9690_base, seed: 9690, cellflags: ""}
+          - {name: rg_9690_e50, seed: 9690, cellflags: "--enrich6 0.0003125"}
+          - {name: rg_9690_e150, seed: 9690, cellflags: "--enrich6 0.0009375"}
+          - {name: rg_9690_e500, seed: 9690, cellflags: "--enrich6 0.003125"}
+          - {name: rg_9690_jw6, seed: 9690, cellflags: "--w6"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train seed bin once per cell (doc453 range ladder) + teach eval
+        run: |
+          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --holdcarry 3 --teachtape ${{ matrix.cellflags }} --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}-train.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --emit-target-logprob --teachtape > ${{ matrix.name }}-evalcarry.json || echo SWFAIL-eval
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-range-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}-evalcarry.json
+            ${{ matrix.name }}-train.json
+            ${{ matrix.name }}.bin
+          if-no-files-found: warn

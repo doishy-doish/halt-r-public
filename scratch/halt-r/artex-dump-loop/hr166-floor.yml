@@ -1,0 +1,54 @@
+name: HR166 floor/clamp sweeps doc440 occam C3+C2
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: flr_9661, seed: 9661}
+          - {name: flr_9662, seed: 9662}
+          - {name: flr_9663, seed: 9663}
+          - {name: flr_9664, seed: 9664}
+          - {name: flr_9665, seed: 9665}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c hr166-c-train.c
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train seed bin once + floor/clamp sweeps (same-bin paired)
+        run: |
+          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --holdcarry 3 --emit-target-logprob --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}-train.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --emit-target-logprob --poseff-clamp -1 --poseff-floor 0 --attntemp 1 > ${{ matrix.name }}-base-evalcarry.json || echo SWFAIL-base
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --emit-target-logprob --poseff-clamp -1 --poseff-floor 95 --attntemp 1 > ${{ matrix.name }}-fl95-evalcarry.json || echo SWFAIL-fl95
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --emit-target-logprob --poseff-clamp -1 --poseff-floor 97 --attntemp 1 > ${{ matrix.name }}-fl97-evalcarry.json || echo SWFAIL-fl97
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --emit-target-logprob --poseff-clamp 96 --poseff-floor 0 --attntemp 1 > ${{ matrix.name }}-c96-evalcarry.json || echo SWFAIL-c96
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --emit-target-logprob --poseff-clamp 97 --poseff-floor 0 --attntemp 1 > ${{ matrix.name }}-c97-evalcarry.json || echo SWFAIL-c97
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --emit-target-logprob --poseff-clamp 99 --poseff-floor 0 --attntemp 1 > ${{ matrix.name }}-c99-evalcarry.json || echo SWFAIL-c99
+          ls -la *.bin *.json || true
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: hr166-floor-${{ github.run_id }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}.bin
+            ${{ matrix.name }}-train.json
+            ${{ matrix.name }}-base-evalcarry.json
+            ${{ matrix.name }}-fl95-evalcarry.json
+            ${{ matrix.name }}-fl97-evalcarry.json
+            ${{ matrix.name }}-c96-evalcarry.json
+            ${{ matrix.name }}-c97-evalcarry.json
+            ${{ matrix.name }}-c99-evalcarry.json
+          if-no-files-found: error

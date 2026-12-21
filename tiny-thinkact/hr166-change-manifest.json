@@ -1544,6 +1544,31 @@
       "reversal": "restage r3 1cf12391 trainer (hr166-c-train-r3.c) to tiny-thinkact/ both lanes",
       "newSha256": "53d3fe887a3800534f421f894643e1e22a789d485930b7ed3c2ea951faebe681",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc471-speedfix4",
+      "date": "2026-12-21",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc471 speedfix4 candidate on speedfix3 04e9dc62: allocator buffer pools (doc471 audit item; reuse buffers instead of fresh alloc/free in hot paths). Flag-off inert by construction. 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact (succab ndiff0 gate vs speedfix3 prepool)",
+      "evidencePlan": "suites v52sf4 PASSx2 + succab IDENTICALx5 vs speedfix3 prepool; candidate staged at gate; on pass roll speedfix4 to lanes; on fail restage then-current rolled trainer",
+      "reversal": "restage speedfix3 04e9dc62 trainer (hr166-c-train-speedfix3.c) to tiny-thinkact/ both lanes",
+      "newSha256": "25eb8e9b84020e1fea7cb3fcc8c308f7c4941ed6ed8b8eb38427f183442f752c",
+      "status": "staged-gate-pending"
     }
   ]
 }

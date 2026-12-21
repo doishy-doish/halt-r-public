@@ -1594,6 +1594,31 @@
       "reversal": "restage tfemit 53d3fe88 trainer (hr166-c-train-tfemit.c) to tiny-thinkact/ both lanes",
       "newSha256": "7d46eaa96c24e5776699c7585265a27c2027ea52d922407ba4c9c4696b4816f2",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc487-cross1",
+      "date": "2026-12-21",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc487 cross1 candidate on rawans 7d46eaa9: --crossmode 1 leading-zero-only W6 draws (operands <100000 at W6 presentation) / 2 boundary-family-only W6 draws, dose via --enrich6 (enrich6n receipt). Crossmode=0 rng-untouched short-circuit, flag-off inert. 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs rawans prepool)",
+      "evidencePlan": "suites v57cross PASSx2 + succab IDENTICALx5 vs rawans prepool; candidate staged at gate; on pass roll cross1 to lanes; on fail restage rawans 7d46eaa9",
+      "reversal": "restage rawans 7d46eaa9 trainer (hr166-c-train-rawans.c) to tiny-thinkact/ both lanes",
+      "newSha256": "eab16edf0ac1a7d7b655fab5304cc444f701fa9815b1f36cd5472bac902da0f1",
+      "status": "staged-gate-pending"
     }
   ]
 }

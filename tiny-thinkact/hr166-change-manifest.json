@@ -1018,7 +1018,7 @@
       "evidencePlan": "suites v31loc PASSx2 + succab IDENTICALx5 vs 92ff99c1 prepool; candidate already staged by this script at gate; on pass roll + fire localisation wave (hr166-loc.yml); on fail restage 92ff99c1",
       "reversal": "restage queuebuild 92ff99c1 trainer (hr166-c-train-queuebuild.c) to tiny-thinkact/ both lanes",
       "newSha256": "d2ffe354259f49c1deefcfdace31dc9161b28f27e94c52dd66ceee8c5fffcb4b",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

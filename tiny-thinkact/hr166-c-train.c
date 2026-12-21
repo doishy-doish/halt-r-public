@@ -50,7 +50,8 @@ static inline double posWeight(int tok){ return (tok>=2&&tok<=11)?WDIGIT:1.0; }
 
 // ---- doc187 run-all flags (defaults = predecessor path bit-exact) ----
 static int LOOPK=1; static double LOOPA_CUR=1.0; static int LOOP_HOM=600;
-static int ABST_ON=0; static const double* ABST_DONOR=NULL; static int ABST_LO=0; static int ABST_MODE=0; static double* ABST_U=NULL; // doc392 abst eval patch (default off: bit-exact)
+static int ABST_ON=0; static const double* ABST_DONOR=NULL; static int ABST_LO=0; static int ABST_MODE=0; static double* ABST_U=NULL;
+static int ABST1_ON=0; static int ABST1_MODE=0; static int ABST1_SLOT=0; static int ABST1_LO=0; static int ABST1_EQ=-1; static int ABST1_WD=0; static double* ABST1_U=NULL; // doc392 abst eval patch (default off: bit-exact)
 static int HOLDBN=0; static int TRAJFRESH=0; // doc396 clarify: --holdborrow N (default 0), --trajfresh fresh60 marks/500 (default off)
 static int CP_ON=0; static int CP_MODE=0; static int CP_RANDSEED=0; static int CP_MASK_GE3=0; static int CP_ABLATE=0; static double CP_U[64]; // doc401 carrypatch pass-boundary carry-component preservation (default off bit-exact; vector frozen non-trainable buffer)
 static void loopWeights(int K,double*w){ if(K==2){w[0]=0.4;w[1]=0.6;} else if(K==3){w[0]=0.2;w[1]=0.3;w[2]=0.5;} else if(K==4){w[0]=0.1;w[1]=0.2;w[2]=0.3;w[3]=0.4;} else { int i; for(i=0;i<K;i++) w[i]=1.0/K; } }
@@ -125,7 +126,7 @@ static void encSubArm(const char*arm,int a,int b,int Wd,char*out){ if(strcmp(arm
 typedef struct { char prompt[40]; char target[200]; } Item;
 static double WDVAL=0.0; // doc226 B3: decoupled weight decay (--wd, default 0 bit-exact)
 static double CLIPMULT=0.0; static double CLIPTHR=0.0; // doc368 cliprow: --cliprow MULT x median init row norm over normon MATS rows, applied after each opt step; 0=off bit-exact
-static double ENRICH6=0; static long ENRICH6N=0; static int W6DRAW=0; // doc376 loop3 --w6: single-pair draws Wd in {4,5,6} (default 0 bit-exact)
+static double ENRICH6=0; static long ENRICH6N=0; static int W6DRAW=0; static int CROSSMODE=0; // doc376 loop3 --w6: single-pair draws Wd in {4,5,6} (default 0 bit-exact)
 static int HOLDN=0; // doc379 loop4 --holdcarry N: redraw while carryChainLen>=N (default 0 bit-exact)
 static double WARMSCALE=1.0;
 static int CLAMPB=-1, CLAMPU=-1; // doc294 clampunit (eval-mode; default off) // doc279: --warmscale s multiplies init weights post-load (default 1.0 bit-exact)
@@ -134,7 +135,7 @@ static double CARRYBOOST=0.0; // doc226 B2: long-carry oversampling probability 
 static int carryChainLen(int a,int b){ int carry=0,run=0,best=0; while(a>0||b>0){ int sm=(a%10)+(b%10)+carry; carry=(sm>=10)?1:0; run=carry?run+1:0; if(run>best)best=run; a/=10; b/=10; } return best; }
 static int borrowChainLen(int a,int b){ int br=0,run=0,best=0; while(a>0||b>0){ int t=(a%10)-(b%10)-br; br=(t<0)?1:0; run=br?run+1:0; if(run>best)best=run; a/=10; b/=10; } return best; } // doc396 holdborrow mirror
 static void drawAllT(Rng*rng,const char*arm,Item*it){
-  if(strcmp(arm,"T5")==0){ int Wd; if(ENRICH6>0){ if(rng_next(rng)<ENRICH6){ Wd=6; ENRICH6N++; } else Wd=(rng_next(rng)<0.5?5:4); } else Wd = W6DRAW ? 4+(int)(rng_next(rng)*3.0) : (rng_next(rng)<0.5?5:4); int hi=1; for(int k=0;k<Wd;k++) hi*=10; int a=(int)floor(rng_next(rng)*hi), b=(int)floor(rng_next(rng)*hi); int hg=0; while(HOLDN>0 && hg<12 && carryChainLen(a,b)>=HOLDN){ a=(int)floor(rng_next(rng)*hi); b=(int)floor(rng_next(rng)*hi); hg++; } snprintf(it->prompt,sizeof(it->prompt),"%0*d+%0*d=",Wd,a,Wd,b); encBin(arm,a,b,Wd,it->target); return; } // doc241 B6/T5 single-task
+  if(strcmp(arm,"T5")==0){ if(CROSSMODE>0 && ENRICH6>0 && rng_next(rng)<ENRICH6){ int a,b; ENRICH6N++; if(CROSSMODE==1){ a=(int)floor(rng_next(rng)*100000); b=(int)floor(rng_next(rng)*100000); } else { static const int PA[6]={99999,999999,99999,999999,199999,899999}; static const int PB[6]={1,1,99999,999999,1,1}; int idx=(int)floor(rng_next(rng)*6); if(idx>5) idx=5; a=PA[idx]; b=PB[idx]; } snprintf(it->prompt,sizeof(it->prompt),"%06d+%06d=",a,b); encBin(arm,a,b,6,it->target); return; } int Wd; if(ENRICH6>0){ if(rng_next(rng)<ENRICH6){ Wd=6; ENRICH6N++; } else Wd=(rng_next(rng)<0.5?5:4); } else Wd = W6DRAW ? 4+(int)(rng_next(rng)*3.0) : (rng_next(rng)<0.5?5:4); int hi=1; for(int k=0;k<Wd;k++) hi*=10; int a=(int)floor(rng_next(rng)*hi), b=(int)floor(rng_next(rng)*hi); int hg=0; while(HOLDN>0 && hg<12 && carryChainLen(a,b)>=HOLDN){ a=(int)floor(rng_next(rng)*hi); b=(int)floor(rng_next(rng)*hi); hg++; } snprintf(it->prompt,sizeof(it->prompt),"%0*d+%0*d=",Wd,a,Wd,b); encBin(arm,a,b,Wd,it->target); return; } // doc241 B6/T5 single-task
   if(strcmp(arm,"S1")==0||strcmp(arm,"S2")==0||strcmp(arm,"S3")==0){ int Wd = W6DRAW ? 4+(int)(rng_next(rng)*3.0) : (rng_next(rng)<0.5?5:4); int hi=1; for(int k=0;k<Wd;k++) hi*=10; int a=(int)floor(rng_next(rng)*hi), b=(int)floor(rng_next(rng)*hi); if(b>a){ int t=a; a=b; b=t; } int hg=0; while(HOLDBN>0&&hg<12&&borrowChainLen(a,b)>=HOLDBN){ a=(int)floor(rng_next(rng)*hi); b=(int)floor(rng_next(rng)*hi); if(b>a){ int t=a; a=b; b=t; } hg++; } snprintf(it->prompt,sizeof(it->prompt),"%0*d+%0*d=",Wd,a,Wd,b); encSubArm(arm,a,b,Wd,it->target); return; } // doc248 S1 / doc277 S2 / doc312 S3 single-task: '+' bytes, subtraction semantics
   if(arm[0]=='M'){ int hi=pow10i(OPW); int a=(int)floor(rng_next(rng)*hi), b=(int)floor(rng_next(rng)*hi); snprintf(it->prompt,sizeof(it->prompt),"%0*d*%0*d=",OPW,a,OPW,b); encMul(arm,a,b,it->target); return; } // doc312 opwidth
   double u=rng_next(rng);
@@ -653,13 +654,14 @@ static double* blocksForwardG(const double*W,double*x_in,LayerCache*lc,const dou
     for(int i=0;i<S*E;i++) xn2[i]=c->x1[i]+mlpout[i];
     free(mlpout);
     c->xOut=xn2; x=xn2;
-    if(ABST_ON&&l==0&&ABST_DONOR){ // doc392: eval-only block0->block1 activation patch (flag-off bit-exact)
+    if(ABST_ON&&l==0&&(ABST_DONOR||ABST_MODE==2)){ // doc392: eval-only block0->block1 activation patch (flag-off bit-exact)
       for(int p=ABST_LO;p<S;p++){
         double *row=x+p*E; const double *drow=ABST_DONOR+p*E;
         if(ABST_MODE==0){ for(int i=0;i<E;i++) row[i]=drow[i]; }
-        else { double dd=0,rd=0; for(int i=0;i<E;i++){ dd+=drow[i]*ABST_U[i]; rd+=row[i]*ABST_U[i]; } double df=dd-rd; for(int i=0;i<E;i++) row[i]+=df*ABST_U[i]; }
+        else if(ABST_MODE==2){ double rd=0; for(int i=0;i<E;i++) rd+=row[i]*ABST_U[i]; for(int i=0;i<E;i++) row[i]-=rd*ABST_U[i]; } else { double dd=0,rd=0; for(int i=0;i<E;i++){ dd+=drow[i]*ABST_U[i]; rd+=row[i]*ABST_U[i]; } double df=dd-rd; for(int i=0;i<E;i++) row[i]+=df*ABST_U[i]; }
       }
     }
+    if(ABST1_ON&&l==1&&ABST1_MODE==2){ for(int p=ABST1_LO;p<S;p++){ if(ABST1_SLOT>0){ int tt=p-(ABST1_EQ+1); if(tt<0||tt>=4*ABST1_WD-1) continue; int want; if(tt<3){ want=(tt==0?1:(tt==1?2:3)); } else { int cy=(tt-3)%4; want=(cy==0?4:cy); } if(want!=ABST1_SLOT) continue; } double *row=x+p*E; double rd=0; for(int i=0;i<E;i++) rd+=row[i]*ABST1_U[i]; for(int i=0;i<E;i++) row[i]-=rd*ABST1_U[i]; } }
   }
   return x;
 }
@@ -1050,7 +1052,7 @@ static void polarCubic(const double*Xin,int rows0,int cols0,double*out){
 // One-sided Jacobi orthogonalization on the tall orientation, then P = sum_{sigma_j > smax*1e-12} u_j v_j^T.
 static void polarJacobiTall(const double*Xin,int m,int n,double*out){
   // Column-major work copies BC (n cols x m) and VC (n cols x n): contiguous dots/rotations.
-  static _Thread_local double *POLBC=NULL,*POLVC=NULL; static _Thread_local size_t POLBCN=0,POLVCN=0; if(POLBCN<(size_t)m*n){ free(POLBC); POLBC=dalloc((size_t)m*n); POLBCN=(size_t)m*n; } if(POLVCN<(size_t)n*n){ free(POLVC); POLVC=dalloc((size_t)n*n); POLVCN=(size_t)n*n; } double *BC=POLBC,*VC=POLVC;
+  double *BC=dalloc((size_t)m*n), *VC=dalloc((size_t)n*n);
   for(int j=0;j<n;j++){ for(int i=0;i<m;i++) BC[j*m+i]=Xin[i*n+j]; }
   for(int i=0;i<n*n;i++) VC[i]=0; for(int j=0;j<n;j++) VC[j*n+j]=1.0;
   for(int sweep=0;sweep<20;sweep++){
@@ -1085,7 +1087,7 @@ static void polarJacobiTall(const double*Xin,int m,int n,double*out){
       for(int i=0;i<m;i++){ double u=b[i]*inv; if(u==0) continue; double* restrict o=out+i*n; for(int k=0;k<n;k++) o[k]+=u*v[k]; }
     }
   }
-  
+  free(BC); free(VC);
 }
 // Warm-started Jacobi polar (doc171 v9): previous step's V per Normuon matrix is cached;
 // init BC=A*Vprev, VC=Vprev, sweep to the SAME tolerances => same converged truncated object
@@ -1095,7 +1097,7 @@ static double *VCACHE[16];
 static int VCINIT[16];
 static int COLDPOLAR=1; // doc172: DEFAULT COLD (warm V-cache poisoned stag recovery: 0/11 arms warm vs recovery cold, wall-equal). --warmpolar opts back in.
 static void polarJacobiTallWarm(const double*Xin,int m,int n,double*out,double*Vcache,int useWarm){
-  static _Thread_local double *POLBC=NULL,*POLVC=NULL; static _Thread_local size_t POLBCN=0,POLVCN=0; if(POLBCN<(size_t)m*n){ free(POLBC); POLBC=dalloc((size_t)m*n); POLBCN=(size_t)m*n; } if(POLVCN<(size_t)n*n){ free(POLVC); POLVC=dalloc((size_t)n*n); POLVCN=(size_t)n*n; } double *BC=POLBC,*VC=POLVC;
+  double *BC=dalloc((size_t)m*n), *VC=dalloc((size_t)n*n);
   if(useWarm && Vcache){
     for(int j=0;j<n;j++) for(int i=0;i<m;i++){ double s=0; for(int k=0;k<n;k++) s+=Xin[i*n+k]*Vcache[k*n+j]; BC[j*m+i]=s; }
     memcpy(VC,Vcache,(size_t)n*n*sizeof(double));
@@ -1136,7 +1138,7 @@ static void polarJacobiTallWarm(const double*Xin,int m,int n,double*out,double*V
       for(int i=0;i<m;i++){ double u=b[i]*inv; if(u==0) continue; double* restrict o=out+i*n; for(int k=0;k<n;k++) o[k]+=u*v[k]; }
     }
   }
-  
+  free(BC); free(VC);
 }
 // ---- derived spectral filter (doc187 rung4 fits, HR194): polar gains 1 -> phi(sigma)=sigma/(a*sigma^b+mu) per matrix (specIdx-keyed, measured on grad blocks mega9201 batch16). Downstream NorMuon row-norm + RMS rescale unchanged (absolute scale cancels). Cold Jacobi only.
 static int FILTMODE=0;
@@ -1158,7 +1160,7 @@ static void filtFit(int specIdx,double*fa,double*fb,double*fmu){
   }
 }
 static void filtJacobiTall(const double*Xin,int m,int n,double*out,double fa,double fb,double fmu){
-  static _Thread_local double *POLBC=NULL,*POLVC=NULL; static _Thread_local size_t POLBCN=0,POLVCN=0; if(POLBCN<(size_t)m*n){ free(POLBC); POLBC=dalloc((size_t)m*n); POLBCN=(size_t)m*n; } if(POLVCN<(size_t)n*n){ free(POLVC); POLVC=dalloc((size_t)n*n); POLVCN=(size_t)n*n; } double *BC=POLBC,*VC=POLVC;
+  double *BC=dalloc((size_t)m*n), *VC=dalloc((size_t)n*n);
   for(int j=0;j<n;j++){ for(int i=0;i<m;i++) BC[j*m+i]=Xin[i*n+j]; }
   for(int i=0;i<n*n;i++) VC[i]=0; for(int j=0;j<n;j++) VC[j*n+j]=1.0;
   for(int sweep=0;sweep<20;sweep++){
@@ -1196,7 +1198,7 @@ static void filtJacobiTall(const double*Xin,int m,int n,double*out,double fa,dou
       for(int i=0;i<m;i++){ double u=b[i]*cf; if(u==0) continue; double* restrict o=out+i*n; for(int k=0;k<n;k++) o[k]+=u*v[k]; }
     }
   }
-  
+  free(BC); free(VC);
 }
 static void filtJacobi(const double*Xin,int rows0,int cols0,double*out,double fa,double fb,double fmu){
   if(rows0>=cols0){ filtJacobiTall(Xin,rows0,cols0,out,fa,fb,fmu); return; }
@@ -1278,15 +1280,15 @@ static void normonStep(const double*g,int step,double lr,double*W){
 #pragma omp parallel for schedule(dynamic,1)
   for(int mi=0;mi<NMATS;mi++){
     Mat *mt=&MATS[mi]; int nE=mt->rows*mt->cols;
-    static _Thread_local double *NMOM=NULL,*NO=NULL,*NU=NULL; static _Thread_local int NMOMN=0,NON=0,NUN=0; if(NMOMN<nE){ free(NMOM); NMOM=dalloc(nE); NMOMN=nE; } double *mom=NMOM;
+    double *mom=dalloc(nE);
     for(int k=0;k<nE;k++){ int ix=mt->off+k; BUFs[ix]=0.95*BUFs[ix]+g[ix]; mom[k]=g[ix]+0.95*BUFs[ix]; }
-    if(NON<nE){ free(NO); NO=dalloc(nE); NON=nE; } double *O=NO;
+    double *O=dalloc(nE);
     if(FILTMODE){ double fa,fb,fmu; filtFit(mt->specIdx,&fa,&fb,&fmu); filtJacobi(mom,mt->rows,mt->cols,O,fa,fb,fmu); }
     else polarWarm(mi,mom,mt->rows,mt->cols,O);
-    
+    free(mom);
     double *vr=VROW[mi];
     for(int i=0;i<mt->rows;i++){ double s=0; for(int j=0;j<mt->cols;j++){ double v=O[i*mt->cols+j]; s+=v*v; } vr[i]=0.95*vr[i]+0.05*(s/mt->cols); }
-    if(NUN<nE){ free(NU); NU=dalloc(nE); NUN=nE; } double *U=NU;
+    double *U=dalloc(nE);
     for(int i=0;i<mt->rows;i++){ double sc=1.0/sqrt(vr[i]/bc+1e-10); for(int j=0;j<mt->cols;j++) U[i*mt->cols+j]=O[i*mt->cols+j]*sc; }
     double so=0,su=0; for(int k=0;k<nE;k++){ so+=O[k]*O[k]; su+=U[k]*U[k]; }
     double rs=sqrt((so?so:1.0)/(su?su:1.0));
@@ -1294,7 +1296,7 @@ static void normonStep(const double*g,int step,double lr,double*W){
     double scale=lr*sqrt((double)(mt->rows>mt->cols?mt->rows:mt->cols));
     for(int k=0;k<nE;k++) W[mt->off+k]-=scale*U[k];
     for(int k=0;k<nE;k++) if(WDVAL>0) W[mt->off+k]-=lr*WDVAL*W[mt->off+k];
-    
+    free(O); free(U);
   }
   PROF_POLAR+=nowSec()-_tpn;
 }
@@ -1697,6 +1699,54 @@ static void abstCalibU(const double*W,int lo,double*uOut){ // dir from disjoint-
   double nrm=0; for(int i=0;i<E;i++) nrm+=uOut[i]*uOut[i]; nrm=sqrt(nrm);
   if(nrm>0) for(int i=0;i<E;i++) uOut[i]/=nrm;
 }
+static void r3CalibU(const double*W,double*uOut){
+  double *s0=dalloc((size_t)E); double *s1=dalloc((size_t)E);
+  for(int i=0;i<E;i++){ s0[i]=0; s1[i]=0; }
+  long c0=0,c1=0;
+  for(int Wd=4;Wd<=5;Wd++){
+    Item *set=(Item*)malloc(sizeof(Item)*60); armSetBin("T5",Wd,60,555001,set);
+    for(int iti=0;iti<60;iti++){
+      int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&set[iti],ids,lp,lt,&S,&pl,&np);
+      int a=0,b=0; if(sscanf(set[iti].prompt,"%d+%d=",&a,&b)!=2) continue;
+      int cOut[16]; { int c=0; for(int k=0;k<Wd;k++){ int p10=1; for(int t=0;t<k;t++)p10*=10; int sm=((a/p10)%10)+((b/p10)%10)+c; c=(sm>=10)?1:0; cOut[k]=c; } }
+      int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;}
+      if(eq<0) continue;
+      double *tca,*tsa; trigBuildG(ids,S,&tca,&tsa);
+      double *x0=embedG(W,ids,S);
+      PassCache pc; memset(&pc,0,sizeof(pc)); forwardPassG(W,x0,&pc,tca,tsa,S);
+      for(int tt=0;tt<4*Wd-1;tt++){
+        int col,dig=0;
+        if(tt<3){ col=0; dig=(tt==1); } else { int q=tt-3; col=1+q/4; dig=(q%4==2); }
+        if(!dig) continue;
+        int pp=eq+1+tt; if(pp<0||pp>=S) continue;
+        const double*row=pc.lc[1].xOut+pp*E;
+        if(cOut[col]){ for(int i=0;i<E;i++) s1[i]+=row[i]; c1++; } else { for(int i=0;i<E;i++) s0[i]+=row[i]; c0++; }
+      }
+      freePassG(&pc); free(x0); free(tca); free(tsa);
+    }
+    free(set);
+  }
+  for(int i=0;i<E;i++) uOut[i]=(c1>0?s1[i]/(double)c1:0)-(c0>0?s0[i]/(double)c0:0);
+  free(s0); free(s1);
+  double nrm=0; for(int i=0;i<E;i++) nrm+=uOut[i]*uOut[i]; nrm=sqrt(nrm);
+  if(nrm>0) for(int i=0;i<E;i++) uOut[i]/=nrm;
+}
+static void abstGenR3(const double*W,const Item*recip,double*uVec,int slot,int lo,char*gen){
+  int ids[512]; int S=0;
+  for(int i=0;recip->prompt[i];i++) ids[S++]=tok_of_char(recip->prompt[i]);
+  int tl=(int)strlen(recip->target);
+  double *lg=dalloc((size_t)512*V);
+  ABST1_EQ=S-1; ABST1_WD=(S-1)/2;
+  for(int s=0;s<tl;s++){
+    ABST1_ON=1; ABST1_MODE=2; ABST1_U=uVec; ABST1_SLOT=slot; ABST1_LO=lo;
+    forwardDeliverG(W,ids,S,lg);
+    ABST1_ON=0;
+    int row=(S-1)*V,best=0; double bv=lg[row];
+    for(int t=1;t<V;t++) if(lg[row+t]>bv){ bv=lg[row+t]; best=t; }
+    gen[s]=VOCAB_STR[best]; ids[S++]=best;
+  }
+  gen[tl]=0; free(lg);
+}
 static void abstGen(const double*W,const Item*recip,const Item*donor,int mode,double*uVec,int lo,char*gen){
   int ids[512],dids[512]; int S=0;
   for(int i=0;recip->prompt[i];i++) ids[S++]=tok_of_char(recip->prompt[i]);
@@ -1717,6 +1767,10 @@ static void abstGen(const double*W,const Item*recip,const Item*donor,int mode,do
       memcpy(lg,pcR.logits,(size_t)S*V*sizeof(double));
       freePassG(&pcR); free(x0); free(tca2); free(tsa2);
       freePassG(&pcD); free(x0d); free(tca); free(tsa);
+    } else if(mode==2){
+      ABST_ON=1; ABST_MODE=2; ABST_U=uVec; ABST_DONOR=NULL; ABST_LO=lo;
+      forwardDeliverG(W,ids,S,lg);
+      ABST_ON=0; ABST_DONOR=NULL;
     } else {
       forwardDeliverG(W,ids,S,lg);
     }
@@ -1766,28 +1820,114 @@ static void attnRun(const double*W,int argc,char**argv){ // doc411 queuebuild: b
   }
   printf("}}");
 }
+static void tfEmitRun(const double*W){
+  int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0;
+  printf(",\"tfEmit\":{\"widths\":{");
+  for(int Wd=4;Wd<=7;Wd++){
+    Item *set=(Item*)malloc(sizeof(Item)*60); armSetBin("T5",Wd,60,2026,set);
+    long tfN[4]={0,0,0,0}, tfC[4]={0,0,0,0}; long frErr[4]={0,0,0,0}; long frExact=0;
+    for(int iti=0;iti<60;iti++){
+      int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&set[iti],ids,lp,lt,&S,&pl,&np);
+      int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;}
+      if(eq<0) continue;
+      double *tca,*tsa; trigBuildG(ids,S,&tca,&tsa);
+      double *x0=embedG(W,ids,S);
+      PassCache pc; memset(&pc,0,sizeof(pc)); forwardPassG(W,x0,&pc,tca,tsa,S);
+      for(int tt=0;tt<4*Wd-1;tt++){
+        int pp=eq+1+tt; if(pp<1||pp>=S) continue;
+        int slot; if(tt<3){ slot=(tt==0?1:(tt==1?0:2)); } else { int cy=(tt-3)%4; slot=(cy==0?3:(cy==1?1:(cy==2?0:2))); }
+        int best=0; double bv=pc.logits[(pp-1)*V];
+        for(int v=1;v<V;v++){ double vv=pc.logits[(pp-1)*V+v]; if(vv>bv){bv=vv;best=v;} }
+        tfN[slot]++; if(best==ids[pp]) tfC[slot]++;
+      }
+      freePassG(&pc); free(x0); free(tca); free(tsa);
+      {
+        int gids[512]; int GS=0;
+        for(int i=0;set[iti].prompt[i];i++) gids[GS++]=tok_of_char(set[iti].prompt[i]);
+        int tl=(int)strlen(set[iti].target);
+        double *lg=dalloc((size_t)512*V);
+        int firstErr=-1;
+        for(int s=0;s<tl;s++){
+          forwardDeliverG(W,gids,GS,lg);
+          int row=(GS-1)*V,best=0; double bv=lg[row];
+          for(int v=1;v<V;v++) if(lg[row+v]>bv){ bv=lg[row+v]; best=v; }
+          char gc=VOCAB_STR[best]; gids[GS++]=best;
+          if(firstErr<0&&s<4*Wd-1&&gc!=set[iti].target[s]) firstErr=s;
+        }
+        free(lg);
+        if(firstErr<0) frExact++; else { int tt=firstErr; int slot; if(tt<3){ slot=(tt==0?1:(tt==1?0:2)); } else { int cy=(tt-3)%4; slot=(cy==0?3:(cy==1?1:(cy==2?0:2))); } frErr[slot]++; }
+      }
+    }
+    free(set);
+    printf("%s\"%d\":{\"tfDigit\":[%ld,%ld],\"tfCin\":[%ld,%ld],\"tfCarry\":[%ld,%ld],\"tfSep\":[%ld,%ld],\"freeExact\":%ld,\"freeErrDigit\":%ld,\"freeErrCin\":%ld,\"freeErrCarry\":%ld,\"freeErrSep\":%ld}",Wd>4?",":"",Wd,tfC[0],tfN[0],tfC[1],tfN[1],tfC[2],tfN[2],tfC[3],tfN[3],frExact,frErr[0],frErr[1],frErr[2],frErr[3]);
+  }
+  printf("}}");
+  LOOPK=savedK;
+}
+static void rawEsc(const char*s){
+  for(int i=0;s[i];i++){ char c=s[i]; if(c==10) printf("\\n"); else if(c==34) printf("\\\""); else if(c==92) printf("\\\\"); else putchar(c); }
+}
+static int greedyRawStr(const double*W,const Item*it,char*gen){
+  int ids[512]; int S=0;
+  for(int i=0;it->prompt[i];i++) ids[S++]=tok_of_char(it->prompt[i]);
+  int tl=(int)strlen(it->target);
+  for(int s=0;s<tl;s++){
+    FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
+    int row=(S-1)*V, best=0; double bv=fc.logits[row];
+    for(int t=1;t<V;t++) if(fc.logits[row+t]>bv){ bv=fc.logits[row+t]; best=t; }
+    freeFwd(&fc);
+    gen[s]=VOCAB_STR[best]; ids[S++]=best;
+  }
+  gen[tl]=0;
+  return strcmp(gen,it->target)==0;
+}
+static void rawPrintItem(const double*W,const char*kind,int Wd,int a,int b,const Item*it){
+  char gen[512];
+  int ex=greedyRawStr(W,it,gen);
+  int fe=-1;
+  for(int i=0;it->target[i];i++) if(gen[i]!=it->target[i]){ fe=i; break; }
+  printf("{\"raw\":1,\"kind\":\"%s\",\"Wd\":%d,\"a\":%d,\"b\":%d,\"prompt\":\"",kind,Wd,a,b);
+  rawEsc(it->prompt);
+  printf("\",\"target\":\"");
+  rawEsc(it->target);
+  printf("\",\"gen\":\"");
+  rawEsc(gen);
+  printf("\",\"exact\":%d,\"fePos\":%d}\n",ex,fe);
+}
+static void rawAnsRun(const double*W){
+  static const int cust[][3]={{5,99999,1},{6,99999,1},{6,999999,1},{5,99999,99999},{6,555555,555555},{6,100000,1},{4,9999,1},{5,9999,1},{6,123456,654321},{5,12345,54321},{6,999999,999999},{7,9999999,1},{5,89999,1},{6,899999,1},{7,999999,1},{6,100000,999999}};
+  int nc=(int)(sizeof(cust)/sizeof(cust[0]));
+  for(int i=0;i<nc;i++){ Item it; memset(&it,0,sizeof(it)); snprintf(it.prompt,sizeof(it.prompt),"%0*d+%0*d=",cust[i][0],cust[i][1],cust[i][0],cust[i][2]); encBin("T5",cust[i][1],cust[i][2],cust[i][0],it.target); rawPrintItem(W,"custom",cust[i][0],cust[i][1],cust[i][2],&it); }
+  for(int Wd=4;Wd<=8;Wd++){
+    Item *set=(Item*)malloc(sizeof(Item)*60); armSetBin("T5",Wd,60,2026,set);
+    for(int i=0;i<60;i++){ int a=0,b=0; sscanf(set[i].prompt,"%d+%d=",&a,&b); rawPrintItem(W,"std",Wd,a,b,&set[i]); }
+    free(set);
+  }
+}
 static void abstRun(const double*W,int argc,char**argv){
   const char*modeS=getArg(argc,argv,"--abstmode","full");
-  int mode=strcmp(modeS,"dir")==0?1:0;
+  int r3slot=(strcmp(modeS,"r3d")==0?2:(strcmp(modeS,"r3c")==0?1:0));
+  int mode=strcmp(modeS,"dir")==0?1:(strcmp(modeS,"abl")==0?2:((strcmp(modeS,"r3d")==0||strcmp(modeS,"r3c")==0||strcmp(modeS,"r3a")==0)?3:0));
   int lo=atoi(getArg(argc,argv,"--abstlo","0"));
   int nPairs=atoi(getArg(argc,argv,"--abstn","60"));
   int seed=atoi(getArg(argc,argv,"--abstseed","99173"));
   int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0;
   double *uVec=NULL,*uRand=NULL;
-  if(mode==1){
+  if(mode>=1){
     uVec=dalloc(E); abstCalibU(W,lo,uVec);
     uRand=dalloc(E); Rng rr={(uint32_t)(seed+777)}; double nrm=0;
     for(int i=0;i<E;i++){ uRand[i]=redoGauss(&rr); nrm+=uRand[i]*uRand[i]; }
     nrm=sqrt(nrm); if(nrm>0) for(int i=0;i<E;i++) uRand[i]/=nrm;
   }
+  double *u3Vec=NULL; if(mode==3){ u3Vec=dalloc(E); r3CalibU(W,u3Vec); }
   Rng rng={(uint32_t)seed};
   long scT=0,fdT=0,foT=0,scF=0,fdF=0,foF=0; // doc396 v2: trace/final split per condition
   long rScT=0,rFdT=0,rFoT=0,rScF=0,rFdF=0,rFoF=0;
   long sScT=0,sFdT=0,sFoT=0,sScF=0,sFdF=0,sFoF=0;
   long sdScT=0,sdFdT=0,sdFoT=0; // doc411 queuebuild: sham patch scored on true-donor trace positions (non-vacuous control)
   long rdScT=0,rdFdT=0,rdFoT=0,rdScF=0,rdFdF=0,rdFoF=0;
-  int plainR=0,plainD=0,done=0,att=0;
-  char gR[512],gD[512],gP[512],gRec[512],gS[512],gRand[512];
+  int plainR=0,plainD=0,done=0,att=0; int ablExactR=0,ablExactD=0,ablShamR=0,ablShamD=0; int r3ExactR=0,r3ExactD=0,r3ShamR=0;
+  char gR[512],gD[512],gP[512],gRec[512],gS[512],gRand[512],gAbl[512],gAblR[512],gAblS[512],gR3[512],gR3R[512],gR3S[512];
   while(done<nPairs&&att<nPairs*30){
     att++;
     int Wd=(rng_next(&rng)<0.5?4:5);
@@ -1809,8 +1949,12 @@ static void abstRun(const double*W,int argc,char**argv){
       abstScoreR(it1.target,it0.target,gRec,tLo,tHi,&rScT,&rFdT,&rFoT); abstScoreR(it1.target,it0.target,gRec,fLo,tl2,&rScF,&rFdF,&rFoF);
       abstScoreR(it0.target,itS.target,gS,tLo,tHi,&sScT,&sFdT,&sFoT); abstScoreR(it0.target,itS.target,gS,fLo,tl2,&sScF,&sFdF,&sFoF); abstScoreR(it0.target,it1.target,gS,tLo,tHi,&sdScT,&sdFdT,&sdFoT);
       if(mode==1){ abstGen(W,&it0,&it1,1,uRand,lo,gRand); abstScoreR(it0.target,it1.target,gRand,tLo,tHi,&rdScT,&rdFdT,&rdFoT); abstScoreR(it0.target,it1.target,gRand,fLo,tl2,&rdScF,&rdFdF,&rdFoF); }
+      if(mode==2){ abstGen(W,&it0,NULL,2,uVec,lo,gAbl); abstGen(W,&it1,NULL,2,uVec,lo,gAblR); abstGen(W,&it0,NULL,2,uRand,lo,gAblS); if(strcmp(gAbl,it0.target)==0) ablExactR++; if(strcmp(gAblR,it1.target)==0) ablExactD++; if(strcmp(gAblS,it0.target)==0) ablShamR++; }
+      if(mode==3){ abstGenR3(W,&it0,u3Vec,r3slot,lo,gR3); abstGenR3(W,&it1,u3Vec,r3slot,lo,gR3R); abstGenR3(W,&it0,uRand,r3slot,lo,gR3S); if(strcmp(gR3,it0.target)==0) r3ExactR++; if(strcmp(gR3R,it1.target)==0) r3ExactD++; if(strcmp(gR3S,it0.target)==0) r3ShamR++; }
     }
   }
+  printf("{\"abstR3\":{\"mode\":\"%s\",\"slot\":%d,\"nPairs\":%d,\"r3ExactR\":%d,\"r3ExactD\":%d,\"r3ShamR\":%d,\"plainR\":%d,\"plainD\":%d}}\n",modeS,r3slot,done,r3ExactR,r3ExactD,r3ShamR,plainR,plainD);
+  printf("{\"abstAbl\":{\"mode\":\"%s\",\"nPairs\":%d,\"ablExactR\":%d,\"ablExactD\":%d,\"ablShamR\":%d,\"plainR\":%d,\"plainD\":%d}}\n",modeS,done,ablExactR,ablExactD,ablShamR,plainR,plainD);
   printf(",\"abst\":{\"mode\":\"%s\",\"nPairs\":%d,\"attempts\":%d,\"scored\":%ld,\"flipDonor\":%ld,\"flipOther\":%ld,\"traceScored\":%ld,\"flipDonorTrace\":%ld,\"flipOtherTrace\":%ld,\"flipDonorFinal\":%ld,\"flipOtherFinal\":%ld,\"recipTraceScored\":%ld,\"recipFlipDonorTrace\":%ld,\"recipFlipDonorFinal\":%ld,\"shamTraceScored\":%ld,\"shamFlipDonorTrace\":%ld,\"shamFlipDonorFinal\":%ld,\"shamFlipOtherTrace\":%ld,\"shamOnDirTraceScored\":%ld,\"shamOnDirFlipDonorTrace\":%ld,\"shamOnDirFlipOtherTrace\":%ld,\"randFlipDonorTrace\":%ld,\"randFlipDonorFinal\":%ld,\"plainRecipExact\":%d,\"plainDonorExact\":%d,\"lo\":%d}",modeS,done,att,scT+scF,fdT+fdF,foT+foF,scT,fdT,foT,fdF,foF,rScT,rFdT,rFdF,sScT,sFdT,sFdF,sFoT,sdScT,sdFdT,sdFoT,rdFdT,rdFdF,plainR,plainD,lo);
   LOOPK=savedK; free(uVec); free(uRand);
 }
@@ -1916,7 +2060,8 @@ static int eval_main(int argc,char**argv){
     }
     printf("}");
   }
-  if(hasArg(argc,argv,"--abstpatch")){ abstRun(W,argc,argv); } // doc392 abst discriminator eval
+  if(hasArg(argc,argv,"--abstpatch")){ abstRun(W,argc,argv); }
+  if(hasArg(argc,argv,"--tfemit")){ tfEmitRun(W); } // doc392 abst discriminator eval
   if(hasArg(argc,argv,"--attndump")){ attnRun(W,argc,argv); } // doc411 queuebuild
   if(hasArg(argc,argv,"--evaltern")){
     Item *tset=malloc(sizeof(Item)*60); armSetTern(arm,60,2026,tset);
@@ -1927,6 +2072,7 @@ static int eval_main(int argc,char**argv){
     printf(",\"tern60\":%d,\"quat60\":%d",tc,qc);
   }
   printf("}\n");
+  if(hasArg(argc,argv,"--rawans")){ rawAnsRun(W); }
   free(W);
   return 0;
 }
@@ -2082,7 +2228,7 @@ static int train_main(int argc,char**argv){
   WARMSCALE=atof(getArg(argc,argv,"--warmscale","1")); if(!(WARMSCALE>0)){ printf("bad --warmscale\n"); return 1; } // doc279
   WDVAL=atof(getArg(argc,argv,"--wd","0"));
   CLIPMULT=atof(getArg(argc,argv,"--cliprow","0")); if(CLIPMULT<0){ printf("bad --cliprow\n"); return 1; } // doc368
-  W6DRAW=hasArg(argc,argv,"--w6")?1:0; ENRICH6=atof(getArg(argc,argv,"--enrich6","0")); if(!(ENRICH6>=0&&ENRICH6<=1)){ printf("bad --enrich6\n"); return 1; } // doc376 loop3 w6 draws
+  W6DRAW=hasArg(argc,argv,"--w6")?1:0; ENRICH6=atof(getArg(argc,argv,"--enrich6","0")); CROSSMODE=atoi(getArg(argc,argv,"--crossmode","0")); if(CROSSMODE<0||CROSSMODE>2){ printf("bad --crossmode\n"); return 1; } if(!(ENRICH6>=0&&ENRICH6<=1)){ printf("bad --enrich6\n"); return 1; } // doc376 loop3 w6 draws
   HOLDN=atoi(getArg(argc,argv,"--holdcarry","0")); if(HOLDN<0||HOLDN>9){ printf("bad --holdcarry\n"); return 1; } // doc379 loop4
   HOLDBN=atoi(getArg(argc,argv,"--holdborrow","0")); if(HOLDBN<0||HOLDBN>9){ printf("bad --holdborrow\n"); return 1; } TRAJFRESH=hasArg(argc,argv,"--trajfresh")?1:0; // doc396 clarify
   if(!(WDVAL>=0)){ printf("bad --wd\n"); return 1; }
@@ -2150,7 +2296,7 @@ static int train_main(int argc,char**argv){
   double *gAcc=dalloc(NPARAM), *gi=dalloc(NPARAM);
   double *g2Acc=NULL,*g2All=NULL,*m2A=NULL,*v2A=NULL;
   if(IMTPBETA>0||CARRYBETA>0||AUXRAND>0){ g2Acc=dalloc(NPARAM2); g2All=dalloc((size_t)bs*NPARAM2); m2A=dalloc(NPARAM2); v2A=dalloc(NPARAM2); }
-  Item *batchItems=malloc(sizeof(Item)*(size_t)bs); double *gAll=dalloc((size_t)bs*NPARAM); double *losses=dalloc((size_t)bs); double *teachBufAll=dalloc((size_t)bs*512*V);
+  Item *batchItems=malloc(sizeof(Item)*(size_t)bs); double *gAll=dalloc((size_t)bs*NPARAM); double *losses=dalloc((size_t)bs);
   double firstLoss=0; int haveFirst=0;
   double lossTrace[64]; int nTrace=0;
   double gradTrace[64]; int nGrad=0; Rng redoRng={(uint32_t)seed ^ 0x9e3779b9u}; // doc252
@@ -2173,9 +2319,10 @@ static int train_main(int argc,char**argv){
       double *teachBuf=NULL;
       if(TEACHMODE){
         FwdCache fct; memset(&fct,0,sizeof(fct)); forwardAll(WtG,ids,S,&fct);
-        teachBuf=teachBufAll+(size_t)b*512*V; memcpy(teachBuf,fct.logits,(size_t)S*V*sizeof(double)); freeFwd(&fct);
+        teachBuf=dalloc((size_t)S*V); memcpy(teachBuf,fct.logits,(size_t)S*V*sizeof(double)); freeFwd(&fct);
       }
       losses[b]=lossGradG(W,ids,S,lp,lt,np,gi_b, (IMTPBETA>0||CARRYBETA>0||AUXRAND>0)?(g2All+(size_t)b*NPARAM2):NULL, teachBuf);
+      free(teachBuf);
     }
     for(int b=0;b<bs;b++){ batchLoss+=losses[b]/bs; double *gi_b=gAll+(size_t)b*NPARAM; for(int i=0;i<NPARAM;i++) gAcc[i]+=gi_b[i]/bs; }
     if(IMTPBETA>0||CARRYBETA>0||AUXRAND>0){ for(int b=0;b<bs;b++){ double *g2_b=g2All+(size_t)b*NPARAM2; for(int i=0;i<NPARAM2;i++) g2Acc[i]+=g2_b[i]/bs; } }

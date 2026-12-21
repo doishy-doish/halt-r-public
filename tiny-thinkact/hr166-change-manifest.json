@@ -1194,6 +1194,31 @@
       "reversal": "restage teachtape 1857ed2c trainer (hr166-c-train-teachtape.c) to tiny-thinkact/ both lanes",
       "newSha256": "317558561db77e153a07614d1643ffd4d4e043ef97510c4b43666616a408fa27",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc456-bitsfix",
+      "date": "2026-12-21",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc456 bitsfix candidate on rangebuild 31755856: eval_main parses --emit-target-logprob (LP_TF_ONLY=1 eval-only), greedy correct-prefix accumulation gated off when LP_TF_ONLY, new tfBitsAccum teacher-forced unweighted bits over all target loss positions, reset moved before main loop. Flag-off bit-exact by construction (EMITLP defaults 0). 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults (succab ndiff0 gate vs rangebuild 31755856 prepool)",
+      "evidencePlan": "suites v41bitsfix PASSx2 + succab IDENTICALx5 vs rangebuild prepool; candidate staged at gate; on pass roll bitsfix to lanes; on fail restage rangebuild 31755856",
+      "reversal": "restage rangebuild 31755856 trainer (hr166-c-train-rangebuild.c) to tiny-thinkact/ both lanes",
+      "newSha256": "c1c8e9bfceefa6856fbb6ccf552b1980918561be6ebb81af1c33cbe85a206950",
+      "status": "staged-gate-pending"
     }
   ]
 }

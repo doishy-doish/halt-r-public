@@ -1169,6 +1169,31 @@
       "reversal": "restage iter3bias2 ecf484a5 trainer (hr166-c-train-iter3bias2.c) to tiny-thinkact/ both lanes",
       "newSha256": "1857ed2c79493f33982c3a806e9997cc453380ddf3662fb97ee1eaa6867b0c60",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc453-rangebuild",
+      "date": "2026-12-21",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc453/454 range candidate on teachtape 1857ed2c: --enrich6 p (train-only) draws Wd=6 with probability p in drawAllT T5 branch (else {4,5} 50/50), actual W6 count ENRICH6N to train receipt (enrich6/enrich6n fields). ENRICH6=0 path consumes no extra RNG draw (flag-off bit-exact). Arm J (--w6 uniform {4,5,6}) pre-exists in base, no build. 0 added params (training-side scalars only).",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults (succab ndiff0 gate vs teachtape 1857ed2c prepool)",
+      "evidencePlan": "suites v40range PASSx2 + succab IDENTICALx5 vs teachtape 1857ed2c prepool; candidate staged at gate; on pass roll + fire range wave hr166-range.yml seeds9686-90 (base/enrich50/enrich150/enrich500/J); on fail restage teachtape 1857ed2c",
+      "reversal": "restage teachtape 1857ed2c trainer (hr166-c-train-teachtape.c) to tiny-thinkact/ both lanes",
+      "newSha256": "317558561db77e153a07614d1643ffd4d4e043ef97510c4b43666616a408fa27",
+      "status": "staged-gate-pending"
     }
   ]
 }

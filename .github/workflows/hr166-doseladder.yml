@@ -1,4 +1,4 @@
-name: HR166 carrybeta dose ladder doc465 (T1 paired seeds 9531-35 x ctl/cb015/cb03/cb06)
+name: HR166 A1 dose ladder D1 D2 (doc492, seeds 9687-9690)
 on:
   workflow_dispatch:
     inputs:
@@ -8,33 +8,21 @@ on:
 permissions:
   contents: write
 jobs:
-  train:
+  sweep:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {name: ctl_9531, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9531 --gradlog"}
-          - {name: cb015_9531, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9531 --gradlog --carrybeta 0.15"}
-          - {name: cb03_9531, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9531 --gradlog --carrybeta 0.3"}
-          - {name: cb06_9531, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9531 --gradlog --carrybeta 0.6"}
-          - {name: ctl_9532, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9532 --gradlog"}
-          - {name: cb015_9532, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9532 --gradlog --carrybeta 0.15"}
-          - {name: cb03_9532, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9532 --gradlog --carrybeta 0.3"}
-          - {name: cb06_9532, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9532 --gradlog --carrybeta 0.6"}
-          - {name: ctl_9533, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9533 --gradlog"}
-          - {name: cb015_9533, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9533 --gradlog --carrybeta 0.15"}
-          - {name: cb03_9533, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9533 --gradlog --carrybeta 0.3"}
-          - {name: cb06_9533, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9533 --gradlog --carrybeta 0.6"}
-          - {name: ctl_9534, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9534 --gradlog"}
-          - {name: cb015_9534, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9534 --gradlog --carrybeta 0.15"}
-          - {name: cb03_9534, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9534 --gradlog --carrybeta 0.3"}
-          - {name: cb06_9534, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9534 --gradlog --carrybeta 0.6"}
-          - {name: ctl_9535, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9535 --gradlog"}
-          - {name: cb015_9535, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9535 --gradlog --carrybeta 0.15"}
-          - {name: cb03_9535, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9535 --gradlog --carrybeta 0.3"}
-          - {name: cb06_9535, args: "--arm T1 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9535 --gradlog --carrybeta 0.6"}
+          - {name: d1_9687, seed: 9687, p: 0.00375}
+          - {name: d1_9688, seed: 9688, p: 0.00375}
+          - {name: d1_9689, seed: 9689, p: 0.00375}
+          - {name: d1_9690, seed: 9690, p: 0.00375}
+          - {name: d2_9687, seed: 9687, p: 0.015}
+          - {name: d2_9688, seed: 9688, p: 0.015}
+          - {name: d2_9689, seed: 9689, p: 0.015}
+          - {name: d2_9690, seed: 9690, p: 0.015}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,16 +31,17 @@ jobs:
         run: |
           cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
           cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
-      - name: Train + eval
+      - name: Train arm substrate + evals (doc492)
         run: |
-          ./hr166c train ${{ matrix.args }} --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
-          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T1 --pos stag > ${{ matrix.name }}-eval.json || echo EVAL-FAIL
+          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --holdcarry 3 --teachtape --enrich6 ${{ matrix.p }} --crossmode 1 --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}-train.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --teachtape > ${{ matrix.name }}-base.json || echo FAIL-base
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --teachtape --rawans > ${{ matrix.name }}-raw.txt || echo FAIL-raw
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: hr166-doseladder-${{ inputs.tag }}-${{ matrix.name }}
           path: |
-            ${{ matrix.name }}.json
-            ${{ matrix.name }}-eval.json
-            ${{ matrix.name }}.bin
+            ${{ matrix.name }}-base.json
+            ${{ matrix.name }}-raw.txt
+            ${{ matrix.name }}-train.json
           if-no-files-found: warn

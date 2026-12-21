@@ -1643,7 +1643,7 @@
       "evidencePlan": "suites v58q2o PASSx2 + succab IDENTICALx5 vs cross1 prepool; candidate staged at gate; on pass roll q2ortho-oncross1 to lanes; on fail restage cross1 eab16edf",
       "reversal": "restage cross1 eab16edf trainer (hr166-c-train-cross1.c) to tiny-thinkact/ both lanes",
       "newSha256": "ee995a4a371f3492a763197652ad8a30747a413033cd9d7241339a24d8e2242f",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

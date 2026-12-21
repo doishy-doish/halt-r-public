@@ -1694,6 +1694,31 @@
       "reversal": "restage reladdrgs-onq2 acbb7d3f trainer (hr166-c-train-reladdrgs-onq2.c) to tiny-thinkact/ both lanes",
       "newSha256": "8e47b91376f75714a179ba192d0913b91d4b0233a77f92812b3bf1c526d57de4",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc496-stochk",
+      "date": "2026-12-21",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc496 stochk candidate on randsig 8e47b913: --stochk train-time stochastic loop counts (per-sequence Kd~U{1..4} from dedicated SKRNG seeded by run seed; lossGradG wrapper sets LOOPK=Kd incl 1 and calls lossGradGInner original body; eval untouched). Flag-off inert, 0 added params (delivered 100,032 receipt at gate).",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs q2ortho-oncross1 prepool)",
+      "evidencePlan": "suites v61sk PASSx2 + succab IDENTICALx5 vs randsig prepool; candidate staged at gate; on pass roll stochk to lanes; on fail restage randsig 8e47b913",
+      "reversal": "restage randsig 8e47b913 trainer (hr166-c-train-randsig.c) to tiny-thinkact/ both lanes",
+      "newSha256": "4a71421fb22d2ef96eb9ee6ef6e6aa156f03ea09289c12b0d470f024c54b3351",
+      "status": "staged-gate-pending"
     }
   ]
 }

@@ -1069,6 +1069,31 @@
       "reversal": "restage iter2 ad0b46a3 trainer (hr166-c-train-locbuild2.c) to tiny-thinkact/ both lanes",
       "newSha256": "ff8aa692abc12b0e29ed8fcc3dd1769a4d874e91a007776fa017ea38f7047a2c",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc425-compbuild",
+      "date": "2026-12-20",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Compbuild on locbuild d2ffe354 (doc425): T6 chained-addition arm (prompt a+b+d=, target cols(a,b)/intermediate/cols(c0,d)/final; train sampler intermediate<=9999, --evalchain test intermediate>=10000 with in-distribution ctrl). New arm+flag only; T6 never drawn unless --arm T6.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults (succab ndiff0 gate vs locbuild prepool)",
+      "evidencePlan": "suites v32comp PASSx2 + succab IDENTICALx5 vs locbuild prepool; candidate staged at gate; on pass roll + fire composition wave (hr166-chain.yml seeds9611-15); on fail restage locbuild",
+      "reversal": "restage locbuild d2ffe354 trainer (hr166-c-train-locbuild.c) to tiny-thinkact/ both lanes",
+      "newSha256": "683ac052301e4e02bf127c4f0a8df28aa81c9c946e50b417d9a3b3cd5b425b9b",
+      "status": "staged-gate-pending"
     }
   ]
 }

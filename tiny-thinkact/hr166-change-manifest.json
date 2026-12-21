@@ -1093,7 +1093,7 @@
       "evidencePlan": "suites v32comp PASSx2 + succab IDENTICALx5 vs locbuild prepool; candidate staged at gate; on pass roll + fire composition wave (hr166-chain.yml seeds9611-15); on fail restage locbuild",
       "reversal": "restage locbuild d2ffe354 trainer (hr166-c-train-locbuild.c) to tiny-thinkact/ both lanes",
       "newSha256": "683ac052301e4e02bf127c4f0a8df28aa81c9c946e50b417d9a3b3cd5b425b9b",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

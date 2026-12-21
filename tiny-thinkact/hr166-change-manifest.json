@@ -1292,7 +1292,7 @@
       "losslessClass": "trajectory-bit-exact at defaults (succab ndiff0 gate vs attnoff f8fac6a5 prepool)",
       "evidencePlan": "suites v44chim PASSx2 + succab IDENTICALx5 vs attnoff prepool; candidate staged at gate; on pass roll chimera to lanes; on fail restage attnoff f8fac6a5",
       "reversal": "restage attnoff f8fac6a5 trainer (hr166-c-train-attnoff.c) to tiny-thinkact/ both lanes",
-      "newSha256": "9ed5ce49d8c0f3e3db03dfe94cff83af52bc9c82bacee2ea998787fcb68fd3d5",
+      "newSha256": "d1b43a6edd33f57bcbe8c210d8808eba3c98f6c1519f5f1d142d770555ef2875",
       "status": "staged-gate-pending"
     }
   ]

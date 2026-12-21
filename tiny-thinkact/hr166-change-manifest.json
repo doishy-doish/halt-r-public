@@ -1644,6 +1644,31 @@
       "reversal": "restage cross1 eab16edf trainer (hr166-c-train-cross1.c) to tiny-thinkact/ both lanes",
       "newSha256": "ee995a4a371f3492a763197652ad8a30747a413033cd9d7241339a24d8e2242f",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc491-reladdrgs",
+      "date": "2026-12-21",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc491 reladdr-gs candidate on q2ortho-oncross1 ee995a4a: --reladdrgs generation-stable sig frame (prompt stag right-edge; separator 100.5; trace triples seg<Wd sig=100-local left-edge; answer seg>=Wd sig=100-(Wd-local) ansLen-anchored; Wd from prompt eq). RELADDR v1 branch untouched, kappa RELADDRK machinery reused. Flag-off inert, 0 added params (delivered 100,032 receipt at gate).",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs q2ortho-oncross1 prepool)",
+      "evidencePlan": "suites v59gs PASSx2 + succab IDENTICALx5 vs q2ortho-oncross1 prepool; candidate staged at gate; on pass roll reladdrgs-onq2 to lanes; on fail restage q2ortho-oncross1 ee995a4a",
+      "reversal": "restage q2ortho-oncross1 ee995a4a trainer (hr166-c-train-q2ortho-oncross1.c) to tiny-thinkact/ both lanes",
+      "newSha256": "acbb7d3fa58fe0122c10e37809481e8ee2c47c8412190f6b6dd1ad2b515c4043",
+      "status": "staged-gate-pending"
     }
   ]
 }

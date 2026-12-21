@@ -2134,7 +2134,7 @@ static int train_main(int argc,char**argv){
     double batchLoss=0;
     double _tfb=nowSec();
     for(int b=0;b<bs;b++) drawAllT(&rng, nArms?armsList[b%nArms]:arm, &batchItems[b]);
-#pragma omp parallel for schedule(static)
+#pragma omp parallel for schedule(dynamic,1)
     for(int b=0;b<bs;b++){
       int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&batchItems[b],ids,lp,lt,&S,&pl,&np);
       double *gi_b=gAll+(size_t)b*NPARAM;

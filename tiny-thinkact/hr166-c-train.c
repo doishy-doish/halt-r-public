@@ -1820,11 +1820,54 @@ static void attnRun(const double*W,int argc,char**argv){ // doc411 queuebuild: b
   }
   printf("}}");
 }
+static void tfEmitRun(const double*W){
+  int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0;
+  printf(",\"tfEmit\":{\"widths\":{");
+  for(int Wd=4;Wd<=7;Wd++){
+    Item *set=(Item*)malloc(sizeof(Item)*60); armSetBin("T5",Wd,60,2026,set);
+    long tfN[4]={0,0,0,0}, tfC[4]={0,0,0,0}; long frErr[4]={0,0,0,0}; long frExact=0;
+    for(int iti=0;iti<60;iti++){
+      int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&set[iti],ids,lp,lt,&S,&pl,&np);
+      int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;}
+      if(eq<0) continue;
+      double *tca,*tsa; trigBuildG(ids,S,&tca,&tsa);
+      double *x0=embedG(W,ids,S);
+      PassCache pc; memset(&pc,0,sizeof(pc)); forwardPassG(W,x0,&pc,tca,tsa,S);
+      for(int tt=0;tt<4*Wd-1;tt++){
+        int pp=eq+1+tt; if(pp<1||pp>=S) continue;
+        int slot; if(tt<3){ slot=(tt==0?1:(tt==1?0:2)); } else { int cy=(tt-3)%4; slot=(cy==0?3:(cy==1?1:(cy==2?0:2))); }
+        int best=0; double bv=pc.logits[(pp-1)*V];
+        for(int v=1;v<V;v++){ double vv=pc.logits[(pp-1)*V+v]; if(vv>bv){bv=vv;best=v;} }
+        tfN[slot]++; if(best==ids[pp]) tfC[slot]++;
+      }
+      freePassG(&pc); free(x0); free(tca); free(tsa);
+      {
+        int gids[512]; int GS=0;
+        for(int i=0;set[iti].prompt[i];i++) gids[GS++]=tok_of_char(set[iti].prompt[i]);
+        int tl=(int)strlen(set[iti].target);
+        double *lg=dalloc((size_t)512*V);
+        int firstErr=-1;
+        for(int s=0;s<tl;s++){
+          forwardDeliverG(W,gids,GS,lg);
+          int row=(GS-1)*V,best=0; double bv=lg[row];
+          for(int v=1;v<V;v++) if(lg[row+v]>bv){ bv=lg[row+v]; best=v; }
+          char gc=VOCAB_STR[best]; gids[GS++]=best;
+          if(firstErr<0&&s<4*Wd-1&&gc!=set[iti].target[s]) firstErr=s;
+        }
+        free(lg);
+        if(firstErr<0) frExact++; else { int tt=firstErr; int slot; if(tt<3){ slot=(tt==0?1:(tt==1?0:2)); } else { int cy=(tt-3)%4; slot=(cy==0?3:(cy==1?1:(cy==2?0:2))); } frErr[slot]++; }
+      }
+    }
+    free(set);
+    printf("%s\"%d\":{\"tfDigit\":[%ld,%ld],\"tfCin\":[%ld,%ld],\"tfCarry\":[%ld,%ld],\"tfSep\":[%ld,%ld],\"freeExact\":%ld,\"freeErrDigit\":%ld,\"freeErrCin\":%ld,\"freeErrCarry\":%ld,\"freeErrSep\":%ld}",Wd>4?",":"",Wd,tfC[0],tfN[0],tfC[1],tfN[1],tfC[2],tfN[2],tfC[3],tfN[3],frExact,frErr[0],frErr[1],frErr[2],frErr[3]);
+  }
+  printf("}}");
+  LOOPK=savedK;
+}
 static void abstRun(const double*W,int argc,char**argv){
   const char*modeS=getArg(argc,argv,"--abstmode","full");
   int r3slot=(strcmp(modeS,"r3d")==0?2:(strcmp(modeS,"r3c")==0?1:0));
-  int mode=strcmp(modeS,"dir")==0?1:((strcmp(modeS,"abl")==0||strcmp(modeS,"abl2")==0)?2:((strcmp(modeS,"r3d")==0||strcmp(modeS,"r3c")==0||strcmp(modeS,"r3a")==0)?3:0));
-  int r2b=(strcmp(modeS,"abl2")==0);
+  int mode=strcmp(modeS,"dir")==0?1:(strcmp(modeS,"abl")==0?2:((strcmp(modeS,"r3d")==0||strcmp(modeS,"r3c")==0||strcmp(modeS,"r3a")==0)?3:0));
   int lo=atoi(getArg(argc,argv,"--abstlo","0"));
   int nPairs=atoi(getArg(argc,argv,"--abstn","60"));
   int seed=atoi(getArg(argc,argv,"--abstseed","99173"));
@@ -1866,7 +1909,7 @@ static void abstRun(const double*W,int argc,char**argv){
       abstScoreR(it1.target,it0.target,gRec,tLo,tHi,&rScT,&rFdT,&rFoT); abstScoreR(it1.target,it0.target,gRec,fLo,tl2,&rScF,&rFdF,&rFoF);
       abstScoreR(it0.target,itS.target,gS,tLo,tHi,&sScT,&sFdT,&sFoT); abstScoreR(it0.target,itS.target,gS,fLo,tl2,&sScF,&sFdF,&sFoF); abstScoreR(it0.target,it1.target,gS,tLo,tHi,&sdScT,&sdFdT,&sdFoT);
       if(mode==1){ abstGen(W,&it0,&it1,1,uRand,lo,gRand); abstScoreR(it0.target,it1.target,gRand,tLo,tHi,&rdScT,&rdFdT,&rdFoT); abstScoreR(it0.target,it1.target,gRand,fLo,tl2,&rdScF,&rdFdF,&rdFoF); }
-      int loR=r2b?(int)strlen(it0.prompt):lo; int loD=r2b?(int)strlen(it1.prompt):lo; if(mode==2){ abstGen(W,&it0,NULL,2,uVec,loR,gAbl); abstGen(W,&it1,NULL,2,uVec,loD,gAblR); abstGen(W,&it0,NULL,2,uRand,loR,gAblS); if(strcmp(gAbl,it0.target)==0) ablExactR++; if(strcmp(gAblR,it1.target)==0) ablExactD++; if(strcmp(gAblS,it0.target)==0) ablShamR++; }
+      if(mode==2){ abstGen(W,&it0,NULL,2,uVec,lo,gAbl); abstGen(W,&it1,NULL,2,uVec,lo,gAblR); abstGen(W,&it0,NULL,2,uRand,lo,gAblS); if(strcmp(gAbl,it0.target)==0) ablExactR++; if(strcmp(gAblR,it1.target)==0) ablExactD++; if(strcmp(gAblS,it0.target)==0) ablShamR++; }
       if(mode==3){ abstGenR3(W,&it0,u3Vec,r3slot,lo,gR3); abstGenR3(W,&it1,u3Vec,r3slot,lo,gR3R); abstGenR3(W,&it0,uRand,r3slot,lo,gR3S); if(strcmp(gR3,it0.target)==0) r3ExactR++; if(strcmp(gR3R,it1.target)==0) r3ExactD++; if(strcmp(gR3S,it0.target)==0) r3ShamR++; }
     }
   }
@@ -1977,7 +2020,8 @@ static int eval_main(int argc,char**argv){
     }
     printf("}");
   }
-  if(hasArg(argc,argv,"--abstpatch")){ abstRun(W,argc,argv); } // doc392 abst discriminator eval
+  if(hasArg(argc,argv,"--abstpatch")){ abstRun(W,argc,argv); }
+  if(hasArg(argc,argv,"--tfemit")){ tfEmitRun(W); } // doc392 abst discriminator eval
   if(hasArg(argc,argv,"--attndump")){ attnRun(W,argc,argv); } // doc411 queuebuild
   if(hasArg(argc,argv,"--evaltern")){
     Item *tset=malloc(sizeof(Item)*60); armSetTern(arm,60,2026,tset);

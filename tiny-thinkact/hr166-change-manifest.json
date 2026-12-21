@@ -1519,6 +1519,31 @@
       "reversal": "restage r3 1cf12391 trainer (hr166-c-train-r3.c) to tiny-thinkact/ both lanes",
       "newSha256": "88dc67c52c0803ff389220f0c358f6ddb6026d415cac9c54243048fcbeff59d4",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc480-tfemit",
+      "date": "2026-12-21",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc480 tfemit candidate on r3 1cf12391: eval-only --tfemit (teacher-forced next-token accuracy by trace slot widths4-7 + free-running first-error slot distribution). Flag-off inert. 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs r3 prepool)",
+      "evidencePlan": "suites v55tf PASSx2 + succab IDENTICALx5 vs r3 prepool; candidate staged at gate; on pass roll tfemit to lanes; on fail restage r3 1cf12391",
+      "reversal": "restage r3 1cf12391 trainer (hr166-c-train-r3.c) to tiny-thinkact/ both lanes",
+      "newSha256": "53d3fe887a3800534f421f894643e1e22a789d485930b7ed3c2ea951faebe681",
+      "status": "staged-gate-pending"
     }
   ]
 }

@@ -1118,7 +1118,7 @@
       "evidencePlan": "suites v37floor PASSx2 + succab IDENTICALx5 vs bitsbuild ff8aa692 prepool; candidate already staged by this script at gate; on pass roll + floor/clamp sweeps fire; on fail restage lane-current compbuild 683ac052 (file hr166-c-train-compbuild.c)",
       "reversal": "restage compbuild 683ac052 trainer (hr166-c-train-compbuild.c) to tiny-thinkact/ both lanes",
       "newSha256": "24790dc2ecdb82f4b13d223311103a308ef7dfbf88ec6ff1026158a26db4730d",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

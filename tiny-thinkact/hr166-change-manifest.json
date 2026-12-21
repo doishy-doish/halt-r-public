@@ -1243,7 +1243,7 @@
       "evidencePlan": "suites v42perwidth PASSx2 + succab IDENTICALx5 vs bitsfix prepool; candidate staged at gate; on pass roll perwidth to lanes; on fail restage bitsfix c1c8e9bf",
       "reversal": "restage bitsfix c1c8e9bf trainer (hr166-c-train-bitsfix.c) to tiny-thinkact/ both lanes",
       "newSha256": "ba7a8cdf1188e469290b4526bca68a2a0d0ae00629ff1f90b059f3e09f8dd4f0",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

@@ -15,21 +15,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: loc_9521, seed: 9521, cfg: "p28t10", poseff: "28", temp: "1"}
-          - {name: loc_9521, seed: 9521, cfg: "p36t10", poseff: "36", temp: "1"}
-          - {name: loc_9521, seed: 9521, cfg: "p44t10", poseff: "44", temp: "1"}
-          - {name: loc_9521, seed: 9521, cfg: "pofft05", poseff: "-1", temp: "0.5"}
-          - {name: loc_9521, seed: 9521, cfg: "pofft20", poseff: "-1", temp: "2"}
-          - {name: loc_9522, seed: 9522, cfg: "p28t10", poseff: "28", temp: "1"}
-          - {name: loc_9522, seed: 9522, cfg: "p36t10", poseff: "36", temp: "1"}
-          - {name: loc_9522, seed: 9522, cfg: "p44t10", poseff: "44", temp: "1"}
-          - {name: loc_9522, seed: 9522, cfg: "pofft05", poseff: "-1", temp: "0.5"}
-          - {name: loc_9522, seed: 9522, cfg: "pofft20", poseff: "-1", temp: "2"}
-          - {name: loc_9523, seed: 9523, cfg: "p28t10", poseff: "28", temp: "1"}
-          - {name: loc_9523, seed: 9523, cfg: "p36t10", poseff: "36", temp: "1"}
-          - {name: loc_9523, seed: 9523, cfg: "p44t10", poseff: "44", temp: "1"}
-          - {name: loc_9523, seed: 9523, cfg: "pofft05", poseff: "-1", temp: "0.5"}
-          - {name: loc_9523, seed: 9523, cfg: "pofft20", poseff: "-1", temp: "2"}
+          - {name: loc_9521, seed: 9521}
+          - {name: loc_9522, seed: 9522}
+          - {name: loc_9523, seed: 9523}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,18 +26,26 @@ jobs:
         run: |
           cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
           cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
-      - name: Train seed bin (ignited recipe, iter2 trainer) if missing
+      - name: Train seed bin once (iter2 trainer, flag-off) + paired eval sweeps
         run: |
           ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --emit-target-logprob --holdcarry 3 --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}-train.json
-      - name: Eval sweep config poseff=${{ matrix.poseff }} attntemp=${{ matrix.temp }}
-        run: |
-          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --poseff-clamp ${{ matrix.poseff }} --attntemp ${{ matrix.temp }} > ${{ matrix.name }}-${{ matrix.cfg }}-evalcarry.json || echo SWFAIL
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --poseff-clamp -1 --attntemp 1 --emit-target-logprob > ${{ matrix.name }}-base-evalcarry.json || echo SWFAIL-base
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --poseff-clamp 28 --attntemp 1 --emit-target-logprob > ${{ matrix.name }}-p28t10-evalcarry.json || echo SWFAIL-p28t10
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --poseff-clamp 36 --attntemp 1 --emit-target-logprob > ${{ matrix.name }}-p36t10-evalcarry.json || echo SWFAIL-p36t10
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --poseff-clamp 44 --attntemp 1 --emit-target-logprob > ${{ matrix.name }}-p44t10-evalcarry.json || echo SWFAIL-p44t10
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --poseff-clamp -1 --attntemp 0.5 --emit-target-logprob > ${{ matrix.name }}-pofft05-evalcarry.json || echo SWFAIL-pofft05
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --poseff-clamp -1 --attntemp 2 --emit-target-logprob > ${{ matrix.name }}-pofft20-evalcarry.json || echo SWFAIL-pofft20
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: hr166-iter2-${{ inputs.tag }}-${{ matrix.name }}-${{ matrix.cfg }}
+          name: hr166-iter2-${{ inputs.tag }}-${{ matrix.name }}
           path: |
-            ${{ matrix.name }}-${{ matrix.cfg }}-evalcarry.json
+            ${{ matrix.name }}-base-evalcarry.json
+            ${{ matrix.name }}-p28t10-evalcarry.json
+            ${{ matrix.name }}-p36t10-evalcarry.json
+            ${{ matrix.name }}-p44t10-evalcarry.json
+            ${{ matrix.name }}-pofft05-evalcarry.json
+            ${{ matrix.name }}-pofft20-evalcarry.json
             ${{ matrix.name }}-train.json
             ${{ matrix.name }}.bin
           if-no-files-found: warn

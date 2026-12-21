@@ -1494,6 +1494,31 @@
       "reversal": "restage abstabl 307ba59a trainer (hr166-c-train-abstabl.c) to tiny-thinkact/ both lanes",
       "newSha256": "1cf12391567295a857f5825924a0d5770db7b3a5219cae95f0a9cd066986b3a9",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc478-r2b",
+      "date": "2026-12-21",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc478 R2b candidate on r3 1cf12391: --abstmode abl2 = mode2 block0 removal with per-item lo=eq+1 (prompt length) in recip-only gens; calibration/donor gens unchanged. Flag-off/other modes inert. 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs r3 prepool)",
+      "evidencePlan": "suites v54r2b PASSx2 + succab IDENTICALx5 vs r3 prepool; candidate staged at gate; on pass roll r2b to lanes; on fail restage r3 1cf12391",
+      "reversal": "restage r3 1cf12391 trainer (hr166-c-train-r3.c) to tiny-thinkact/ both lanes",
+      "newSha256": "88dc67c52c0803ff389220f0c358f6ddb6026d415cac9c54243048fcbeff59d4",
+      "status": "staged-gate-pending"
     }
   ]
 }

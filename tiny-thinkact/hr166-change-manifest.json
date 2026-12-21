@@ -1569,6 +1569,31 @@
       "reversal": "restage speedfix3 04e9dc62 trainer (hr166-c-train-speedfix3.c) to tiny-thinkact/ both lanes",
       "newSha256": "25eb8e9b84020e1fea7cb3fcc8c308f7c4941ed6ed8b8eb38427f183442f752c",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc486-rawans",
+      "date": "2026-12-21",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc486 rawans candidate on tfemit 53d3fe88: eval-only --rawans (full greedy rollout raw strings per item: custom battery incl 99999+1 at W5/W6 presentations + standard sets W4-W8x60, first-error pos). Flag-off inert. 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs tfemit prepool)",
+      "evidencePlan": "suites v56raw PASSx2 + succab IDENTICALx5 vs tfemit prepool; candidate staged at gate; on pass roll rawans to lanes; on fail restage tfemit 53d3fe88",
+      "reversal": "restage tfemit 53d3fe88 trainer (hr166-c-train-tfemit.c) to tiny-thinkact/ both lanes",
+      "newSha256": "7d46eaa96c24e5776699c7585265a27c2027ea52d922407ba4c9c4696b4816f2",
+      "status": "staged-gate-pending"
     }
   ]
 }

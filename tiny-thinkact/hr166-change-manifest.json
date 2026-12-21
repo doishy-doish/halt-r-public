@@ -1444,6 +1444,31 @@
       "reversal": "restage speedfix3 04e9dc62 trainer (hr166-c-train-speedfix3.c) to tiny-thinkact/ both lanes",
       "newSha256": "307ba59a3c570fb4395e04ecb314ed8fd661b7c71514e113e1bc2a82ca2fbbc5",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc469-reladdr2",
+      "date": "2026-12-21",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc469/doc473 reladdr2 candidate on speedfix3 04e9dc62: generation-stable segment-index sig frame (seg0 trace 98+local, separator 97, final segment stag ansLen formula; HR486 correction of doc469 closure test) + thread-local SIGA + kappa amplitude --reladdrk (default 1.0 bare flag; 0 = frame only). Flag-off (no --reladdr) inert. 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs speedfix3 prepool)",
+      "evidencePlan": "suites v50rel2 PASSx2 + succab IDENTICALx5 vs speedfix3 prepool; candidate staged at gate; on pass roll reladdr2 to lanes; on fail restage then-current rolled trainer",
+      "reversal": "restage speedfix3 04e9dc62 trainer (hr166-c-train-speedfix3.c) to tiny-thinkact/ both lanes",
+      "newSha256": "0858f39aae1a3c0e524ceaca57962e43f88f940c4cd8677014bd5bb7018bba9d",
+      "status": "staged-gate-pending"
     }
   ]
 }

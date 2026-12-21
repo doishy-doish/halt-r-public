@@ -1469,6 +1469,31 @@
       "reversal": "restage speedfix3 04e9dc62 trainer (hr166-c-train-speedfix3.c) to tiny-thinkact/ both lanes",
       "newSha256": "0858f39aae1a3c0e524ceaca57962e43f88f940c4cd8677014bd5bb7018bba9d",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc476-r3",
+      "date": "2026-12-21",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc476 R3 candidate on abstabl 307ba59a: ABST1 block-1-output remove patch (slot masks trace-segment only), r3CalibU direction from block1 digit slots (pred label, seed555001 items), abstGenR3 recip-only generation, abstRun modes r3d/r3c/r3a vs plain+sham. Flag-off inert. 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs abstabl prepool)",
+      "evidencePlan": "suites v53r3 PASSx2 + succab IDENTICALx5 vs abstabl prepool; candidate staged at gate; on pass roll r3 to lanes; on fail restage abstabl 307ba59a",
+      "reversal": "restage abstabl 307ba59a trainer (hr166-c-train-abstabl.c) to tiny-thinkact/ both lanes",
+      "newSha256": "1cf12391567295a857f5825924a0d5770db7b3a5219cae95f0a9cd066986b3a9",
+      "status": "staged-gate-pending"
     }
   ]
 }

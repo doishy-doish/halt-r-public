@@ -30,7 +30,7 @@ jobs:
           cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
       - name: Train T6 chained + chain eval + logprob
         run: |
-          ./hr166c train --arm T6 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
+          ./hr166c train --arm T6 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --emit-target-logprob --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
           ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T6 --pos stag --evalchain --emit-target-logprob > ${{ matrix.name }}-evalchain.json || echo CHFAIL
       - uses: actions/upload-artifact@v4
         if: always()

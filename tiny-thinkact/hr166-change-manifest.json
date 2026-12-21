@@ -1669,6 +1669,31 @@
       "reversal": "restage q2ortho-oncross1 ee995a4a trainer (hr166-c-train-q2ortho-oncross1.c) to tiny-thinkact/ both lanes",
       "newSha256": "acbb7d3fa58fe0122c10e37809481e8ee2c47c8412190f6b6dd1ad2b515c4043",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc494-randsig",
+      "date": "2026-12-21",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc494 randsig candidate on reladdrgs-onq2 acbb7d3f: --randsig train-time sig randomization (per-sequence Jp,Ja Uniform{0,1,2} from dedicated Rng seeded by run seed; posSig output shifted p<eq by -Jp, p>eq by -Ja before eff/trig in train forward; trig cache bypassed when on; eval untouched). Flag-off inert, 0 added params (delivered 100,032 receipt at gate).",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs q2ortho-oncross1 prepool)",
+      "evidencePlan": "suites v60rsig PASSx2 + succab IDENTICALx5 vs reladdrgs-onq2 prepool; candidate staged at gate; on pass roll randsig to lanes; on fail restage reladdrgs-onq2 acbb7d3f",
+      "reversal": "restage reladdrgs-onq2 acbb7d3f trainer (hr166-c-train-reladdrgs-onq2.c) to tiny-thinkact/ both lanes",
+      "newSha256": "8e47b91376f75714a179ba192d0913b91d4b0233a77f92812b3bf1c526d57de4",
+      "status": "staged-gate-pending"
     }
   ]
 }

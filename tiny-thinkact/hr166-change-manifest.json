@@ -1618,7 +1618,7 @@
       "evidencePlan": "suites v57cross PASSx2 + succab IDENTICALx5 vs rawans prepool; candidate staged at gate; on pass roll cross1 to lanes; on fail restage rawans 7d46eaa9",
       "reversal": "restage rawans 7d46eaa9 trainer (hr166-c-train-rawans.c) to tiny-thinkact/ both lanes",
       "newSha256": "eab16edf0ac1a7d7b655fab5304cc444f701fa9815b1f36cd5472bac902da0f1",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

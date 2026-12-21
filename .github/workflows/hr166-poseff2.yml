@@ -1,0 +1,55 @@
+name: HR166 poseff2 corrected-dose eval sweeps doc429 option C
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: loc_9521, seed: 9521}
+          - {name: loc_9522, seed: 9522}
+          - {name: loc_9523, seed: 9523}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train seed bin once (lane trainer flag-off) + corrected-dose sweeps
+        run: |
+          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --holdcarry 3 --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}-train.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --poseff-clamp -1 --attntemp 1 > ${{ matrix.name }}-base-evalcarry.json || echo SWFAIL-base
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --poseff-clamp 100 --attntemp 1 > ${{ matrix.name }}-p100t10-evalcarry.json || echo SWFAIL-p100t10
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --poseff-clamp 104 --attntemp 1 > ${{ matrix.name }}-p104t10-evalcarry.json || echo SWFAIL-p104t10
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --poseff-clamp 108 --attntemp 1 > ${{ matrix.name }}-p108t10-evalcarry.json || echo SWFAIL-p108t10
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --poseff-clamp 112 --attntemp 1 > ${{ matrix.name }}-p112t10-evalcarry.json || echo SWFAIL-p112t10
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --poseff-clamp 120 --attntemp 1 > ${{ matrix.name }}-p120t10-evalcarry.json || echo SWFAIL-p120t10
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --poseff-clamp -1 --attntemp 0.8 > ${{ matrix.name }}-pofft08-evalcarry.json || echo SWFAIL-pofft08
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --poseff-clamp -1 --attntemp 1.25 > ${{ matrix.name }}-pofft125-evalcarry.json || echo SWFAIL-pofft125
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-poseff2-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}-base-evalcarry.json
+            ${{ matrix.name }}-p100t10-evalcarry.json
+            ${{ matrix.name }}-p104t10-evalcarry.json
+            ${{ matrix.name }}-p108t10-evalcarry.json
+            ${{ matrix.name }}-p112t10-evalcarry.json
+            ${{ matrix.name }}-p120t10-evalcarry.json
+            ${{ matrix.name }}-pofft08-evalcarry.json
+            ${{ matrix.name }}-pofft125-evalcarry.json
+            ${{ matrix.name }}-train.json
+            ${{ matrix.name }}.bin
+          if-no-files-found: warn

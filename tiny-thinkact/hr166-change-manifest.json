@@ -1394,6 +1394,31 @@
       "reversal": "restage schedonly efec18d8 trainer (hr166-c-train-schedonly.c) to tiny-thinkact/ both lanes",
       "newSha256": "04e9dc626fa0339b37f362153b47b8349ce29d784a6d9e1d41b1291c7fd387c2",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc472-locall",
+      "date": "2026-12-21",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc468 speedfix2 candidate on chimera d1b43a6e: sincos() single-call at both trig sites ONLY (schedule edit removed after v49locall succab DIFFx5 with parity PASSx2). 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact (succab ndiff0 gate vs chimera d1b43a6e prepool)",
+      "evidencePlan": "suites v49locall PASSx2 + succab IDENTICALx5 vs chimera prepool; candidate staged at gate; on pass roll speedfix to lanes; on fail restage chimera d1b43a6e",
+      "reversal": "restage speedfix3 04e9dc62 trainer (hr166-c-train-speedfix3.c) to tiny-thinkact/ both lanes",
+      "newSha256": "0d4ae64433b221657cd9f74fe085f5dd10580bcb4db75f47a0937347fedfeaa3",
+      "status": "staged-gate-pending"
     }
   ]
 }

@@ -63,7 +63,7 @@ static int SNAP_STEP=600;
 static double CARRYBETA=0.0;
 static double AUXRAND=0.0; // doc411 queuebuild: random-target aux control (--auxrand, default 0 bit-exact) // doc229 B1: carry-state supervision aux weight (--carrybeta, default 0 bit-exact)
 static int GRADLOG=0; // doc252: --gradlog pre-clip grad-norm receipt trace (default off bit-exact)
-static int LOCDUMP=0; static int EMITLP=0; static double POSEFF_CLAMP=-1; static double ATTNTEMP=1.0; static double LP_SUM=0; static long LP_CNT=0; // doc424 locbuild: --locdump/--emit-target-logprob (default off bit-exact)
+static int LOCDUMP=0; static int EMITLP=0; static double POSEFF_CLAMP=-1; static double POSEFF_FLOOR=0; static double ATTNTEMP=1.0; static double LP_SUM=0; static long LP_CNT=0; // doc424 locbuild: --locdump/--emit-target-logprob (default off bit-exact)
 static double REDOTAU=0.0; static int REDOEVERY=0; static int redoEvents=0; static int redoRecycled=0; // doc252 ReDo (--redo tau --redoevery N)
 static double redoAcc[2][170];
 static int flagsOff187(){ return LOOPK==1 && MTPBETA==0 && IMTPBETA==0 && CARRYBETA==0 && AUXRAND==0 && TEACHMODE==0 && REDOEVERY==0; }
@@ -252,7 +252,7 @@ static double *dalloc(size_t n){ double*p=(double*)calloc(n?n:1,sizeof(double));
 static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){
   fc->S=S;
   fc->tca=dalloc((size_t)S*16); fc->tsa=dalloc((size_t)S*16); // doc175: hoist cos/sin (fwd Hx + bwd Hx recomputation -> once per (p,j); same eff expression, bit-identical)
-  for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; fc->tca[p*16+j]=cos(eff*THETA[j]); fc->tsa[p*16+j]=sin(eff*THETA[j]); } }
+  for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; fc->tca[p*16+j]=cos(eff*THETA[j]); fc->tsa[p*16+j]=sin(eff*THETA[j]); } }
   double *x=dalloc((size_t)S*E);
   int tokOff=OFFV[0];
   for(int p=0;p<S;p++){ int b=tokOff+ids[p]*E; for(int i=0;i<E;i++) x[p*E+i]=W[b+i]; }
@@ -640,7 +640,7 @@ static void freePassG(PassCache*pc){
 }
 static void trigBuildG(const int*ids,int S,double**tcaOut,double**tsaOut){
   double *tca=dalloc((size_t)S*16), *tsa=dalloc((size_t)S*16);
-  for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; tca[p*16+j]=cos(eff*THETA[j]); tsa[p*16+j]=sin(eff*THETA[j]); } }
+  for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; tca[p*16+j]=cos(eff*THETA[j]); tsa[p*16+j]=sin(eff*THETA[j]); } }
   *tcaOut=tca; *tsaOut=tsa;
 }
 static double* embedG(const double*W,const int*ids,int S){
@@ -1837,7 +1837,7 @@ static void cpActDump(const double*W,int argc,char**argv){ if(hasArg(argc,argv,"
 }
 static int eval_main(int argc,char**argv){
   const char*binPath = argc>1?argv[1]:"";
-  LOOPK=atoi(getArg(argc,argv,"--loop","1")); { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; } // doc424 iter2 eval-path parse (eval_main)
+  LOOPK=atoi(getArg(argc,argv,"--loop","1")); { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; } // doc424 iter2 eval-path parse (eval_main)
   LOOPA_CUR=1.0; POSCOUP = !strcmp(getArg(argc,argv,"--pos","stag"),"coup");
   int posIsId = !strcmp(getArg(argc,argv,"--pos","stag"),"id"); // doc233: eval honors --pos id (ALPHA 0 => eff=p); stag/coup unchanged (ALPHA 1)
   for(int j=0;j<16;j++) ALPHA[j]=posIsId?0.0:1.0;
@@ -2058,7 +2058,7 @@ static int train_main(int argc,char**argv){
   if(!(CARRYBOOST>=0 && CARRYBOOST<=1)){ printf("bad --carryboost\n"); return 1; }
   CARRYBETA=atof(getArg(argc,argv,"--carrybeta","0")); AUXRAND=atof(getArg(argc,argv,"--auxrand","0")); if(!(AUXRAND>=0)){ printf("bad --auxrand\n"); return 1; } if(AUXRAND>0 && CARRYBETA>0){ printf("carrybeta+auxrand exclusive v1\n"); return 1; }
   if(!(CARRYBETA>=0)){ printf("bad --carrybeta\n"); return 1; }
-  GRADLOG=hasArg(argc,argv,"--gradlog")?1:0; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; } // doc424 iter2
+  GRADLOG=hasArg(argc,argv,"--gradlog")?1:0; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; } // doc424 iter2
   REDOTAU=atof(getArg(argc,argv,"--redo","0"));
   if(!(REDOTAU>=0 && REDOTAU<1)){ printf("bad --redo tau\n"); return 1; }
   REDOEVERY=atoi(getArg(argc,argv,"--redoevery","0"));

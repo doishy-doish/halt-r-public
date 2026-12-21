@@ -66,7 +66,7 @@ static int GRADLOG=0; // doc252: --gradlog pre-clip grad-norm receipt trace (def
 static int LOCDUMP=0; static int EMITLP=0; static int LP_TF_ONLY=0; static double POSEFF_CLAMP=-1; static double POSEFF_FLOOR=0; static double ATTNTEMP=1.0; static int TEACH=0; static double BLK1BIAS=0; static double LP_SUM=0; static long LP_CNT=0; // doc424 locbuild: --locdump/--emit-target-logprob (default off bit-exact)
 static double REDOTAU=0.0; static int REDOEVERY=0; static int redoEvents=0; static int redoRecycled=0; // doc252 ReDo (--redo tau --redoevery N)
 static double redoAcc[2][170];
-static int flagsOff187(){ return LOOPK==1 && MTPBETA==0 && IMTPBETA==0 && CARRYBETA==0 && AUXRAND==0 && TEACHMODE==0 && REDOEVERY==0; }
+static int RELADDR=0; static int RELADDRK=0; static double SIGA[512]; static int flagsOff187(){ return LOOPK==1 && MTPBETA==0 && IMTPBETA==0 && CARRYBETA==0 && AUXRAND==0 && TEACHMODE==0 && REDOEVERY==0 && RELADDR==0 && RELADDRK==0; }
 
 static double *Wglob=NULL;
 
@@ -181,7 +181,7 @@ static void armSetTern(const char*arm,int n,uint32_t seed,Item*set){
 
 // ---- positions ----
 static int POSCOUP=0;
-static double posSig(int p,const int*ids,int S){
+static double posSig(int p,const int*ids,int S){ if(RELADDR){ int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;} if(eq<0) return (double)p; if(p<eq){ int end=p; while(end<eq && ids[end]!=1) end++; if(ids[p]==1) return -0.5; return (double)(p-end); } if(p==eq) return 0.5; if(ids[p]==0){ int e2=p+1; while(e2<S && ids[e2]!=0) e2++; return 100.0-(e2-p); } int segEnd=p; while(segEnd<S && ids[segEnd]!=0) segEnd++; return 100.0-(segEnd-1-p); }
   if(POSCOUP){
     int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;}
     if(eq<0) return (double)p;
@@ -252,7 +252,7 @@ static double *dalloc(size_t n){ double*p=(double*)calloc(n?n:1,sizeof(double));
 static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){
   fc->S=S;
   fc->tca=dalloc((size_t)S*16); fc->tsa=dalloc((size_t)S*16); // doc175: hoist cos/sin (fwd Hx + bwd Hx recomputation -> once per (p,j); same eff expression, bit-identical)
-  for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; fc->tca[p*16+j]=cos(eff*THETA[j]); fc->tsa[p*16+j]=sin(eff*THETA[j]); } }
+  for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); SIGA[p]=sig; for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; fc->tca[p*16+j]=cos(eff*THETA[j]); fc->tsa[p*16+j]=sin(eff*THETA[j]); } }
   double *x=dalloc((size_t)S*E);
   int tokOff=OFFV[0];
   for(int p=0;p<S;p++){ int b=tokOff+ids[p]*E; for(int i=0;i<E;i++) x[p*E+i]=W[b+i]; }
@@ -297,7 +297,7 @@ static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){
     for(int h=0;h<H;h++) for(int i=0;i<S;i++){
       double mx=-1e300;
       for(int j=0;j<=i;j++){ double s=0; int qb=(i*H+h)*D, kb=(j*H+h)*D;
-        for(int d=0;d<D;d++) s+=c->qRo[qb+d]*c->kRo[kb+d]; s*=INV; if(l==1) s+=BLK1BIAS*(j==i-1?1.0:0.0); scores[j]=s; if(s>mx) mx=s; }
+        for(int d=0;d<D;d++) s+=c->qRo[qb+d]*c->kRo[kb+d]; s*=INV; if(RELADDRK){ double dd=SIGA[i]-SIGA[j]; if(dd>=-8.0&&dd<=8.0) s+=cos(dd*0.39269908169872414); } if(l==1) s+=BLK1BIAS*(j==i-1?1.0:0.0); scores[j]=s; if(s>mx) mx=s; }
       double sum=0; for(int j=0;j<=i;j++){ scores[j]=exp(scores[j]-mx); sum+=scores[j]; }
       for(int j=0;j<=i;j++){ double a=scores[j]/sum; c->attn[(h*S+i)*S+j]=a; int vb=(j*H+h)*D;
         for(int d=0;d<D;d++) c->z[i*E+h*D+d]+=a*c->vA[vb+d]; }
@@ -595,7 +595,7 @@ static double* blocksForwardG(const double*W,double*x_in,LayerCache*lc,const dou
     for(int h=0;h<H;h++) for(int i=0;i<S;i++){
       double mx=-1e300;
       for(int j=0;j<=i;j++){ double s=0; int qb=(i*H+h)*D, kb=(j*H+h)*D;
-        for(int d=0;d<D;d++) s+=c->qRo[qb+d]*c->kRo[kb+d]; s*=INV; if(l==1) s+=BLK1BIAS*(j==i-1?1.0:0.0); scores[j]=s; if(s>mx) mx=s; }
+        for(int d=0;d<D;d++) s+=c->qRo[qb+d]*c->kRo[kb+d]; s*=INV; if(RELADDRK){ double dd=SIGA[i]-SIGA[j]; if(dd>=-8.0&&dd<=8.0) s+=cos(dd*0.39269908169872414); } if(l==1) s+=BLK1BIAS*(j==i-1?1.0:0.0); scores[j]=s; if(s>mx) mx=s; }
       double sum=0; for(int j=0;j<=i;j++){ scores[j]=exp(scores[j]-mx); sum+=scores[j]; }
       for(int j=0;j<=i;j++){ double a=scores[j]/sum; c->attn[(h*S+i)*S+j]=a; int vb=(j*H+h)*D;
         for(int d=0;d<D;d++) c->z[i*E+h*D+d]+=a*c->vA[vb+d]; }
@@ -640,7 +640,7 @@ static void freePassG(PassCache*pc){
 }
 static void trigBuildG(const int*ids,int S,double**tcaOut,double**tsaOut){
   double *tca=dalloc((size_t)S*16), *tsa=dalloc((size_t)S*16);
-  for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; tca[p*16+j]=cos(eff*THETA[j]); tsa[p*16+j]=sin(eff*THETA[j]); } }
+  for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); SIGA[p]=sig; for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; tca[p*16+j]=cos(eff*THETA[j]); tsa[p*16+j]=sin(eff*THETA[j]); } }
   *tcaOut=tca; *tsaOut=tsa;
 }
 static double* embedG(const double*W,const int*ids,int S){
@@ -808,12 +808,12 @@ static double carryTargets(const int*ids,int S,const int*lossPos,const int*lossT
   for(int i=0;i<la;i++) if(ids[i]<2||ids[i]>11) return 0;
   for(int i=0;i<lb;i++){ int t=ids[plusPos+1+i]; if(t<2||t>11) return 0; }
   int apos[32]; int nAns=0;
-  for(int k=0;k<nPos;k++){ int p=lossPos[k]; if(p>=eq && lossTok[k]>=2 && lossTok[k]<=11 && nAns<32) apos[nAns++]=p; }
+  int lastNl=-1; for(int i=S-1;i>eq;i--) if(ids[i]==0){lastNl=i;break;} int useFinal=(TEACH&&lastNl>=0)?1:0; for(int k=0;k<nPos;k++){ int p=lossPos[k]; if((useFinal?p>=lastNl:p>=eq) && lossTok[k]>=2 && lossTok[k]<=11 && nAns<32) apos[nAns++]=p; }
   if(nAns<=0) return 0;
   int carryOut[32]; int c=0;
   for(int j=0;j<nAns;j++){ int da=(j<la)?ids[la-1-j]-2:0; int db=(j<lb)?ids[eq-1-j]-2:0; int sm=da+db+c; carryOut[j]=(sm>=10)?1:0; c=carryOut[j]; }
   double sw=0;
-  for(int k=0;k<nPos;k++){ int p=lossPos[k]; if(p>=eq && lossTok[k]>=2 && lossTok[k]<=11){ int idx=-1; for(int q=0;q<nAns;q++) if(apos[q]==p) idx=q; if(idx>=0){ int j=nAns-1-idx; ct[p]=2+carryOut[j]; sw+=posWeight(lossTok[k]); } } }
+  for(int k=0;k<nPos;k++){ int p=lossPos[k]; if((useFinal?p>=lastNl:p>=eq) && lossTok[k]>=2 && lossTok[k]<=11){ int idx=-1; for(int q=0;q<nAns;q++) if(apos[q]==p) idx=q; if(idx>=0){ int j=nAns-1-idx; ct[p]=2+carryOut[j]; sw+=posWeight(lossTok[k]); } } }
   return sw;
 }
 static double lossGradG(const double*W,const int*ids,int S,const int*lossPos,const int*lossTok,int nPos,double*grad,double*grad2,const double*teachLogits){
@@ -1838,7 +1838,7 @@ static void cpActDump(const double*W,int argc,char**argv){ if(hasArg(argc,argv,"
 }
 static int eval_main(int argc,char**argv){
   const char*binPath = argc>1?argv[1]:"";
-  LOOPK=atoi(getArg(argc,argv,"--loop","1")); { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; if(EMITLP) LP_TF_ONLY=1; } // doc424 iter2 eval-path parse (eval_main)
+  LOOPK=atoi(getArg(argc,argv,"--loop","1")); { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; if(hasArg(argc,argv,"--reladdr")) RELADDR=1; if(hasArg(argc,argv,"--reladdrk")) RELADDRK=1; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; if(EMITLP) LP_TF_ONLY=1; } // doc424 iter2 eval-path parse (eval_main)
   LOOPA_CUR=1.0; POSCOUP = !strcmp(getArg(argc,argv,"--pos","stag"),"coup");
   int posIsId = !strcmp(getArg(argc,argv,"--pos","stag"),"id"); // doc233: eval honors --pos id (ALPHA 0 => eff=p); stag/coup unchanged (ALPHA 1)
   for(int j=0;j<16;j++) ALPHA[j]=posIsId?0.0:1.0;
@@ -2059,7 +2059,7 @@ static int train_main(int argc,char**argv){
   if(!(CARRYBOOST>=0 && CARRYBOOST<=1)){ printf("bad --carryboost\n"); return 1; }
   CARRYBETA=atof(getArg(argc,argv,"--carrybeta","0")); AUXRAND=atof(getArg(argc,argv,"--auxrand","0")); if(!(AUXRAND>=0)){ printf("bad --auxrand\n"); return 1; } if(AUXRAND>0 && CARRYBETA>0){ printf("carrybeta+auxrand exclusive v1\n"); return 1; }
   if(!(CARRYBETA>=0)){ printf("bad --carrybeta\n"); return 1; }
-  GRADLOG=hasArg(argc,argv,"--gradlog")?1:0; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; } // doc424 iter2
+  GRADLOG=hasArg(argc,argv,"--gradlog")?1:0; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; if(hasArg(argc,argv,"--reladdr")) RELADDR=1; if(hasArg(argc,argv,"--reladdrk")) RELADDRK=1; } // doc424 iter2
   REDOTAU=atof(getArg(argc,argv,"--redo","0"));
   if(!(REDOTAU>=0 && REDOTAU<1)){ printf("bad --redo tau\n"); return 1; }
   REDOEVERY=atoi(getArg(argc,argv,"--redoevery","0"));
@@ -2088,7 +2088,7 @@ static int train_main(int argc,char**argv){
     else if(tm[0]){ printf("bad --teach %s\n",tm); return 1; } }
   if(LOOPK<1||LOOPK>4){ printf("bad --loop\n"); return 1; }
   if(CARRYBETA>0 && IMTPBETA>0){ printf("carrybeta+imtp combo unsupported v1\n"); return 1; } if(AUXRAND>0 && IMTPBETA>0){ printf("auxrand+imtp combo unsupported v1\n"); return 1; }
-  if(CARRYBETA>0 && (strcmp(arm,"T1")!=0 || nArms>0)){ printf("carrybeta v1: T1 single-arm only\n"); return 1; } if(AUXRAND>0 && (strcmp(arm,"T1")!=0 || nArms>0)){ printf("auxrand v1: T1 single-arm only\n"); return 1; }
+  if(CARRYBETA>0 && (((strcmp(arm,"T1")!=0 && !(strcmp(arm,"T5")==0 && TEACH)) || nArms>0))){ printf("carrybeta v1: T1 or T5+teachtape only\n"); return 1; } if(AUXRAND>0 && (((strcmp(arm,"T1")!=0 && !(strcmp(arm,"T5")==0 && TEACH)) || nArms>0))){ printf("auxrand v1: T1 or T5+teachtape only\n"); return 1; }
   if(strcmp(arm,"T5")==0 && nArms==0) EVALANS=1; // doc241 B6/T5
   if(LOOPK>1 && (MTPBETA>0||IMTPBETA>0||CARRYBETA>0||AUXRAND>0||TEACHMODE)){ printf("combo loop+aux unsupported this wave\n"); return 1; }
   if(CP_MASK_GE3||CP_ABLATE){ printf("cppatchmask/cpablate eval-only\n"); return 1; } // doc401

@@ -1743,7 +1743,7 @@
       "evidencePlan": "suites v62w7 PASSx2 + succab IDENTICALx5 vs stochk prepool; candidate staged at gate; on pass roll w7dose to lanes; on fail restage stochk 4a71421f",
       "reversal": "restage stochk 4a71421f trainer (hr166-c-train-stochk.c) to tiny-thinkact/ both lanes",
       "newSha256": "138cc878278ac9ae49e29149084b2a6ea124933ea8930d808a849742ff37849e",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

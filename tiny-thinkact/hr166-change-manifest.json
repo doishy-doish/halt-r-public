@@ -1094,6 +1094,31 @@
       "reversal": "restage locbuild d2ffe354 trainer (hr166-c-train-locbuild.c) to tiny-thinkact/ both lanes",
       "newSha256": "683ac052301e4e02bf127c4f0a8df28aa81c9c946e50b417d9a3b3cd5b425b9b",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc440-floorbuild",
+      "date": "2026-12-21",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Floor micro-build on bitsbuild ff8aa692 (doc440 Occam): --poseff-floor <v> (0=off) lifts answer-side eff (sig>50) to >= v at both trig sites; --poseff-floor 95 maps unseen W6 answer code 94 into trained range {95..100}. Carries poseff-clamp + bits endpoint from ff8aa692 lineage (one build tests C3 floor + C2 clamp96-99). Default-off identical (POSEFF_FLOOR=0). 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults (succab ndiff0 gate vs bitsbuild ff8aa692 prepool)",
+      "evidencePlan": "suites v37floor PASSx2 + succab IDENTICALx5 vs bitsbuild ff8aa692 prepool; candidate already staged by this script at gate; on pass roll + floor/clamp sweeps fire; on fail restage lane-current compbuild 683ac052 (file hr166-c-train-compbuild.c)",
+      "reversal": "restage compbuild 683ac052 trainer (hr166-c-train-compbuild.c) to tiny-thinkact/ both lanes",
+      "newSha256": "24790dc2ecdb82f4b13d223311103a308ef7dfbf88ec6ff1026158a26db4730d",
+      "status": "staged-gate-pending"
     }
   ]
 }

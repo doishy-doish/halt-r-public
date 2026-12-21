@@ -1318,6 +1318,7 @@ static int greedyExact(const double*W,const Item*it){
     FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
     int row=(S-1)*V, best=0; double bv=fc.logits[row];
     for(int t=1;t<V;t++) if(fc.logits[row+t]>bv){ bv=fc.logits[row+t]; best=t; }
+    if(EMITLP && VOCAB_STR[best]==it->target[s]){ double sm=0; for(int tt=0;tt<V;tt++) sm+=exp(fc.logits[row+tt]-bv); LP_SUM += -(fc.logits[row+best]-(bv+log(sm)))/0.6931471805599453; LP_CNT++; }
     freeFwd(&fc);
     if(VOCAB_STR[best]!=it->target[s]) return 0;
     ids[S++]=best;
@@ -1333,6 +1334,7 @@ static int greedyExactAns(const double*W,const Item*it){ // doc241 B6: rollout t
     FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
     int row=(S-1)*V, best=0; double bv=fc.logits[row];
     for(int t=1;t<V;t++) if(fc.logits[row+t]>bv){ bv=fc.logits[row+t]; best=t; }
+    if(EMITLP && VOCAB_STR[best]==it->target[s]){ double sm=0; for(int tt=0;tt<V;tt++) sm+=exp(fc.logits[row+tt]-bv); LP_SUM += -(fc.logits[row+best]-(bv+log(sm)))/0.6931471805599453; LP_CNT++; }
     freeFwd(&fc);
     gen[s]=VOCAB_STR[best]; ids[S++]=best;
   }
@@ -1859,7 +1861,7 @@ static int eval_main(int argc,char**argv){
     free(set);
   }
   { int bigN=atoi(getArg(argc,argv,"--bign","0")); if(bigN>0){ Item *bset=malloc(sizeof(Item)*(size_t)bigN); armSetBin(arm,4,bigN,777001,bset); int bc=exactEval(W,bset,bigN); printf(",\"big%d\":%d",bigN,bc); free(bset); } } // doc294 bign (seed-disjoint 777001)
-  if(hasArg(argc,argv,"--evalcarry")){
+  if(hasArg(argc,argv,"--evalcarry")){ if(EMITLP){ LP_SUM=0; LP_CNT=0; }
     printf(",\"carryBuckets\":{");
     for(int Wd=4;Wd<=5;Wd++){
       Item *set=malloc(sizeof(Item)*60); armSetBin(arm,Wd,60,2026,set);
@@ -1870,6 +1872,7 @@ static int eval_main(int argc,char**argv){
     }
     printf("}");
   }
+  if(EMITLP && LP_CNT>0) printf(",\"emitLogprob\":{\"meanBitsPerTok\":%g,\"ntok\":%ld}", LP_SUM/(double)LP_CNT, LP_CNT);
   if(hasArg(argc,argv,"--evalborrow")){ // doc396: borrow-chain buckets (S arms), mirror --evalcarry
     printf(",\"borrowBuckets\":{");
     for(int Wd=4;Wd<=5;Wd++){

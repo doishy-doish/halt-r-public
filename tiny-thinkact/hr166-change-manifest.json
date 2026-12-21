@@ -1543,7 +1543,7 @@
       "evidencePlan": "suites v55tf PASSx2 + succab IDENTICALx5 vs r3 prepool; candidate staged at gate; on pass roll tfemit to lanes; on fail restage r3 1cf12391",
       "reversal": "restage r3 1cf12391 trainer (hr166-c-train-r3.c) to tiny-thinkact/ both lanes",
       "newSha256": "53d3fe887a3800534f421f894643e1e22a789d485930b7ed3c2ea951faebe681",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

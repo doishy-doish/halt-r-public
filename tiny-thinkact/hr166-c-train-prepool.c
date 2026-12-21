@@ -1864,6 +1864,46 @@ static void tfEmitRun(const double*W){
   printf("}}");
   LOOPK=savedK;
 }
+static void rawEsc(const char*s){
+  for(int i=0;s[i];i++){ char c=s[i]; if(c==10) printf("\\n"); else if(c==34) printf("\\\""); else if(c==92) printf("\\\\"); else putchar(c); }
+}
+static int greedyRawStr(const double*W,const Item*it,char*gen){
+  int ids[512]; int S=0;
+  for(int i=0;it->prompt[i];i++) ids[S++]=tok_of_char(it->prompt[i]);
+  int tl=(int)strlen(it->target);
+  for(int s=0;s<tl;s++){
+    FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
+    int row=(S-1)*V, best=0; double bv=fc.logits[row];
+    for(int t=1;t<V;t++) if(fc.logits[row+t]>bv){ bv=fc.logits[row+t]; best=t; }
+    freeFwd(&fc);
+    gen[s]=VOCAB_STR[best]; ids[S++]=best;
+  }
+  gen[tl]=0;
+  return strcmp(gen,it->target)==0;
+}
+static void rawPrintItem(const double*W,const char*kind,int Wd,int a,int b,const Item*it){
+  char gen[512];
+  int ex=greedyRawStr(W,it,gen);
+  int fe=-1;
+  for(int i=0;it->target[i];i++) if(gen[i]!=it->target[i]){ fe=i; break; }
+  printf("{\"raw\":1,\"kind\":\"%s\",\"Wd\":%d,\"a\":%d,\"b\":%d,\"prompt\":\"",kind,Wd,a,b);
+  rawEsc(it->prompt);
+  printf("\",\"target\":\"");
+  rawEsc(it->target);
+  printf("\",\"gen\":\"");
+  rawEsc(gen);
+  printf("\",\"exact\":%d,\"fePos\":%d}\n",ex,fe);
+}
+static void rawAnsRun(const double*W){
+  static const int cust[][3]={{5,99999,1},{6,99999,1},{6,999999,1},{5,99999,99999},{6,555555,555555},{6,100000,1},{4,9999,1},{5,9999,1},{6,123456,654321},{5,12345,54321},{6,999999,999999},{7,9999999,1},{5,89999,1},{6,899999,1},{7,999999,1},{6,100000,999999}};
+  int nc=(int)(sizeof(cust)/sizeof(cust[0]));
+  for(int i=0;i<nc;i++){ Item it; memset(&it,0,sizeof(it)); snprintf(it.prompt,sizeof(it.prompt),"%0*d+%0*d=",cust[i][0],cust[i][1],cust[i][0],cust[i][2]); encBin("T5",cust[i][1],cust[i][2],cust[i][0],it.target); rawPrintItem(W,"custom",cust[i][0],cust[i][1],cust[i][2],&it); }
+  for(int Wd=4;Wd<=8;Wd++){
+    Item *set=(Item*)malloc(sizeof(Item)*60); armSetBin("T5",Wd,60,2026,set);
+    for(int i=0;i<60;i++){ int a=0,b=0; sscanf(set[i].prompt,"%d+%d=",&a,&b); rawPrintItem(W,"std",Wd,a,b,&set[i]); }
+    free(set);
+  }
+}
 static void abstRun(const double*W,int argc,char**argv){
   const char*modeS=getArg(argc,argv,"--abstmode","full");
   int r3slot=(strcmp(modeS,"r3d")==0?2:(strcmp(modeS,"r3c")==0?1:0));
@@ -2032,6 +2072,7 @@ static int eval_main(int argc,char**argv){
     printf(",\"tern60\":%d,\"quat60\":%d",tc,qc);
   }
   printf("}\n");
+  if(hasArg(argc,argv,"--rawans")){ rawAnsRun(W); }
   free(W);
   return 0;
 }

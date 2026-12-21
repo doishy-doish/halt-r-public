@@ -1718,7 +1718,7 @@
       "evidencePlan": "suites v61sk PASSx2 + succab IDENTICALx5 vs randsig prepool; candidate staged at gate; on pass roll stochk to lanes; on fail restage randsig 8e47b913",
       "reversal": "restage randsig 8e47b913 trainer (hr166-c-train-randsig.c) to tiny-thinkact/ both lanes",
       "newSha256": "4a71421fb22d2ef96eb9ee6ef6e6aa156f03ea09289c12b0d470f024c54b3351",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

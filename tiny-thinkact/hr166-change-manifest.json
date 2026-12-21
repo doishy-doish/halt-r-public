@@ -1419,6 +1419,31 @@
       "reversal": "restage speedfix3 04e9dc62 trainer (hr166-c-train-speedfix3.c) to tiny-thinkact/ both lanes",
       "newSha256": "0d4ae64433b221657cd9f74fe085f5dd10580bcb4db75f47a0937347fedfeaa3",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc472-abstabl",
+      "date": "2026-12-21",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc472 R2 candidate on speedfix3 04e9dc62: ABST_MODE==2 remove direction (lc0 row -= (row.U)U at patched positions, donor condition relaxed for mode2) + abstGen recip-only mode2 generation via forwardDeliverG with ABST_ON toggled per token + abstRun --abstmode abl (calibrates uVec, scores ablExactR/D + sham vs plain). Flag-off (ABST_MODE==0) inert by construction. 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact (succab ndiff0 gate vs chimera d1b43a6e prepool)",
+      "evidencePlan": "suites v51abl PASSx2 + succab IDENTICALx5 vs speedfix3 prepool; candidate staged at gate; on pass roll abstabl to lanes; on fail restage locall 0d4ae644",
+      "reversal": "restage speedfix3 04e9dc62 trainer (hr166-c-train-speedfix3.c) to tiny-thinkact/ both lanes",
+      "newSha256": "307ba59a3c570fb4395e04ecb314ed8fd661b7c71514e113e1bc2a82ca2fbbc5",
+      "status": "staged-gate-pending"
     }
   ]
 }

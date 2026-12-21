@@ -1,0 +1,55 @@
+name: HR166 iter2 eval sweeps doc424 (poseff-clamp x attntemp, eval-only on loc bins)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: loc_9521, seed: 9521, cfg: "p28t10", poseff: "28", temp: "1"}
+          - {name: loc_9521, seed: 9521, cfg: "p36t10", poseff: "36", temp: "1"}
+          - {name: loc_9521, seed: 9521, cfg: "p44t10", poseff: "44", temp: "1"}
+          - {name: loc_9521, seed: 9521, cfg: "pofft05", poseff: "-1", temp: "0.5"}
+          - {name: loc_9521, seed: 9521, cfg: "pofft20", poseff: "-1", temp: "2"}
+          - {name: loc_9522, seed: 9522, cfg: "p28t10", poseff: "28", temp: "1"}
+          - {name: loc_9522, seed: 9522, cfg: "p36t10", poseff: "36", temp: "1"}
+          - {name: loc_9522, seed: 9522, cfg: "p44t10", poseff: "44", temp: "1"}
+          - {name: loc_9522, seed: 9522, cfg: "pofft05", poseff: "-1", temp: "0.5"}
+          - {name: loc_9522, seed: 9522, cfg: "pofft20", poseff: "-1", temp: "2"}
+          - {name: loc_9523, seed: 9523, cfg: "p28t10", poseff: "28", temp: "1"}
+          - {name: loc_9523, seed: 9523, cfg: "p36t10", poseff: "36", temp: "1"}
+          - {name: loc_9523, seed: 9523, cfg: "p44t10", poseff: "44", temp: "1"}
+          - {name: loc_9523, seed: 9523, cfg: "pofft05", poseff: "-1", temp: "0.5"}
+          - {name: loc_9523, seed: 9523, cfg: "pofft20", poseff: "-1", temp: "2"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train seed bin (ignited recipe, iter2 trainer) if missing
+        run: |
+          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --holdcarry 3 --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}-train.json
+      - name: Eval sweep config poseff=${{ matrix.poseff }} attntemp=${{ matrix.temp }}
+        run: |
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --poseff-clamp ${{ matrix.poseff }} --attntemp ${{ matrix.temp }} > ${{ matrix.name }}-${{ matrix.cfg }}-evalcarry.json || echo SWFAIL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-iter2-${{ inputs.tag }}-${{ matrix.name }}-${{ matrix.cfg }}
+          path: |
+            ${{ matrix.name }}-${{ matrix.cfg }}-evalcarry.json
+            ${{ matrix.name }}-train.json
+            ${{ matrix.name }}.bin
+          if-no-files-found: warn

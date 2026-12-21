@@ -63,6 +63,7 @@ static int SNAP_STEP=600;
 static double CARRYBETA=0.0;
 static double AUXRAND=0.0; // doc411 queuebuild: random-target aux control (--auxrand, default 0 bit-exact) // doc229 B1: carry-state supervision aux weight (--carrybeta, default 0 bit-exact)
 static int GRADLOG=0; // doc252: --gradlog pre-clip grad-norm receipt trace (default off bit-exact)
+static int LOCDUMP=0; static int EMITLP=0; static double LP_SUM=0; static long LP_CNT=0; // doc424 locbuild: --locdump/--emit-target-logprob (default off bit-exact)
 static double REDOTAU=0.0; static int REDOEVERY=0; static int redoEvents=0; static int redoRecycled=0; // doc252 ReDo (--redo tau --redoevery N)
 static double redoAcc[2][170];
 static int flagsOff187(){ return LOOPK==1 && MTPBETA==0 && IMTPBETA==0 && CARRYBETA==0 && AUXRAND==0 && TEACHMODE==0 && REDOEVERY==0; }
@@ -688,7 +689,7 @@ static int greedyExactG(const double*W,const Item*it){
     forwardDeliverG(W,ids,S,lg);
     int row=(S-1)*V, best=0; double bv=lg[row];
     for(int t=1;t<V;t++) if(lg[row+t]>bv){ bv=lg[row+t]; best=t; }
-    if(VOCAB_STR[best]!=it->target[s]){ free(lg); return 0; }
+    if(VOCAB_STR[best]!=it->target[s]){ free(lg); return 0; } if(EMITLP){ double sm=0; for(int tt=0;tt<V;tt++) sm+=exp(lg[row+tt]-bv); LP_SUM += -(lg[row+best]-(bv+log(sm)))/0.6931471805599453; LP_CNT++; } // doc424
     ids[S++]=best;
   }
   free(lg); return 1;
@@ -1802,14 +1803,14 @@ static void cpFitRun(const double*W,int argc,char**argv){ // doc401 phase-A: mea
   printf("{\"cpfit\":{\"path\":\"%s\",\"accepted\":%d,\"attempts\":%ld,\"nCarry0\":%ld,\"nCarry1\":%ld,\"unit\":%d}}\n",path,acc,att,c0,c1,nrm>0?1:0);
   free(s0); free(s1);
 }
-static void cpActDump(const double*W,int argc,char**argv){ // doc401: block0 outputs at trace-digit positions per pass (teacher-forced, patch-aware chaining) for R2 signatures
+static void cpActDump(const double*W,int argc,char**argv){ if(hasArg(argc,argv,"--locdump")) LOCDUMP=1; // doc424 locbuild // doc401: block0 outputs at trace-digit positions per pass (teacher-forced, patch-aware chaining) for R2 signatures
   const char*path=getArg(argc,argv,"--actdump","actdump.json");
   const char*arm=getArg(argc,argv,"--arm","T5");
   int K=LOOPK; if(K>4)K=4; if(K<1)K=1;
   FILE*f=fopen(path,"w"); if(!f){ printf("actdump open FAIL\n"); return; }
   fprintf(f,"{\"meta\":{\"arm\":\"%s\",\"loopK\":%d,\"cpOn\":%d,\"cpMode\":%d,\"cpAblate\":%d,\"cpMaskGe3\":%d},\"rows\":[",arm,K,CP_ON,CP_MODE,CP_ABLATE,CP_MASK_GE3);
   int first=1;
-  for(int Wd=4;Wd<=5;Wd++){
+  for(int Wd=4;Wd<=(LOCDUMP?7:5);Wd++){
     Item *set=(Item*)malloc(sizeof(Item)*60); armSetBin(arm,Wd,60,2026,set);
     for(int iti=0;iti<60;iti++){
       int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&set[iti],ids,lp,lt,&S,&pl,&np);
@@ -1820,9 +1821,9 @@ static void cpActDump(const double*W,int argc,char**argv){ // doc401: block0 out
       double *x0=embedG(W,ids,S);
       PassCache pcs[4]; memset(pcs,0,sizeof(pcs)); double *xins[4]; double *xin=x0; xins[0]=x0;
       for(int p=0;p<K;p++){ forwardPassG(W,xin,&pcs[p],tca,tsa,S);
-        for(int k=0;k<Wd;k++){ int sp=eq+1+3*k; if(sp<0||sp>=S) continue; const double*row=pcs[p].lc[0].xOut+sp*E;
-          fprintf(f,"%s[%d,%d,%d,%d,%d,%d,[",first?"":",",Wd,iti,p,k,sp,cOut[k]); first=0;
-          for(int i=0;i<E;i++) fprintf(f,"%s%.5f",i?",":"",row[i]); fprintf(f,"]]"); }
+        for(int k=0;k<Wd;k++){ int sp=eq+1+3*k; if(sp<0||sp>=S) continue; const double* srow[4]; srow[0]=x0+sp*E; srow[1]=pcs[p].lc[0].xOut+sp*E; srow[2]=pcs[p].lc[1].xOut+sp*E; srow[3]=pcs[p].xout+sp*E; int st0=LOCDUMP?0:1, st1=LOCDUMP?3:1; for(int st=st0;st<=st1;st++){ if(st==0&&p>0) continue; const double*row=srow[st]; int pEnc=LOCDUMP?p*10+st:p;
+          fprintf(f,"%s[%d,%d,%d,%d,%d,%d,[",first?"":",",Wd,iti,pEnc,k,sp,cOut[k]); first=0;
+          for(int i=0;i<E;i++) fprintf(f,"%s%.5f",i?",":"",row[i]); fprintf(f,"]]"); } }
         if(p<K-1){ double*nx=dalloc((size_t)S*E); for(int i=0;i<S*E;i++) nx[i]=pcs[p].xout[i]+x0[i]; if(CP_ON||CP_ABLATE) cpBoundApply(nx,pcs[p].xout,pcs[0].xout,S,p); xins[p+1]=nx; xin=nx; } }
       for(int p=0;p<K;p++){ freePassG(&pcs[p]); free(xins[p]); }
       free(tca); free(tsa); // x0 already freed via xins[0] in loop above (doc401 fix: was double-free)
@@ -2054,7 +2055,7 @@ static int train_main(int argc,char**argv){
   if(!(CARRYBOOST>=0 && CARRYBOOST<=1)){ printf("bad --carryboost\n"); return 1; }
   CARRYBETA=atof(getArg(argc,argv,"--carrybeta","0")); AUXRAND=atof(getArg(argc,argv,"--auxrand","0")); if(!(AUXRAND>=0)){ printf("bad --auxrand\n"); return 1; } if(AUXRAND>0 && CARRYBETA>0){ printf("carrybeta+auxrand exclusive v1\n"); return 1; }
   if(!(CARRYBETA>=0)){ printf("bad --carrybeta\n"); return 1; }
-  GRADLOG=hasArg(argc,argv,"--gradlog")?1:0;
+  GRADLOG=hasArg(argc,argv,"--gradlog")?1:0; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; // doc424
   REDOTAU=atof(getArg(argc,argv,"--redo","0"));
   if(!(REDOTAU>=0 && REDOTAU<1)){ printf("bad --redo tau\n"); return 1; }
   REDOEVERY=atoi(getArg(argc,argv,"--redoevery","0"));
@@ -2225,7 +2226,7 @@ static int train_main(int argc,char**argv){
     char suf226[1600]; suf226[0]=0; // doc252 enlarged for gradTrace/redo suffixes if(WDVAL>0) snprintf(suf226,sizeof(suf226),",\"wd\":%g",WDVAL); if(CARRYBOOST>0) snprintf(suf226+strlen(suf226),sizeof(suf226)-strlen(suf226),",\"carryBoost\":%g",CARRYBOOST); if(CARRYBETA>0) snprintf(suf226+strlen(suf226),sizeof(suf226)-strlen(suf226),",\"carryBeta\":%g",CARRYBETA);     if(CLIPMULT>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"cliprow\":%g,\"clipThr\":%g",CLIPMULT,CLIPTHR); } // doc368 (own line: base wd/carry clauses above sit after // and never emit)
     if(W6DRAW>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"w6draw\":1"); } // doc376 (live line; suf226 wd/carry/cliprow clauses above sit in //-comment)
     if(HOLDN>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"holdcarry\":%d",HOLDN); } // doc379
-    if(AUXRAND>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"auxrand\":%g",AUXRAND); } // doc411 queuebuild
+    if(AUXRAND>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"auxrand\":%g",AUXRAND); } if(EMITLP){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"emitLogprob\":{\"meanBitsPerTok\":%g,\"ntok\":%ld}",LP_CNT?LP_SUM/(double)LP_CNT:0.0,LP_CNT); } // doc411 queuebuild + doc424
     if(HOLDBN>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"holdborrow\":%d",HOLDBN); } // doc396
     if(CP_ON){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"carrypatch\":%d,\"cpRandSeed\":%d",CP_MODE,CP_RANDSEED); } // doc401
     if(GRADLOG){ int L=strlen(suf226); L+=snprintf(suf226+L,sizeof(suf226)-L,",\"gradTrace100\":["); for(int i=0;i<nGrad;i++) L+=snprintf(suf226+L,sizeof(suf226)-L,"%s%.4f",i?",":"",gradTrace[i]); snprintf(suf226+L,sizeof(suf226)-L,"]"); }

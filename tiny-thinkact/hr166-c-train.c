@@ -66,7 +66,7 @@ static int GRADLOG=0; // doc252: --gradlog pre-clip grad-norm receipt trace (def
 static int LOCDUMP=0; static int EMITLP=0; static int LP_TF_ONLY=0; static double POSEFF_CLAMP=-1; static double POSEFF_FLOOR=0; static double ATTNTEMP=1.0; static int TEACH=0; static double BLK1BIAS=0; static double LP_SUM=0; static long LP_CNT=0; // doc424 locbuild: --locdump/--emit-target-logprob (default off bit-exact)
 static double REDOTAU=0.0; static int REDOEVERY=0; static int redoEvents=0; static int redoRecycled=0; // doc252 ReDo (--redo tau --redoevery N)
 static double redoAcc[2][170];
-static int RELADDR=0; static int RELADDRK=0; static int flagsOff187(){ return LOOPK==1 && MTPBETA==0 && IMTPBETA==0 && CARRYBETA==0 && AUXRAND==0 && TEACHMODE==0 && REDOEVERY==0 && RELADDR==0 && RELADDRK==0; }
+static int RELADDR=0; static int RELADDRK=0; static double SIGA[512]; static int flagsOff187(){ return LOOPK==1 && MTPBETA==0 && IMTPBETA==0 && CARRYBETA==0 && AUXRAND==0 && TEACHMODE==0 && REDOEVERY==0 && RELADDR==0 && RELADDRK==0; }
 
 static double *Wglob=NULL;
 
@@ -252,7 +252,7 @@ static double *dalloc(size_t n){ double*p=(double*)calloc(n?n:1,sizeof(double));
 static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){
   fc->S=S;
   fc->tca=dalloc((size_t)S*16); fc->tsa=dalloc((size_t)S*16); // doc175: hoist cos/sin (fwd Hx + bwd Hx recomputation -> once per (p,j); same eff expression, bit-identical)
-  for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; fc->tca[p*16+j]=cos(eff*THETA[j]); fc->tsa[p*16+j]=sin(eff*THETA[j]); } }
+  for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); SIGA[p]=sig; for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; fc->tca[p*16+j]=cos(eff*THETA[j]); fc->tsa[p*16+j]=sin(eff*THETA[j]); } }
   double *x=dalloc((size_t)S*E);
   int tokOff=OFFV[0];
   for(int p=0;p<S;p++){ int b=tokOff+ids[p]*E; for(int i=0;i<E;i++) x[p*E+i]=W[b+i]; }
@@ -292,12 +292,12 @@ static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){
       }
     }
     c->attn=dalloc((size_t)H*S*S); c->z=dalloc((size_t)S*E);
-    double *scores=dalloc(S); double sigA[512]; for(int pp=0;pp<S&&pp<512;pp++) sigA[pp]=RELADDRK?posSig(pp,ids,S):0.0;
+    double *scores=dalloc(S);
     double INV=1.0/sqrt((double)D)/ATTNTEMP; // doc424 iter2 attntemp
     for(int h=0;h<H;h++) for(int i=0;i<S;i++){
       double mx=-1e300;
       for(int j=0;j<=i;j++){ double s=0; int qb=(i*H+h)*D, kb=(j*H+h)*D;
-        for(int d=0;d<D;d++) s+=c->qRo[qb+d]*c->kRo[kb+d]; s*=INV; if(RELADDRK){ double dd=sigA[i]-sigA[j]; if(dd>=-8.0&&dd<=8.0) s+=cos(dd*0.39269908169872414); } if(l==1) s+=BLK1BIAS*(j==i-1?1.0:0.0); scores[j]=s; if(s>mx) mx=s; }
+        for(int d=0;d<D;d++) s+=c->qRo[qb+d]*c->kRo[kb+d]; s*=INV; if(RELADDRK){ double dd=SIGA[i]-SIGA[j]; if(dd>=-8.0&&dd<=8.0) s+=cos(dd*0.39269908169872414); } if(l==1) s+=BLK1BIAS*(j==i-1?1.0:0.0); scores[j]=s; if(s>mx) mx=s; }
       double sum=0; for(int j=0;j<=i;j++){ scores[j]=exp(scores[j]-mx); sum+=scores[j]; }
       for(int j=0;j<=i;j++){ double a=scores[j]/sum; c->attn[(h*S+i)*S+j]=a; int vb=(j*H+h)*D;
         for(int d=0;d<D;d++) c->z[i*E+h*D+d]+=a*c->vA[vb+d]; }
@@ -590,12 +590,12 @@ static double* blocksForwardG(const double*W,double*x_in,LayerCache*lc,const dou
       }
     }
     c->attn=dalloc((size_t)H*S*S); c->z=dalloc((size_t)S*E);
-    double *scores=dalloc(S); double sigA[512]; for(int pp=0;pp<S&&pp<512;pp++) sigA[pp]=RELADDRK?posSig(pp,ids,S):0.0;
+    double *scores=dalloc(S);
     double INV=1.0/sqrt((double)D)/ATTNTEMP; // doc424 iter2 attntemp
     for(int h=0;h<H;h++) for(int i=0;i<S;i++){
       double mx=-1e300;
       for(int j=0;j<=i;j++){ double s=0; int qb=(i*H+h)*D, kb=(j*H+h)*D;
-        for(int d=0;d<D;d++) s+=c->qRo[qb+d]*c->kRo[kb+d]; s*=INV; if(RELADDRK){ double dd=sigA[i]-sigA[j]; if(dd>=-8.0&&dd<=8.0) s+=cos(dd*0.39269908169872414); } if(l==1) s+=BLK1BIAS*(j==i-1?1.0:0.0); scores[j]=s; if(s>mx) mx=s; }
+        for(int d=0;d<D;d++) s+=c->qRo[qb+d]*c->kRo[kb+d]; s*=INV; if(RELADDRK){ double dd=SIGA[i]-SIGA[j]; if(dd>=-8.0&&dd<=8.0) s+=cos(dd*0.39269908169872414); } if(l==1) s+=BLK1BIAS*(j==i-1?1.0:0.0); scores[j]=s; if(s>mx) mx=s; }
       double sum=0; for(int j=0;j<=i;j++){ scores[j]=exp(scores[j]-mx); sum+=scores[j]; }
       for(int j=0;j<=i;j++){ double a=scores[j]/sum; c->attn[(h*S+i)*S+j]=a; int vb=(j*H+h)*D;
         for(int d=0;d<D;d++) c->z[i*E+h*D+d]+=a*c->vA[vb+d]; }
@@ -640,7 +640,7 @@ static void freePassG(PassCache*pc){
 }
 static void trigBuildG(const int*ids,int S,double**tcaOut,double**tsaOut){
   double *tca=dalloc((size_t)S*16), *tsa=dalloc((size_t)S*16);
-  for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; tca[p*16+j]=cos(eff*THETA[j]); tsa[p*16+j]=sin(eff*THETA[j]); } }
+  for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); SIGA[p]=sig; for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; tca[p*16+j]=cos(eff*THETA[j]); tsa[p*16+j]=sin(eff*THETA[j]); } }
   *tcaOut=tca; *tsaOut=tsa;
 }
 static double* embedG(const double*W,const int*ids,int S){

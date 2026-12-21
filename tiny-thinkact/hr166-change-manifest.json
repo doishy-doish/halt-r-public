@@ -1019,6 +1019,31 @@
       "reversal": "restage queuebuild 92ff99c1 trainer (hr166-c-train-queuebuild.c) to tiny-thinkact/ both lanes",
       "newSha256": "d2ffe354259f49c1deefcfdace31dc9161b28f27e94c52dd66ceee8c5fffcb4b",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc424-iter2",
+      "date": "2026-12-20",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Iter2 on locbuild d2ffe354 (doc424 iteration 2): --poseff-clamp eval flag clamps effective trig position to trained-width ceiling at both trig sites; --attntemp eval flag scales attention temperature at inverse sites; --emit-target-logprob eval_main parse added so eval receipts carry mean bits/token (train_main parse already in locbuild). All default-off; flag-off logic identical (clamp=inf, temp=1).",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults (succab ndiff0 gate vs locbuild d2ffe354 prepool)",
+      "evidencePlan": "suites v33iter2 PASSx2 + succab IDENTICALx5 vs locbuild d2ffe354 prepool; candidate already staged by this script at gate; on pass roll + fire iter2 wave (hr166-iter2.yml poseff/attntemp sweeps + emitLogprob); on fail restage locbuild d2ffe354",
+      "reversal": "restage locbuild d2ffe354 trainer (hr166-c-train-locbuild.c) to tiny-thinkact/ both lanes",
+      "newSha256": "a27d2b35ea6edf93c4479620a1b8c0cb3a4634a8406834384accb3118c68698c",
+      "status": "staged-gate-pending"
     }
   ]
 }

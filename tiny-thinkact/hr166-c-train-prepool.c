@@ -1711,7 +1711,7 @@ static void attnRun(const double*W,int argc,char**argv){ // doc411 queuebuild: b
   int firstW=1;
   for(int Wd=4;Wd<=7;Wd++){
     Item *set=(Item*)malloc(sizeof(Item)*(size_t)nWant); armSetBin(arm,Wd,nWant,2026,set);
-    double sumP[2][64]={0},sumS[2][64]={0}; long cnt[64]={0}; int maxS=0;
+    double sumP[2][64]={0},sumS[2][64]={0}; long cnt[64]={0}; int maxS=0; double sumO[2][17]={0}; long cntO[17]={0};
     for(int iti=0;iti<nWant;iti++){
       int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&set[iti],ids,lp,lt,&S,&pl,&np);
       if(S>60) continue; if(S>maxS)maxS=S;
@@ -1721,16 +1721,16 @@ static void attnRun(const double*W,int argc,char**argv){ // doc411 queuebuild: b
       for(int b=0;b<2;b++) for(int i=0;i<S;i++){
         double mp=0,ms=0;
         for(int h=0;h<H;h++){ const double*am=pc.lc[b].attn+(h*S+i)*S; ms+=am[i]; if(i>0) mp+=am[i-1]; }
-        sumS[b][i]+=ms/H; if(i>0) sumP[b][i]+=mp/H;
+        sumS[b][i]+=ms/H; if(i>0) sumP[b][i]+=mp/H; for(int off=1;off<=16;off++) if(i>=off){ double mo=0; for(int h=0;h<H;h++){ const double*am2=pc.lc[b].attn+(h*S+i)*S; mo+=am2[i-off]; } sumO[b][off]+=mo/H; }
       }
-      for(int i=0;i<S;i++) cnt[i]++;
+      for(int i=0;i<S;i++) cnt[i]++; for(int off=1;off<=16;off++) if(S>off) cntO[off]+=S-off;
       freePassG(&pc); free(x0); free(tca); free(tsa);
     }
     printf("%s\"W%d\":{\"blk0Prev\":[",firstW?"":",",Wd); firstW=0;
     for(int b=0;b<2;b++){ if(b) printf("],\"blk%dPrev\":[",b); for(int i=0;i<maxS;i++) printf("%s%.4f",i?",":"",cnt[i]?sumP[b][i]/cnt[i]:0); }
     printf("],\"blk0Self\":["); for(int i=0;i<maxS;i++) printf("%s%.4f",i?",":"",cnt[i]?sumS[0][i]/cnt[i]:0);
     printf("],\"blk1Self\":["); for(int i=0;i<maxS;i++) printf("%s%.4f",i?",":"",cnt[i]?sumS[1][i]/cnt[i]:0);
-    printf("],\"maxS\":%d,\"n\":%d}",maxS,nWant);
+    printf(",\"offMass\":["); for(int b=0;b<2;b++){ printf("%s[",b?",":""); for(int off=1;off<=16;off++) printf("%s%.4f",off>1?",":"",cntO[off]?sumO[b][off]/(double)cntO[off]:0.0); printf("]"); } printf("]"); printf(",\"maxS\":%d,\"n\":%d}",maxS,nWant);
     free(set);
   }
   printf("}}");

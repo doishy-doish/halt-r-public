@@ -1852,13 +1852,13 @@ static int eval_main(int argc,char**argv){
   if(loadWarm(binPath,W)!=0){ printf("eval load FAIL %s\n",binPath); return 1; }
   if(hasArg(argc,argv,"--cpfit")){ cpFitRun(W,argc,argv); free(W); return 0; } // doc401
   if(hasArg(argc,argv,"--actdump")){ cpActDump(W,argc,argv); free(W); return 0; } // doc401
-  printf("{"); if(EMITLP){ LP_SUM=0; LP_CNT=0; }
+  printf("{"); if(EMITLP){ LP_SUM=0; LP_CNT=0; } double pwPrevSum=0; long pwPrevCnt=0;
   { Item *set0=malloc(sizeof(Item)*30); armSetBin(arm,4,30,4242,set0);
     int c0=exactEval(W,set0,30); printf("\"own44\":%d",c0); free(set0); }
   for(int Wd=4;Wd<=8;Wd++){
     Item *set=malloc(sizeof(Item)*60); armSetBin(arm,Wd,60,2026,set);
     int c=exactEval(W,set,60); if(EMITLP) tfBitsAccum(W,set,60);
-    printf(",\"W%d\":%d", Wd, c);
+    printf(",\"W%d\":%d", Wd, c); if(EMITLP && LP_CNT>pwPrevCnt){ printf(",\"bitsW%d\":%g,\"ntokW%d\":%ld", Wd, (LP_SUM-pwPrevSum)/(double)(LP_CNT-pwPrevCnt), Wd, LP_CNT-pwPrevCnt); pwPrevSum=LP_SUM; pwPrevCnt=LP_CNT; }
     free(set);
   }
   { int bigN=atoi(getArg(argc,argv,"--bign","0")); if(bigN>0){ Item *bset=malloc(sizeof(Item)*(size_t)bigN); armSetBin(arm,4,bigN,777001,bset); int bc=exactEval(W,bset,bigN); printf(",\"big%d\":%d",bigN,bc); free(bset); } } // doc294 bign (seed-disjoint 777001)

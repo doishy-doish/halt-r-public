@@ -1318,6 +1318,31 @@
       "evidencePlan": "suites v45speed PASSx2 + succab IDENTICALx5 vs chimera prepool; candidate staged at gate; on pass roll speedfix to lanes; on fail restage chimera d1b43a6e",
       "reversal": "restage chimera d1b43a6e trainer (hr166-c-train-chimera.c) to tiny-thinkact/ both lanes",
       "newSha256": "bde760f9da1909bf8435017d058d73aa74f6c28fcd073b6da5e9f46e2c1c7fa2",
+      "status": "gate-failed-v45speed-succab-DIFFx5-restaged-chimera"
+    },
+    {
+      "id": "doc468-speedfix2",
+      "date": "2026-12-21",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc468 speedfix2 candidate on chimera d1b43a6e: sincos() single-call at both trig sites ONLY (schedule edit removed after v46speed2 succab DIFFx5 with parity PASSx2). 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact (succab ndiff0 gate vs chimera d1b43a6e prepool)",
+      "evidencePlan": "suites v46speed2 PASSx2 + succab IDENTICALx5 vs chimera prepool; candidate staged at gate; on pass roll speedfix to lanes; on fail restage chimera d1b43a6e",
+      "reversal": "restage chimera d1b43a6e trainer (hr166-c-train-chimera.c) to tiny-thinkact/ both lanes",
+      "newSha256": "96ffae358d2d8f7f3534327b8598c01fdf7590127ccabaa4cfadd46c6159d781",
       "status": "staged-gate-pending"
     }
   ]

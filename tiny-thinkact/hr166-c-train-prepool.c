@@ -653,11 +653,11 @@ static double* blocksForwardG(const double*W,double*x_in,LayerCache*lc,const dou
     for(int i=0;i<S*E;i++) xn2[i]=c->x1[i]+mlpout[i];
     free(mlpout);
     c->xOut=xn2; x=xn2;
-    if(ABST_ON&&l==0&&ABST_DONOR){ // doc392: eval-only block0->block1 activation patch (flag-off bit-exact)
+    if(ABST_ON&&l==0&&(ABST_DONOR||ABST_MODE==2)){ // doc392: eval-only block0->block1 activation patch (flag-off bit-exact)
       for(int p=ABST_LO;p<S;p++){
         double *row=x+p*E; const double *drow=ABST_DONOR+p*E;
         if(ABST_MODE==0){ for(int i=0;i<E;i++) row[i]=drow[i]; }
-        else { double dd=0,rd=0; for(int i=0;i<E;i++){ dd+=drow[i]*ABST_U[i]; rd+=row[i]*ABST_U[i]; } double df=dd-rd; for(int i=0;i<E;i++) row[i]+=df*ABST_U[i]; }
+        else if(ABST_MODE==2){ double rd=0; for(int i=0;i<E;i++) rd+=row[i]*ABST_U[i]; for(int i=0;i<E;i++) row[i]-=rd*ABST_U[i]; } else { double dd=0,rd=0; for(int i=0;i<E;i++){ dd+=drow[i]*ABST_U[i]; rd+=row[i]*ABST_U[i]; } double df=dd-rd; for(int i=0;i<E;i++) row[i]+=df*ABST_U[i]; }
       }
     }
   }
@@ -1717,6 +1717,10 @@ static void abstGen(const double*W,const Item*recip,const Item*donor,int mode,do
       memcpy(lg,pcR.logits,(size_t)S*V*sizeof(double));
       freePassG(&pcR); free(x0); free(tca2); free(tsa2);
       freePassG(&pcD); free(x0d); free(tca); free(tsa);
+    } else if(mode==2){
+      ABST_ON=1; ABST_MODE=2; ABST_U=uVec; ABST_DONOR=NULL; ABST_LO=lo;
+      forwardDeliverG(W,ids,S,lg);
+      ABST_ON=0; ABST_DONOR=NULL;
     } else {
       forwardDeliverG(W,ids,S,lg);
     }
@@ -1768,13 +1772,13 @@ static void attnRun(const double*W,int argc,char**argv){ // doc411 queuebuild: b
 }
 static void abstRun(const double*W,int argc,char**argv){
   const char*modeS=getArg(argc,argv,"--abstmode","full");
-  int mode=strcmp(modeS,"dir")==0?1:0;
+  int mode=strcmp(modeS,"dir")==0?1:(strcmp(modeS,"abl")==0?2:0);
   int lo=atoi(getArg(argc,argv,"--abstlo","0"));
   int nPairs=atoi(getArg(argc,argv,"--abstn","60"));
   int seed=atoi(getArg(argc,argv,"--abstseed","99173"));
   int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0;
   double *uVec=NULL,*uRand=NULL;
-  if(mode==1){
+  if(mode>=1){
     uVec=dalloc(E); abstCalibU(W,lo,uVec);
     uRand=dalloc(E); Rng rr={(uint32_t)(seed+777)}; double nrm=0;
     for(int i=0;i<E;i++){ uRand[i]=redoGauss(&rr); nrm+=uRand[i]*uRand[i]; }
@@ -1786,8 +1790,8 @@ static void abstRun(const double*W,int argc,char**argv){
   long sScT=0,sFdT=0,sFoT=0,sScF=0,sFdF=0,sFoF=0;
   long sdScT=0,sdFdT=0,sdFoT=0; // doc411 queuebuild: sham patch scored on true-donor trace positions (non-vacuous control)
   long rdScT=0,rdFdT=0,rdFoT=0,rdScF=0,rdFdF=0,rdFoF=0;
-  int plainR=0,plainD=0,done=0,att=0;
-  char gR[512],gD[512],gP[512],gRec[512],gS[512],gRand[512];
+  int plainR=0,plainD=0,done=0,att=0; int ablExactR=0,ablExactD=0,ablShamR=0,ablShamD=0;
+  char gR[512],gD[512],gP[512],gRec[512],gS[512],gRand[512],gAbl[512],gAblR[512],gAblS[512];
   while(done<nPairs&&att<nPairs*30){
     att++;
     int Wd=(rng_next(&rng)<0.5?4:5);
@@ -1809,8 +1813,10 @@ static void abstRun(const double*W,int argc,char**argv){
       abstScoreR(it1.target,it0.target,gRec,tLo,tHi,&rScT,&rFdT,&rFoT); abstScoreR(it1.target,it0.target,gRec,fLo,tl2,&rScF,&rFdF,&rFoF);
       abstScoreR(it0.target,itS.target,gS,tLo,tHi,&sScT,&sFdT,&sFoT); abstScoreR(it0.target,itS.target,gS,fLo,tl2,&sScF,&sFdF,&sFoF); abstScoreR(it0.target,it1.target,gS,tLo,tHi,&sdScT,&sdFdT,&sdFoT);
       if(mode==1){ abstGen(W,&it0,&it1,1,uRand,lo,gRand); abstScoreR(it0.target,it1.target,gRand,tLo,tHi,&rdScT,&rdFdT,&rdFoT); abstScoreR(it0.target,it1.target,gRand,fLo,tl2,&rdScF,&rdFdF,&rdFoF); }
+      if(mode==2){ abstGen(W,&it0,NULL,2,uVec,lo,gAbl); abstGen(W,&it1,NULL,2,uVec,lo,gAblR); abstGen(W,&it0,NULL,2,uRand,lo,gAblS); if(strcmp(gAbl,it0.target)==0) ablExactR++; if(strcmp(gAblR,it1.target)==0) ablExactD++; if(strcmp(gAblS,it0.target)==0) ablShamR++; }
     }
   }
+  printf("{\"abstAbl\":{\"mode\":\"%s\",\"nPairs\":%d,\"ablExactR\":%d,\"ablExactD\":%d,\"ablShamR\":%d,\"plainR\":%d,\"plainD\":%d}}\n",modeS,done,ablExactR,ablExactD,ablShamR,plainR,plainD);
   printf(",\"abst\":{\"mode\":\"%s\",\"nPairs\":%d,\"attempts\":%d,\"scored\":%ld,\"flipDonor\":%ld,\"flipOther\":%ld,\"traceScored\":%ld,\"flipDonorTrace\":%ld,\"flipOtherTrace\":%ld,\"flipDonorFinal\":%ld,\"flipOtherFinal\":%ld,\"recipTraceScored\":%ld,\"recipFlipDonorTrace\":%ld,\"recipFlipDonorFinal\":%ld,\"shamTraceScored\":%ld,\"shamFlipDonorTrace\":%ld,\"shamFlipDonorFinal\":%ld,\"shamFlipOtherTrace\":%ld,\"shamOnDirTraceScored\":%ld,\"shamOnDirFlipDonorTrace\":%ld,\"shamOnDirFlipOtherTrace\":%ld,\"randFlipDonorTrace\":%ld,\"randFlipDonorFinal\":%ld,\"plainRecipExact\":%d,\"plainDonorExact\":%d,\"lo\":%d}",modeS,done,att,scT+scF,fdT+fdF,foT+foF,scT,fdT,foT,fdF,foF,rScT,rFdT,rFdF,sScT,sFdT,sFdF,sFoT,sdScT,sdFdT,sdFoT,rdFdT,rdFdF,plainR,plainD,lo);
   LOOPK=savedK; free(uVec); free(uRand);
 }

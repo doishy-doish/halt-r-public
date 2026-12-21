@@ -1119,6 +1119,31 @@
       "reversal": "restage compbuild 683ac052 trainer (hr166-c-train-compbuild.c) to tiny-thinkact/ both lanes",
       "newSha256": "24790dc2ecdb82f4b13d223311103a308ef7dfbf88ec6ff1026158a26db4730d",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc431-iter3bias",
+      "date": "2026-12-21",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Iter3 Option B on iter2 ad0b46a3 (doc431): --blk1bias <scale> flag adds fixed prev-position logit bias in block1 only (both forward score sites, l==1 gated; backward uses cached attn, bias constant wrt q/k). Default 0 = bit-exact. 0 added params (static constants, no SPEC change).",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact at defaults (succab ndiff0 gate vs iter2 ad0b46a3 prepool)",
+      "evidencePlan": "suites v38bias2 PASSx2 + succab IDENTICALx5 vs iter2 ad0b46a3 prepool; candidate staged at gate; on pass roll + fire iter3bias wave (hr166-iter3bias.yml seeds9641-45 eval sweep); on fail restage iter2 ad0b46a3",
+      "reversal": "restage iter2 ad0b46a3 trainer (hr166-c-train-locbuild2.c) to tiny-thinkact/ both lanes",
+      "newSha256": "ecf484a5e286b9b6784cf4e7b6e8f3535103df58ffe8c4926a54c9192818da63",
+      "status": "staged-gate-pending"
     }
   ]
 }

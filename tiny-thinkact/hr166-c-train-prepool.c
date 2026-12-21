@@ -1904,10 +1904,11 @@ static void rawAnsRun(const double*W){
     free(set);
   }
 }
+static void q2OrthoVec(const double*u3,int sd,double*out){ Rng r={(uint32_t)sd}; double d=0,n=0; for(int i=0;i<E;i++) out[i]=redoGauss(&r); for(int i=0;i<E;i++) d+=out[i]*u3[i]; for(int i=0;i<E;i++) out[i]-=d*u3[i]; for(int i=0;i<E;i++) n+=out[i]*out[i]; n=sqrt(n); if(n>0) for(int i=0;i<E;i++) out[i]/=n; }
 static void abstRun(const double*W,int argc,char**argv){
   const char*modeS=getArg(argc,argv,"--abstmode","full");
-  int r3slot=(strcmp(modeS,"r3d")==0?2:(strcmp(modeS,"r3c")==0?1:0));
-  int mode=strcmp(modeS,"dir")==0?1:(strcmp(modeS,"abl")==0?2:((strcmp(modeS,"r3d")==0||strcmp(modeS,"r3c")==0||strcmp(modeS,"r3a")==0)?3:0));
+  int r3slot=(strcmp(modeS,"r3d")==0||strcmp(modeS,"r3o")==0?2:(strcmp(modeS,"r3c")==0?1:0));
+  int mode=strcmp(modeS,"dir")==0?1:(strcmp(modeS,"abl")==0?2:((strcmp(modeS,"r3d")==0||strcmp(modeS,"r3c")==0||strcmp(modeS,"r3a")==0)?3:(strcmp(modeS,"r3o")==0?4:0)));
   int lo=atoi(getArg(argc,argv,"--abstlo","0"));
   int nPairs=atoi(getArg(argc,argv,"--abstn","60"));
   int seed=atoi(getArg(argc,argv,"--abstseed","99173"));
@@ -1919,15 +1920,15 @@ static void abstRun(const double*W,int argc,char**argv){
     for(int i=0;i<E;i++){ uRand[i]=redoGauss(&rr); nrm+=uRand[i]*uRand[i]; }
     nrm=sqrt(nrm); if(nrm>0) for(int i=0;i<E;i++) uRand[i]/=nrm;
   }
-  double *u3Vec=NULL; if(mode==3){ u3Vec=dalloc(E); r3CalibU(W,u3Vec); }
+  double *u3Vec=NULL; double *uOrtho=NULL; if(mode==3||mode==4){ u3Vec=dalloc(E); r3CalibU(W,u3Vec); } if(mode==4){ uOrtho=dalloc(E); }
   Rng rng={(uint32_t)seed};
   long scT=0,fdT=0,foT=0,scF=0,fdF=0,foF=0; // doc396 v2: trace/final split per condition
   long rScT=0,rFdT=0,rFoT=0,rScF=0,rFdF=0,rFoF=0;
   long sScT=0,sFdT=0,sFoT=0,sScF=0,sFdF=0,sFoF=0;
   long sdScT=0,sdFdT=0,sdFoT=0; // doc411 queuebuild: sham patch scored on true-donor trace positions (non-vacuous control)
   long rdScT=0,rdFdT=0,rdFoT=0,rdScF=0,rdFdF=0,rdFoF=0;
-  int plainR=0,plainD=0,done=0,att=0; int ablExactR=0,ablExactD=0,ablShamR=0,ablShamD=0; int r3ExactR=0,r3ExactD=0,r3ShamR=0;
-  char gR[512],gD[512],gP[512],gRec[512],gS[512],gRand[512],gAbl[512],gAblR[512],gAblS[512],gR3[512],gR3R[512],gR3S[512];
+  int plainR=0,plainD=0,done=0,att=0; int ablExactR=0,ablExactD=0,ablShamR=0,ablShamD=0; int r3ExactR=0,r3ExactD=0,r3ShamR=0; int orthoExactR=0,orthoExactD=0,orthoShamR=0; double orthoMaxDot=0;
+  char gR[512],gD[512],gP[512],gRec[512],gS[512],gRand[512],gAbl[512],gAblR[512],gAblS[512],gR3[512],gR3R[512],gR3S[512]; char gOrtho[512],gOrthoR[512];
   while(done<nPairs&&att<nPairs*30){
     att++;
     int Wd=(rng_next(&rng)<0.5?4:5);
@@ -1951,12 +1952,14 @@ static void abstRun(const double*W,int argc,char**argv){
       if(mode==1){ abstGen(W,&it0,&it1,1,uRand,lo,gRand); abstScoreR(it0.target,it1.target,gRand,tLo,tHi,&rdScT,&rdFdT,&rdFoT); abstScoreR(it0.target,it1.target,gRand,fLo,tl2,&rdScF,&rdFdF,&rdFoF); }
       if(mode==2){ abstGen(W,&it0,NULL,2,uVec,lo,gAbl); abstGen(W,&it1,NULL,2,uVec,lo,gAblR); abstGen(W,&it0,NULL,2,uRand,lo,gAblS); if(strcmp(gAbl,it0.target)==0) ablExactR++; if(strcmp(gAblR,it1.target)==0) ablExactD++; if(strcmp(gAblS,it0.target)==0) ablShamR++; }
       if(mode==3){ abstGenR3(W,&it0,u3Vec,r3slot,lo,gR3); abstGenR3(W,&it1,u3Vec,r3slot,lo,gR3R); abstGenR3(W,&it0,uRand,r3slot,lo,gR3S); if(strcmp(gR3,it0.target)==0) r3ExactR++; if(strcmp(gR3R,it1.target)==0) r3ExactD++; if(strcmp(gR3S,it0.target)==0) r3ShamR++; }
+      if(mode==4){ q2OrthoVec(u3Vec,seed+1000003+done*7919,uOrtho); double dd2=0; for(int i=0;i<E;i++) dd2+=uOrtho[i]*u3Vec[i]; if(fabs(dd2)>orthoMaxDot) orthoMaxDot=fabs(dd2); abstGenR3(W,&it0,uOrtho,r3slot,lo,gOrtho); abstGenR3(W,&it1,uOrtho,r3slot,lo,gOrthoR); abstGenR3(W,&it0,uRand,r3slot,lo,gR3S); if(strcmp(gOrtho,it0.target)==0) orthoExactR++; if(strcmp(gOrthoR,it1.target)==0) orthoExactD++; if(strcmp(gR3S,it0.target)==0) orthoShamR++; }
     }
   }
   printf("{\"abstR3\":{\"mode\":\"%s\",\"slot\":%d,\"nPairs\":%d,\"r3ExactR\":%d,\"r3ExactD\":%d,\"r3ShamR\":%d,\"plainR\":%d,\"plainD\":%d}}\n",modeS,r3slot,done,r3ExactR,r3ExactD,r3ShamR,plainR,plainD);
+  printf("{\"abstOrtho\":{\"mode\":\"%s\",\"slot\":%d,\"nPairs\":%d,\"orthoExactR\":%d,\"orthoExactD\":%d,\"orthoShamR\":%d,\"plainR\":%d,\"plainD\":%d,\"orthoMaxDot\":%.3g}}\n",modeS,r3slot,done,orthoExactR,orthoExactD,orthoShamR,plainR,plainD,orthoMaxDot);
   printf("{\"abstAbl\":{\"mode\":\"%s\",\"nPairs\":%d,\"ablExactR\":%d,\"ablExactD\":%d,\"ablShamR\":%d,\"plainR\":%d,\"plainD\":%d}}\n",modeS,done,ablExactR,ablExactD,ablShamR,plainR,plainD);
   printf(",\"abst\":{\"mode\":\"%s\",\"nPairs\":%d,\"attempts\":%d,\"scored\":%ld,\"flipDonor\":%ld,\"flipOther\":%ld,\"traceScored\":%ld,\"flipDonorTrace\":%ld,\"flipOtherTrace\":%ld,\"flipDonorFinal\":%ld,\"flipOtherFinal\":%ld,\"recipTraceScored\":%ld,\"recipFlipDonorTrace\":%ld,\"recipFlipDonorFinal\":%ld,\"shamTraceScored\":%ld,\"shamFlipDonorTrace\":%ld,\"shamFlipDonorFinal\":%ld,\"shamFlipOtherTrace\":%ld,\"shamOnDirTraceScored\":%ld,\"shamOnDirFlipDonorTrace\":%ld,\"shamOnDirFlipOtherTrace\":%ld,\"randFlipDonorTrace\":%ld,\"randFlipDonorFinal\":%ld,\"plainRecipExact\":%d,\"plainDonorExact\":%d,\"lo\":%d}",modeS,done,att,scT+scF,fdT+fdF,foT+foF,scT,fdT,foT,fdF,foF,rScT,rFdT,rFdF,sScT,sFdT,sFdF,sFoT,sdScT,sdFdT,sdFoT,rdFdT,rdFdF,plainR,plainD,lo);
-  LOOPK=savedK; free(uVec); free(uRand);
+  LOOPK=savedK; free(uVec); free(uRand); free(uOrtho);
 }
 static void cpFitRun(const double*W,int argc,char**argv){ // doc401 phase-A: mean-diff carry direction from block0 outputs on chain<=2 items ONLY (doc389c), frozen to text vector
   const char*path=getArg(argc,argv,"--cpfit","cpfit.txt");

@@ -1218,7 +1218,7 @@
       "evidencePlan": "suites v41bitsfix PASSx2 + succab IDENTICALx5 vs rangebuild prepool; candidate staged at gate; on pass roll bitsfix to lanes; on fail restage rangebuild 31755856",
       "reversal": "restage rangebuild 31755856 trainer (hr166-c-train-rangebuild.c) to tiny-thinkact/ both lanes",
       "newSha256": "c1c8e9bfceefa6856fbb6ccf552b1980918561be6ebb81af1c33cbe85a206950",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

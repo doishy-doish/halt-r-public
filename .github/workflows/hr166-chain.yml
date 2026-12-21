@@ -1,0 +1,43 @@
+name: HR166 composition(ii) chained doc425 compbuild
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: chain_9611, seed: 9611}
+          - {name: chain_9612, seed: 9612}
+          - {name: chain_9613, seed: 9613}
+          - {name: chain_9614, seed: 9614}
+          - {name: chain_9615, seed: 9615}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train T6 chained + chain eval + logprob
+        run: |
+          ./hr166c train --arm T6 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T6 --pos stag --evalchain --emit-target-logprob > ${{ matrix.name }}-evalchain.json || echo CHFAIL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-chain-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}.json
+            ${{ matrix.name }}-evalchain.json
+            ${{ matrix.name }}.bin
+          if-no-files-found: warn

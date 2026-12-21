@@ -1593,7 +1593,7 @@
       "evidencePlan": "suites v56raw PASSx2 + succab IDENTICALx5 vs tfemit prepool; candidate staged at gate; on pass roll rawans to lanes; on fail restage tfemit 53d3fe88",
       "reversal": "restage tfemit 53d3fe88 trainer (hr166-c-train-tfemit.c) to tiny-thinkact/ both lanes",
       "newSha256": "7d46eaa96c24e5776699c7585265a27c2027ea52d922407ba4c9c4696b4816f2",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

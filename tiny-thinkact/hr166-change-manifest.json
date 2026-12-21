@@ -1744,6 +1744,31 @@
       "reversal": "restage stochk 4a71421f trainer (hr166-c-train-stochk.c) to tiny-thinkact/ both lanes",
       "newSha256": "138cc878278ac9ae49e29149084b2a6ea124933ea8930d808a849742ff37849e",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc501-w8dose",
+      "date": "2026-12-21",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc501 w8dose candidate on w7dose 138cc878: CROSSMODE==4 leading-zero W8 draws (a,b<10000000 at %08d encBin Wd=8, driven by --enrich6 p + enrich6n counter) + parse bound 4. Modes 0/1/2/3 untouched; flag-off inert, 0 added params (delivered 100,032 receipt at gate).",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs w7dose prepool)",
+      "evidencePlan": "suites v63w8 PASSx2 + succab IDENTICALx5 vs w7dose prepool; candidate staged at gate; on pass roll w8dose to lanes; on fail restage w7dose 138cc878",
+      "reversal": "restage w7dose 138cc878 trainer (hr166-c-train-w7dose.c) to tiny-thinkact/ both lanes",
+      "newSha256": "4cd66d288e9f3eabdbda97cf38e8b962b84f6c469f8d88c533b9473044b1ae98",
+      "status": "staged-gate-pending"
     }
   ]
 }

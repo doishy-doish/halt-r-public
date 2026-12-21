@@ -1068,7 +1068,7 @@
       "evidencePlan": "suites v35bits PASSx2 + succab IDENTICALx5 vs iter2 ad0b46a3 prepool; candidate already staged by this script at gate; on pass roll + bits endpoint live for chain-wave train receipts (--emit-target-logprob already in hr166-chain.yml train); on fail restage iter2 ad0b46a3",
       "reversal": "restage iter2 ad0b46a3 trainer (hr166-c-train-locbuild2.c) to tiny-thinkact/ both lanes",
       "newSha256": "ff8aa692abc12b0e29ed8fcc3dd1769a4d874e91a007776fa017ea38f7047a2c",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

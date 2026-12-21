@@ -63,7 +63,7 @@ static int SNAP_STEP=600;
 static double CARRYBETA=0.0;
 static double AUXRAND=0.0; // doc411 queuebuild: random-target aux control (--auxrand, default 0 bit-exact) // doc229 B1: carry-state supervision aux weight (--carrybeta, default 0 bit-exact)
 static int GRADLOG=0; // doc252: --gradlog pre-clip grad-norm receipt trace (default off bit-exact)
-static int LOCDUMP=0; static int EMITLP=0; static double POSEFF_CLAMP=-1; static double POSEFF_FLOOR=0; static double ATTNTEMP=1.0; static double BLK1BIAS=0; static double LP_SUM=0; static long LP_CNT=0; // doc424 locbuild: --locdump/--emit-target-logprob (default off bit-exact)
+static int LOCDUMP=0; static int EMITLP=0; static double POSEFF_CLAMP=-1; static double POSEFF_FLOOR=0; static double ATTNTEMP=1.0; static int TEACH=0; static double BLK1BIAS=0; static double LP_SUM=0; static long LP_CNT=0; // doc424 locbuild: --locdump/--emit-target-logprob (default off bit-exact)
 static double REDOTAU=0.0; static int REDOEVERY=0; static int redoEvents=0; static int redoRecycled=0; // doc252 ReDo (--redo tau --redoevery N)
 static double redoAcc[2][170];
 static int flagsOff187(){ return LOOPK==1 && MTPBETA==0 && IMTPBETA==0 && CARRYBETA==0 && AUXRAND==0 && TEACHMODE==0 && REDOEVERY==0; }
@@ -87,9 +87,9 @@ static void carryCols(int a,int b,int Wd,char*out){
   int carry=0, off=0;
   for(int k=0;k<Wd;k++){
     int p=1; for(int t=0;t<k;t++) p*=10;
-    int da=(a/p)%10, db=(b/p)%10, sm=da+db+carry; carry=sm/10;
+    int da=(a/p)%10, db=(b/p)%10, cin=carry, sm=da+db+carry; carry=sm/10;
     if(k) out[off++]='\n';
-    out[off++]='0'+(sm%10); out[off++]='0'+carry;
+    if(TEACH) out[off++]='0'+cin; out[off++]='0'+(sm%10); out[off++]='0'+carry;
   }
   out[off]=0;
 }
@@ -1837,7 +1837,7 @@ static void cpActDump(const double*W,int argc,char**argv){ if(hasArg(argc,argv,"
 }
 static int eval_main(int argc,char**argv){
   const char*binPath = argc>1?argv[1]:"";
-  LOOPK=atoi(getArg(argc,argv,"--loop","1")); { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; } // doc424 iter2 eval-path parse (eval_main)
+  LOOPK=atoi(getArg(argc,argv,"--loop","1")); { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; } // doc424 iter2 eval-path parse (eval_main)
   LOOPA_CUR=1.0; POSCOUP = !strcmp(getArg(argc,argv,"--pos","stag"),"coup");
   int posIsId = !strcmp(getArg(argc,argv,"--pos","stag"),"id"); // doc233: eval honors --pos id (ALPHA 0 => eff=p); stag/coup unchanged (ALPHA 1)
   for(int j=0;j<16;j++) ALPHA[j]=posIsId?0.0:1.0;
@@ -2058,7 +2058,7 @@ static int train_main(int argc,char**argv){
   if(!(CARRYBOOST>=0 && CARRYBOOST<=1)){ printf("bad --carryboost\n"); return 1; }
   CARRYBETA=atof(getArg(argc,argv,"--carrybeta","0")); AUXRAND=atof(getArg(argc,argv,"--auxrand","0")); if(!(AUXRAND>=0)){ printf("bad --auxrand\n"); return 1; } if(AUXRAND>0 && CARRYBETA>0){ printf("carrybeta+auxrand exclusive v1\n"); return 1; }
   if(!(CARRYBETA>=0)){ printf("bad --carrybeta\n"); return 1; }
-  GRADLOG=hasArg(argc,argv,"--gradlog")?1:0; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; } // doc424 iter2
+  GRADLOG=hasArg(argc,argv,"--gradlog")?1:0; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; } // doc424 iter2
   REDOTAU=atof(getArg(argc,argv,"--redo","0"));
   if(!(REDOTAU>=0 && REDOTAU<1)){ printf("bad --redo tau\n"); return 1; }
   REDOEVERY=atoi(getArg(argc,argv,"--redoevery","0"));

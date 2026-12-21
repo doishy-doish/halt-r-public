@@ -1468,7 +1468,7 @@
       "evidencePlan": "suites v50rel2 PASSx2 + succab IDENTICALx5 vs speedfix3 prepool; candidate staged at gate; on pass roll reladdr2 to lanes; on fail restage then-current rolled trainer",
       "reversal": "restage speedfix3 04e9dc62 trainer (hr166-c-train-speedfix3.c) to tiny-thinkact/ both lanes",
       "newSha256": "0858f39aae1a3c0e524ceaca57962e43f88f940c4cd8677014bd5bb7018bba9d",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

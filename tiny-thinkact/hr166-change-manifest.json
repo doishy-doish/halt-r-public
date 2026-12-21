@@ -1043,7 +1043,7 @@
       "evidencePlan": "suites v33iter2 PASSx2 + succab IDENTICALx5 vs locbuild d2ffe354 prepool; candidate already staged by this script at gate; on pass roll + fire iter2 wave (hr166-iter2.yml poseff/attntemp sweeps + emitLogprob); on fail restage locbuild d2ffe354",
       "reversal": "restage locbuild d2ffe354 trainer (hr166-c-train-locbuild.c) to tiny-thinkact/ both lanes",
       "newSha256": "ad0b46a3c4265e3c1163a75fef86bb6629ce30ca84e8b0afea111e4cc8a4b0bf",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

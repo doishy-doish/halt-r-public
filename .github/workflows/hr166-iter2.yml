@@ -40,7 +40,7 @@ jobs:
           cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
       - name: Train seed bin (ignited recipe, iter2 trainer) if missing
         run: |
-          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --holdcarry 3 --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}-train.json
+          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --emit-target-logprob --holdcarry 3 --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}-train.json
       - name: Eval sweep config poseff=${{ matrix.poseff }} attntemp=${{ matrix.temp }}
         run: |
           ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --poseff-clamp ${{ matrix.poseff }} --attntemp ${{ matrix.temp }} > ${{ matrix.name }}-${{ matrix.cfg }}-evalcarry.json || echo SWFAIL

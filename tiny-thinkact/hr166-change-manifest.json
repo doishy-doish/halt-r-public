@@ -1193,7 +1193,7 @@
       "evidencePlan": "suites v40range PASSx2 + succab IDENTICALx5 vs teachtape 1857ed2c prepool; candidate staged at gate; on pass roll + fire range wave hr166-range.yml seeds9686-90 (base/enrich50/enrich150/enrich500/J); on fail restage teachtape 1857ed2c",
       "reversal": "restage teachtape 1857ed2c trainer (hr166-c-train-teachtape.c) to tiny-thinkact/ both lanes",
       "newSha256": "317558561db77e153a07614d1643ffd4d4e043ef97510c4b43666616a408fa27",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

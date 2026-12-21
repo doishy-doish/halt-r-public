@@ -249,10 +249,41 @@ static int exactOnSet(const double*W,Item*set,int n);
 static int exactOnSetAns(const double*W,Item*set,int n); // doc241 B6 fwd (def after exactOnSet)
 static double tfOnSet(const double*W,Item*set,int n);
 static double *dalloc(size_t n){ double*p=(double*)calloc(n?n:1,sizeof(double)); if(!p){fprintf(stderr,"OOM\n"); exit(2);} return p; }
+static _Thread_local double TRIGC_CA[8192];
+static _Thread_local double TRIGC_SA[8192];
+static _Thread_local double TRIGC_SIGA[512];
+static _Thread_local int TRIGC_IDS[512];
+static _Thread_local int TRIGC_S=-1;
+static _Thread_local double TRIGC_ALPHA[16];
+static _Thread_local double TRIGC_THETA[16];
+static _Thread_local int TRIGC_RA,TRIGC_PC;
+static _Thread_local double TRIGC_CL,TRIGC_FL;
+static int trigCacheGet(const int*ids,int S,double*tca,double*tsa){
+  if(S<=0||S>512||TRIGC_S!=S) return 0;
+  if(TRIGC_RA!=RELADDR||TRIGC_PC!=POSCOUP) return 0;
+  if(TRIGC_CL!=POSEFF_CLAMP||TRIGC_FL!=POSEFF_FLOOR) return 0;
+  if(memcmp(TRIGC_ALPHA,ALPHA,sizeof(ALPHA))) return 0;
+  if(memcmp(TRIGC_THETA,THETA,sizeof(THETA))) return 0;
+  if(memcmp(TRIGC_IDS,ids,(size_t)S*sizeof(int))) return 0;
+  memcpy(tca,TRIGC_CA,(size_t)S*16*sizeof(double));
+  memcpy(tsa,TRIGC_SA,(size_t)S*16*sizeof(double));
+  memcpy(SIGA,TRIGC_SIGA,(size_t)S*sizeof(double));
+  return 1;
+}
+static void trigCachePut(const int*ids,int S,const double*tca,const double*tsa){
+  if(S<=0||S>512) return;
+  TRIGC_S=S; TRIGC_RA=RELADDR; TRIGC_PC=POSCOUP; TRIGC_CL=POSEFF_CLAMP; TRIGC_FL=POSEFF_FLOOR;
+  memcpy(TRIGC_ALPHA,ALPHA,sizeof(ALPHA));
+  memcpy(TRIGC_THETA,THETA,sizeof(THETA));
+  memcpy(TRIGC_IDS,ids,(size_t)S*sizeof(int));
+  memcpy(TRIGC_CA,tca,(size_t)S*16*sizeof(double));
+  memcpy(TRIGC_SA,tsa,(size_t)S*16*sizeof(double));
+  memcpy(TRIGC_SIGA,SIGA,(size_t)S*sizeof(double));
+}
 static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){
   fc->S=S;
   fc->tca=dalloc((size_t)S*16); fc->tsa=dalloc((size_t)S*16); // doc175: hoist cos/sin (fwd Hx + bwd Hx recomputation -> once per (p,j); same eff expression, bit-identical)
-  for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); SIGA[p]=sig; for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; fc->tca[p*16+j]=cos(eff*THETA[j]); fc->tsa[p*16+j]=sin(eff*THETA[j]); } }
+  if(!trigCacheGet(ids,S,fc->tca,fc->tsa)){ for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); SIGA[p]=sig; for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; fc->tca[p*16+j]=cos(eff*THETA[j]); fc->tsa[p*16+j]=sin(eff*THETA[j]); } } trigCachePut(ids,S,fc->tca,fc->tsa); }
   double *x=dalloc((size_t)S*E);
   int tokOff=OFFV[0];
   for(int p=0;p<S;p++){ int b=tokOff+ids[p]*E; for(int i=0;i<E;i++) x[p*E+i]=W[b+i]; }
@@ -640,7 +671,7 @@ static void freePassG(PassCache*pc){
 }
 static void trigBuildG(const int*ids,int S,double**tcaOut,double**tsaOut){
   double *tca=dalloc((size_t)S*16), *tsa=dalloc((size_t)S*16);
-  for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); SIGA[p]=sig; for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; tca[p*16+j]=cos(eff*THETA[j]); tsa[p*16+j]=sin(eff*THETA[j]); } }
+  if(!trigCacheGet(ids,S,tca,tsa)){ for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); SIGA[p]=sig; for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; tca[p*16+j]=cos(eff*THETA[j]); tsa[p*16+j]=sin(eff*THETA[j]); } } trigCachePut(ids,S,tca,tsa); }
   *tcaOut=tca; *tsaOut=tsa;
 }
 static double* embedG(const double*W,const int*ids,int S){
@@ -843,9 +874,9 @@ static double lossGradG(const double*W,const int*ids,int S,const int*lossPos,con
       double ce=0;
       for(int k=0;k<nPos;k++){ int pos=lossPos[k],tok=lossTok[k]; double wk=posWeight(tok)*invN*w[K-1];
         double mx=-1e300; for(int t=0;t<V;t++) if(lgD[pos*V+t]>mx) mx=lgD[pos*V+t];
-        double sum=0; for(int t=0;t<V;t++) sum+=exp(lgD[pos*V+t]-mx);
+        double ex[13]; double sum=0; for(int t=0;t<V;t++){ ex[t]=exp(lgD[pos*V+t]-mx); sum+=ex[t]; }
         ce+=posWeight(tok)* (-(lgD[pos*V+tok]-mx-log(sum)));
-        for(int t=0;t<V;t++) dl[pos*V+t]+=(exp(lgD[pos*V+t]-mx)/sum)*wk;
+        for(int t=0;t<V;t++) dl[pos*V+t]+=(ex[t]/sum)*wk;
         dl[pos*V+tok]-=wk; }
       loss+=w[K-1]*(ce/sumW);
       double *dxnFd=dalloc((size_t)S*E); double *dh=dalloc((size_t)S*E);
@@ -862,9 +893,9 @@ static double lossGradG(const double*W,const int*ids,int S,const int*lossPos,con
       double ce=0;
       for(int k=0;k<nPos;k++){ int pos=lossPos[k],tok=lossTok[k]; double wk=posWeight(tok)*invN*w[p];
         double mx=-1e300; for(int t=0;t<V;t++) if(pcs[p].logits[pos*V+t]>mx) mx=pcs[p].logits[pos*V+t];
-        double sum=0; for(int t=0;t<V;t++) sum+=exp(pcs[p].logits[pos*V+t]-mx);
+        double ex[13]; double sum=0; for(int t=0;t<V;t++){ ex[t]=exp(pcs[p].logits[pos*V+t]-mx); sum+=ex[t]; }
         ce+=posWeight(tok)* (-(pcs[p].logits[pos*V+tok]-mx-log(sum)));
-        for(int t=0;t<V;t++) dl[pos*V+t]+=(exp(pcs[p].logits[pos*V+t]-mx)/sum)*wk;
+        for(int t=0;t<V;t++) dl[pos*V+t]+=(ex[t]/sum)*wk;
         dl[pos*V+tok]-=wk; }
       loss+=w[p]*(ce/sumW);
       double *dxnFp=dalloc((size_t)S*E); memset(dxnFp,0,(size_t)S*E*sizeof(double));
@@ -898,13 +929,13 @@ static double lossGradG(const double*W,const int*ids,int S,const int*lossPos,con
     for(int k=0;k<nPos;k++){
       int pos=lossPos[k],tok=lossTok[k]; double wk=posWeight(tok)*invDen; double mx=-1e300;
       for(int t=0;t<V;t++) if(pc.logits[pos*V+t]>mx) mx=pc.logits[pos*V+t];
-      double sum=0; for(int t=0;t<V;t++) sum+=exp(pc.logits[pos*V+t]-mx);
+      double ex[13]; double sum=0; for(int t=0;t<V;t++){ ex[t]=exp(pc.logits[pos*V+t]-mx); sum+=ex[t]; }
       numH+=posWeight(tok)*(-(pc.logits[pos*V+tok]-mx-log(sum)));
-      for(int t=0;t<V;t++) dlogits[pos*V+t]+=(exp(pc.logits[pos*V+t]-mx)/sum)*wk;
+      for(int t=0;t<V;t++) dlogits[pos*V+t]+=(ex[t]/sum)*wk;
       dlogits[pos*V+tok]-=wk;
       if(MTPBETA>0 && pos+2<S){
         int tok2=ids[pos+2]; double wk2=posWeight(tok)*invDen*MTPBETA;
-        for(int t=0;t<V;t++) dlogits[pos*V+t]+=(exp(pc.logits[pos*V+t]-mx)/sum)*wk2;
+        for(int t=0;t<V;t++) dlogits[pos*V+t]+=(ex[t]/sum)*wk2;
         dlogits[pos*V+tok2]-=wk2;
       }
     }
@@ -917,10 +948,10 @@ static double lossGradG(const double*W,const int*ids,int S,const int*lossPos,con
         int pos=lossPos[k]; if(pos+2>=S) continue;
         int tok2=ids[pos+2]; double wk=posWeight(lossTok[k]); double w2=wk*invDen*IMTPBETA;
         double mx=-1e300; for(int t=0;t<V;t++) if(lg2[pos*V+t]>mx) mx=lg2[pos*V+t];
-        double sum=0; for(int t=0;t<V;t++) sum+=exp(lg2[pos*V+t]-mx);
+        double ex[13]; double sum=0; for(int t=0;t<V;t++){ ex[t]=exp(lg2[pos*V+t]-mx); sum+=ex[t]; }
         numAi+=wk*(-(lg2[pos*V+tok2]-mx-log(sum)));
         for(int t=0;t<V;t++){
-          double g=(exp(lg2[pos*V+t]-mx)/sum)*w2;
+          double g=(ex[t]/sum)*w2;
           if(t==tok2) g-=w2;
           for(int e=0;e<E;e++) dxnF[pos*E+e]+=g*W2G[t*E+e];
           if(grad2){ double *gr2row=grad2+t*E; double *xrow=pc.xnF+pos*E; for(int e=0;e<E;e++) gr2row[e]+=g*xrow[e]; }
@@ -935,10 +966,10 @@ static double lossGradG(const double*W,const int*ids,int S,const int*lossPos,con
         int pos=lossPos[k]; if(ct[pos]<0) continue;
         int tok2=ct[pos]; if(AUXRAND>0){ uint32_t hh=2166136261u; for(int pp=0;pp<S;pp++) hh=(hh^(uint32_t)ids[pp])*16777619u; hh^=(uint32_t)((uint32_t)pos*97u+11u); tok2=2+((hh>>13)&1); } double wk=posWeight(lossTok[k]); double w2=wk*invDen*(CARRYBETA+AUXRAND);
         double mx=-1e300; for(int t=0;t<V;t++) if(lg2[pos*V+t]>mx) mx=lg2[pos*V+t];
-        double sum=0; for(int t=0;t<V;t++) sum+=exp(lg2[pos*V+t]-mx);
+        double ex[13]; double sum=0; for(int t=0;t<V;t++){ ex[t]=exp(lg2[pos*V+t]-mx); sum+=ex[t]; }
         numAiC+=wk*(-(lg2[pos*V+tok2]-mx-log(sum)));
         for(int t=0;t<V;t++){
-          double g=(exp(lg2[pos*V+t]-mx)/sum)*w2;
+          double g=(ex[t]/sum)*w2;
           if(t==tok2) g-=w2;
           for(int e=0;e<E;e++) dxnF[pos*E+e]+=g*W2G[t*E+e];
           if(grad2){ double *gr2row=grad2+t*E; double *xrow=pc.xnF+pos*E; for(int e=0;e<E;e++) gr2row[e]+=g*xrow[e]; }

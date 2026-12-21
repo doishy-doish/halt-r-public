@@ -1,4 +1,4 @@
-name: HR166 reladdr2 doc469 (seeds 9681-85 x state2/addrSig/addrK/both2/bothuse2, reladdr2 lane trainer)
+name: HR166 Reladdr-v2 cells (doc491, seeds 9681-9685)
 on:
   workflow_dispatch:
     inputs:
@@ -15,31 +15,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: state2_9681, seed: 9681, cellflags: "--teachtape"}
-          - {name: addrSig_9681, seed: 9681, cellflags: "--reladdr"}
-          - {name: addrK_9681, seed: 9681, cellflags: "--reladdr --reladdrk 1.0"}
-          - {name: both2_9681, seed: 9681, cellflags: "--teachtape --reladdr --reladdrk 1.0"}
-          - {name: bothuse2_9681, seed: 9681, cellflags: "--teachtape --reladdr --reladdrk 1.0 --carrybeta 0.3"}
-          - {name: state2_9682, seed: 9682, cellflags: "--teachtape"}
-          - {name: addrSig_9682, seed: 9682, cellflags: "--reladdr"}
-          - {name: addrK_9682, seed: 9682, cellflags: "--reladdr --reladdrk 1.0"}
-          - {name: both2_9682, seed: 9682, cellflags: "--teachtape --reladdr --reladdrk 1.0"}
-          - {name: bothuse2_9682, seed: 9682, cellflags: "--teachtape --reladdr --reladdrk 1.0 --carrybeta 0.3"}
-          - {name: state2_9683, seed: 9683, cellflags: "--teachtape"}
-          - {name: addrSig_9683, seed: 9683, cellflags: "--reladdr"}
-          - {name: addrK_9683, seed: 9683, cellflags: "--reladdr --reladdrk 1.0"}
-          - {name: both2_9683, seed: 9683, cellflags: "--teachtape --reladdr --reladdrk 1.0"}
-          - {name: bothuse2_9683, seed: 9683, cellflags: "--teachtape --reladdr --reladdrk 1.0 --carrybeta 0.3"}
-          - {name: state2_9684, seed: 9684, cellflags: "--teachtape"}
-          - {name: addrSig_9684, seed: 9684, cellflags: "--reladdr"}
-          - {name: addrK_9684, seed: 9684, cellflags: "--reladdr --reladdrk 1.0"}
-          - {name: both2_9684, seed: 9684, cellflags: "--teachtape --reladdr --reladdrk 1.0"}
-          - {name: bothuse2_9684, seed: 9684, cellflags: "--teachtape --reladdr --reladdrk 1.0 --carrybeta 0.3"}
-          - {name: state2_9685, seed: 9685, cellflags: "--teachtape"}
-          - {name: addrSig_9685, seed: 9685, cellflags: "--reladdr"}
-          - {name: addrK_9685, seed: 9685, cellflags: "--reladdr --reladdrk 1.0"}
-          - {name: both2_9685, seed: 9685, cellflags: "--teachtape --reladdr --reladdrk 1.0"}
-          - {name: bothuse2_9685, seed: 9685, cellflags: "--teachtape --reladdr --reladdrk 1.0 --carrybeta 0.3"}
+          - {name: v2sig_9681, seed: 9681, kap: 0}
+          - {name: v2sig_9682, seed: 9682, kap: 0}
+          - {name: v2sig_9683, seed: 9683, kap: 0}
+          - {name: v2sig_9684, seed: 9684, kap: 0}
+          - {name: v2sig_9685, seed: 9685, kap: 0}
+          - {name: v2kap_9681, seed: 9681, kap: 1}
+          - {name: v2kap_9682, seed: 9682, kap: 1}
+          - {name: v2kap_9683, seed: 9683, kap: 1}
+          - {name: v2kap_9684, seed: 9684, kap: 1}
+          - {name: v2kap_9685, seed: 9685, kap: 1}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,16 +33,17 @@ jobs:
         run: |
           cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
           cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
-      - name: Train (T5 bitsemit-family recipe + cellflags) + eval same flags
+      - name: Train cell substrate + evals (doc491)
         run: |
-          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --holdcarry 3 ${{ matrix.cellflags }} --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}-train.json
-          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry ${{ matrix.cellflags }} > ${{ matrix.name }}-evalcarry.json || echo SWFAIL-eval
+          KAPFLAG=""
+          if [ "${{ matrix.kap }}" = "1" ]; then KAPFLAG="--reladdrk"; fi
+          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --holdcarry 3 --teachtape --reladdr2 $KAPFLAG --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}-train.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --teachtape --reladdr2 $KAPFLAG > ${{ matrix.name }}-base.json || echo FAIL-base
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: hr166-reladdr2-${{ inputs.tag }}-${{ matrix.name }}
           path: |
-            ${{ matrix.name }}-evalcarry.json
+            ${{ matrix.name }}-base.json
             ${{ matrix.name }}-train.json
-            ${{ matrix.name }}.bin
           if-no-files-found: warn

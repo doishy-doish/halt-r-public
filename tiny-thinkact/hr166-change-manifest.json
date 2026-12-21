@@ -1393,7 +1393,7 @@
       "evidencePlan": "suites v48sf3 PASSx2 + succab IDENTICALx5 vs chimera prepool; candidate staged at gate; on pass roll speedfix to lanes; on fail restage chimera d1b43a6e",
       "reversal": "restage schedonly efec18d8 trainer (hr166-c-train-schedonly.c) to tiny-thinkact/ both lanes",
       "newSha256": "04e9dc626fa0339b37f362153b47b8349ce29d784a6d9e1d41b1291c7fd387c2",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

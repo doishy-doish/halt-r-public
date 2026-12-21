@@ -1619,6 +1619,31 @@
       "reversal": "restage rawans 7d46eaa9 trainer (hr166-c-train-rawans.c) to tiny-thinkact/ both lanes",
       "newSha256": "eab16edf0ac1a7d7b655fab5304cc444f701fa9815b1f36cd5472bac902da0f1",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc485-q2ortho",
+      "date": "2026-12-21",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc485 Q2 arm1 candidate on cross1 eab16edf: abstmode r3o (mode4 slot2 digit) per-pair direction orthogonal to r3 donor vector u3Vec (Gaussian draw projected off u3, unit norm, orthoMaxDot receipt), sham = existing uRand form. Eval-only path; existing abst modes untouched, other paths flag-off inert. 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs cross1 prepool)",
+      "evidencePlan": "suites v58q2o PASSx2 + succab IDENTICALx5 vs cross1 prepool; candidate staged at gate; on pass roll q2ortho-oncross1 to lanes; on fail restage cross1 eab16edf",
+      "reversal": "restage cross1 eab16edf trainer (hr166-c-train-cross1.c) to tiny-thinkact/ both lanes",
+      "newSha256": "ee995a4a371f3492a763197652ad8a30747a413033cd9d7241339a24d8e2242f",
+      "status": "staged-gate-pending"
     }
   ]
 }

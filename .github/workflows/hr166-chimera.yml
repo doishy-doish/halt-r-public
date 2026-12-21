@@ -1,0 +1,73 @@
+name: HR166 chimera doc448 (seeds 9681-85 x nei/state/addr/both/use/bothuse/bothsham, chimera lane trainer)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: nei_9681, seed: 9681, cellflags: ""}
+          - {name: state_9681, seed: 9681, cellflags: "--teachtape"}
+          - {name: addr_9681, seed: 9681, cellflags: "--reladdr --reladdrk"}
+          - {name: both_9681, seed: 9681, cellflags: "--teachtape --reladdr --reladdrk"}
+          - {name: use_9681, seed: 9681, cellflags: "--teachtape --carrybeta 0.3"}
+          - {name: bothuse_9681, seed: 9681, cellflags: "--teachtape --reladdr --reladdrk --carrybeta 0.3"}
+          - {name: bothsham_9681, seed: 9681, cellflags: "--teachtape --reladdr --reladdrk --auxrand 0.3"}
+          - {name: nei_9682, seed: 9682, cellflags: ""}
+          - {name: state_9682, seed: 9682, cellflags: "--teachtape"}
+          - {name: addr_9682, seed: 9682, cellflags: "--reladdr --reladdrk"}
+          - {name: both_9682, seed: 9682, cellflags: "--teachtape --reladdr --reladdrk"}
+          - {name: use_9682, seed: 9682, cellflags: "--teachtape --carrybeta 0.3"}
+          - {name: bothuse_9682, seed: 9682, cellflags: "--teachtape --reladdr --reladdrk --carrybeta 0.3"}
+          - {name: bothsham_9682, seed: 9682, cellflags: "--teachtape --reladdr --reladdrk --auxrand 0.3"}
+          - {name: nei_9683, seed: 9683, cellflags: ""}
+          - {name: state_9683, seed: 9683, cellflags: "--teachtape"}
+          - {name: addr_9683, seed: 9683, cellflags: "--reladdr --reladdrk"}
+          - {name: both_9683, seed: 9683, cellflags: "--teachtape --reladdr --reladdrk"}
+          - {name: use_9683, seed: 9683, cellflags: "--teachtape --carrybeta 0.3"}
+          - {name: bothuse_9683, seed: 9683, cellflags: "--teachtape --reladdr --reladdrk --carrybeta 0.3"}
+          - {name: bothsham_9683, seed: 9683, cellflags: "--teachtape --reladdr --reladdrk --auxrand 0.3"}
+          - {name: nei_9684, seed: 9684, cellflags: ""}
+          - {name: state_9684, seed: 9684, cellflags: "--teachtape"}
+          - {name: addr_9684, seed: 9684, cellflags: "--reladdr --reladdrk"}
+          - {name: both_9684, seed: 9684, cellflags: "--teachtape --reladdr --reladdrk"}
+          - {name: use_9684, seed: 9684, cellflags: "--teachtape --carrybeta 0.3"}
+          - {name: bothuse_9684, seed: 9684, cellflags: "--teachtape --reladdr --reladdrk --carrybeta 0.3"}
+          - {name: bothsham_9684, seed: 9684, cellflags: "--teachtape --reladdr --reladdrk --auxrand 0.3"}
+          - {name: nei_9685, seed: 9685, cellflags: ""}
+          - {name: state_9685, seed: 9685, cellflags: "--teachtape"}
+          - {name: addr_9685, seed: 9685, cellflags: "--reladdr --reladdrk"}
+          - {name: both_9685, seed: 9685, cellflags: "--teachtape --reladdr --reladdrk"}
+          - {name: use_9685, seed: 9685, cellflags: "--teachtape --carrybeta 0.3"}
+          - {name: bothuse_9685, seed: 9685, cellflags: "--teachtape --reladdr --reladdrk --carrybeta 0.3"}
+          - {name: bothsham_9685, seed: 9685, cellflags: "--teachtape --reladdr --reladdrk --auxrand 0.3"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train (T5 bitsemit-family recipe + cellflags) + eval same flags
+        run: |
+          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --holdcarry 3 ${{ matrix.cellflags }} --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}-train.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry ${{ matrix.cellflags }} > ${{ matrix.name }}-evalcarry.json || echo SWFAIL-eval
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-chimera-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}-evalcarry.json
+            ${{ matrix.name }}-train.json
+            ${{ matrix.name }}.bin
+          if-no-files-found: warn

@@ -1918,7 +1918,7 @@
       "evidencePlan": "suites v69rec PASSx2 + succab IDENTICALx5 vs missing prepool; candidate staged at gate; on pass roll candidate to lanes; on fail restage missing 12aba0c3",
       "reversal": "restage w8dose 4cd66d28 trainer (hr166-c-train-frozenhead.c) to tiny-thinkact/ both lanes",
       "newSha256": "bf3e26ee494ff1807721664fe468ae53141ba27d58f6ce7ac5787d6e459313d0",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

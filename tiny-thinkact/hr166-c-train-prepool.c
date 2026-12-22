@@ -2092,7 +2092,7 @@ static int eval_main(int argc,char**argv){
   }
 }
 if(hasArg(argc,argv,"--evalrecomb")){
-  for(int Wd=4;Wd<=5;Wd++){
+  for(int Wd=4;Wd<=7;Wd++){
     Item *rset=malloc(sizeof(Item)*60); Rng rr={31337u};
     int pw=1; for(int k=0;k<Wd-2;k++) pw*=10;
     for(int i=0;i<60;i++){

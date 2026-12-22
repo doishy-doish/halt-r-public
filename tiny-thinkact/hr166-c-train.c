@@ -1826,6 +1826,34 @@ static void attnRun(const double*W,int argc,char**argv){ // doc411 queuebuild: b
   }
   printf("}}");
 }
+static void attnQRun(const double*W,const char*outPath){
+  FILE*tf=outPath&&outPath[0]?fopen(outPath,"w"):stdout; if(!tf) return;
+  int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0; int gsx=TEACH?3:2;
+  static const int WSx[3]={6,7,9}; static const int CSx[3]={0,5,6};
+  for(int wi=0;wi<3;wi++){ int Wd=WSx[wi];
+    Item*set=(Item*)malloc(sizeof(Item)*4); armSetBin("T5",Wd,4,2026,set);
+    for(int iti=0;iti<4;iti++){
+      int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&set[iti],ids,lp,lt,&S,&pl,&np);
+      int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;} if(eq<0) continue;
+      double*tca,*tsa; trigBuildG(ids,S,&tca,&tsa); double*x0=embedG(W,ids,S);
+      PassCache pc; memset(&pc,0,sizeof(pc)); forwardPassG(W,x0,&pc,tca,tsa,S);
+      for(int ci=0;ci<3;ci++){ int col=CSx[ci]; if(col>=Wd) continue;
+        int qi=eq+gsx*col+1; if(qi<0||qi>=S) continue; double sigi=posSig(qi,ids,S);
+        for(int b=0;b<2;b++) for(int h=0;h<H;h++){
+          const double*am=pc.lc[b].attn+(h*S+qi)*S;
+          int top[3]={-1,-1,-1}; double tw[3]={0,0,0};
+          for(int j=0;j<=qi;j++){ double w=am[j]; for(int k=0;k<3;k++){ if(w>tw[k]){ for(int m=2;m>k;m--){ top[m]=top[m-1]; tw[m]=tw[m-1]; } top[k]=j; tw[k]=w; break; } } }
+          fprintf(tf,"{\"q\":1,\"W\":%d,\"item\":%d,\"col\":%d,\"blk\":%d,\"head\":%d,\"top\":[",Wd,iti,col,b,h);
+          for(int k=0;k<3;k++){ int j=top[k]; if(j<0) continue; double sg=posSig(j,ids,S); char tc=VOCAB_STR[ids[j]]; if(tc=='\n') tc='n'; fprintf(tf,"%s{\"tok\":\"%c\",\"idx\":%d,\"sig\":%.0f,\"dsig\":%.0f,\"w\":%.4f}",k?",":"",tc,j,sg,sigi-sg,tw[k]); }
+          fprintf(tf,"]}\n");
+        }
+      }
+      freePassG(&pc); free(x0); free(tca); free(tsa);
+    }
+    free(set);
+  }
+  LOOPK=savedK; if(tf!=stdout) fclose(tf);
+}
 static void tfEmitRun(const double*W){
   int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0;
   printf(",\"tfEmit\":{\"widths\":{");
@@ -2110,7 +2138,7 @@ static int eval_main(int argc,char**argv){
     printf(",\"tern60\":%d,\"quat60\":%d",tc,qc);
   }
   printf("}\n");
-  if(hasArg(argc,argv,"--rawans")){ rawAnsRun(W); } if(hasArg(argc,argv,"--triples")){ const char*to2=getArg(argc,argv,"--triples-out",""); tripleRun(W,to2); }
+  if(hasArg(argc,argv,"--rawans")){ rawAnsRun(W); } if(hasArg(argc,argv,"--triples")){ const char*to2=getArg(argc,argv,"--triples-out",""); tripleRun(W,to2); } if(hasArg(argc,argv,"--attnq")){ const char*aq=getArg(argc,argv,"--attnq-out",""); attnQRun(W,aq); }
   free(W);
   return 0;
 }

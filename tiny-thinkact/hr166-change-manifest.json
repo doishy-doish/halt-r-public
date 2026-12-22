@@ -2143,7 +2143,7 @@
       "evidencePlan": "suites v79posabacus PASSx2 + succab IDENTICALx5 vs w10fix prepool; candidate staged at gate; on pass roll candidate to lanes; on fail restage w10fix 37a4c5e5",
       "reversal": "restage w10fix 37a4c5e5 trainer (hr166-c-train-w10fix.c) to tiny-thinkact/ both lanes",
       "newSha256": "3c1cadf29cdf7c909923465851ce8150f283b554b672e7c692f602b9996f2366",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

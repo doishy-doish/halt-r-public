@@ -2344,6 +2344,31 @@
       "reversal": "restage exactsym 2bc8ca77 trainer (hr166-c-train-exactsym.c) to tiny-thinkact/ both lanes",
       "newSha256": "142a3570af4585a5eae08e661821de12382d532787107afc0d1235ef9ab32bae",
       "status": "staged-gate-pending"
+    },
+    {
+      "id": "doc539-exactsym4",
+      "date": "2026-12-22",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "HR668 exactsym4 candidate on exactsym3 530a91d5: F1 posSig EXACTSYM boundary Wd2=pl2 (doc574 sweep fix) + F2 attnQRun sum-row qi. Doc544+545 gates. 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs exactsym3 prepool)",
+      "evidencePlan": "suites v95es4 PASSx2 + succab IDENTICALx5 vs exactsym3 prepool + L2 ignition smoke on hr166-exactsym.yml + screen 9711-14 (doc574 falsifier)",
+      "reversal": "restage exactsym2 142a3570 trainer (hr166-c-train-exactsym2.c) to tiny-thinkact/ both lanes",
+      "newSha256": "730cd708c945bc28fbd0d551da485c205f0524e724669646b5a865be6830c037",
+      "status": "staged-gate-pending"
     }
   ]
 }

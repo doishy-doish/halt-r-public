@@ -1,0 +1,44 @@
+name: HR166 fewshot2 position-rebased (doc514 Stage B, seeds 9686-9688)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: fs2_9686, seed: 9686}
+          - {name: fs2_9687, seed: 9687}
+          - {name: fs2_9688, seed: 9688}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train substrate + fewshot2 sweep (doc514B)
+        run: |
+          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --holdcarry 3 --teachtape --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}-train.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --teachtape > ${{ matrix.name }}-base.json || echo FAIL-base
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --fewshot2 1 > ${{ matrix.name }}-fs21.json || echo FAIL-fs21
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --fewshot2 3 > ${{ matrix.name }}-fs23.json || echo FAIL-fs23
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-fewshot2-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}-base.json
+            ${{ matrix.name }}-fs21.json
+            ${{ matrix.name }}-fs23.json
+            ${{ matrix.name }}-train.json
+          if-no-files-found: warn

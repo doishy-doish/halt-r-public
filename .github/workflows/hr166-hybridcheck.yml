@@ -1,0 +1,29 @@
+name: "HR166 hybrid gradcheck doc587"
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  hybcheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile + gradcheck
+        run: |
+          cp tiny-thinkact/hr166-c-train.c hr166-c-train.c
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+          ./hr166c hybridcheck 2>&1 | tee hybcheck-log.txt
+          echo "exit=${PIPESTATUS[0]}" >> hybcheck-log.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-hybcheck-${{ inputs.tag }}-log
+          path: hybcheck-log.txt
+          if-no-files-found: warn

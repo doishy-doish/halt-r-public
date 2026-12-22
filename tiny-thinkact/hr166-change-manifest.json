@@ -1969,6 +1969,31 @@
       "reversal": "restage w8dose 4cd66d28 trainer (hr166-c-train-frozenhead.c) to tiny-thinkact/ both lanes",
       "newSha256": "90bdb35307b6ae5eea47bbe506e78e0d0003cb3494dc736c378b06fc60e75279",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc522-ctxtrain",
+      "date": "2026-12-22",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc522 Stage-C ctx-train candidate on fewshot2 9ca86558: Item.prompt 40->512; --ctxprob/--ctxfn prepends FN same-width examples in training (loss on final target only). Flag-off bit-identical by guard, 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs fewshot2 prepool)",
+      "evidencePlan": "suites v72ct PASSx2 + succab IDENTICALx5 vs fewshot2 prepool; candidate staged at gate; on pass roll candidate to lanes; on fail restage fewshot2 9ca86558",
+      "reversal": "restage fewshot2 9ca86558 trainer (hr166-c-train-fewshot2.c) to tiny-thinkact/ both lanes",
+      "newSha256": "eacbc25014fb9a83144562e7cc521d0d89745e9adcbbae7cf2ebce244caf2e4c",
+      "status": "staged-gate-pending"
     }
   ]
 }

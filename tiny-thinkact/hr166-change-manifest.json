@@ -2044,6 +2044,31 @@
       "reversal": "restage ctxtrain eacbc250 trainer (hr166-c-train-ctxtrain.c) to tiny-thinkact/ both lanes",
       "newSha256": "89dda09aed514f0e8ad83fd0b5d3453b49bafe240cd29025df42e832a3bf2630",
       "status": "staged-gate-pending"
+    },
+    {
+      "id": "doc527-w10dose",
+      "date": "2026-12-22",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc527 W10-dose candidate on w9dose 7183b8c3: CROSSMODE==6 branch (W10 draws), bound >6, base-eval loop to W10, armSetBin hi long-long (HR587). 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs w8dose prepool)",
+      "evidencePlan": "suites v76w10 PASSx2 + succab IDENTICALx5 vs w8dose prepool; candidate staged at gate; on pass roll candidate to lanes; on fail restage w8dose 4cd66d28",
+      "reversal": "restage w8dose 4cd66d28 trainer (hr166-c-train-w8dose.c) to tiny-thinkact/ both lanes",
+      "newSha256": "07ab22a4fd178d02e030577b43bbda43cde4a8b2b02552d5ac654138ae29bb71",
+      "status": "staged-gate-pending"
     }
   ]
 }

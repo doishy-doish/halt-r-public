@@ -2269,6 +2269,31 @@
       "reversal": "restage posabacus4 7d3a8567 trainer (hr166-c-train-posabacus4.c) to tiny-thinkact/ both lanes",
       "newSha256": "fc101f6b77250050e22990fe83d25e5a4bff63c4d5b5463eab219b14b4193cbd",
       "status": "staged-gate-pending"
+    },
+    {
+      "id": "doc539-posabacus7",
+      "date": "2026-12-22",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "HR633 posabacus7 candidate on posabacus6 fc101f6b: serial offset assignment (AB_OFFS drawn single-threaded; AB_PRESET in batch loop) removing runner thread-count dependence. Narrow %4 retained. Doc544+545 gates. 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs w10dose prepool)",
+      "evidencePlan": "suites v90posabacus7 PASSx2 + succab IDENTICALx5 vs posabacus6 prepool + L2 ignition smoke + doc545 L6-L10 even-stronger; candidate staged at gate; on pass roll candidate to lanes; on fail restage posabacus4 7d3a8567",
+      "reversal": "restage posabacus6 fc101f6b trainer (hr166-c-train-posabacus6.c) to tiny-thinkact/ both lanes",
+      "newSha256": "8ff9684a8081d4515a789e348f1fc260153a0fb95d2e5d6e00a1e11b4469b7b0",
+      "status": "staged-gate-pending"
     }
   ]
 }

@@ -182,7 +182,7 @@ static void armSetTern(const char*arm,int n,uint32_t seed,Item*set){
 
 // ---- positions ----
 static int POSCOUP=0;
-static int POSABACUS=0; static int AB_DRAW=0; static _Thread_local int CUR_OFFSET=0; static _Thread_local uint32_t AB_RNG_T=0; static uint32_t AB_SEED=9201; static _Thread_local int AB_PRESET=0; static int AB_OFFS[1024];
+static int POSABACUS=0; static int AB_DRAW=0; static _Thread_local int CUR_OFFSET=0; static _Thread_local uint32_t AB_RNG_T=0; static uint32_t AB_SEED=9201;
 static int abDrawOffset(){ if(!AB_RNG_T) AB_RNG_T=987654321u^(AB_SEED*2654435761u)^((uint32_t)(omp_get_thread_num()+1)*40503u); AB_RNG_T=AB_RNG_T*1664525u+1013904223u; return (int)((AB_RNG_T>>16)%17u); }
 static double posSig(int p,const int*ids,int S){ if(POSABACUS){ int eq=-1,pl=-1,nl=-1; for(int i=0;i<S;i++){ if(ids[i]==12&&eq<0)eq=i; if(ids[i]==1&&pl<0)pl=i; if(ids[i]==0&&eq>=0&&i>eq&&nl<0)nl=i; } double off=(double)CUR_OFFSET; if(ids[p]==1) return -2.0; if(ids[p]==12) return -3.0; if(ids[p]==0) return -4.0; if(eq<0) return off+(double)p; if(pl>=0&&p<pl) return off+(double)((pl-1)-p); if(p<eq) return off+(double)((eq-1)-p); if(p>eq){ if(nl<0||p<nl){ int gs=TEACH?3:2; return off+(double)((p-eq-1)/gs); } int local=p-nl-1; int ansLen=(eq>=2)?(eq-1)/2+1:S-nl-1; if(ansLen<1)ansLen=1; return off+(double)((ansLen-1)-local); } return off+(double)p; } if(RELADDRGS){ int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;} if(eq<0) return (double)p; if(p<eq){ int end=p; while(end<eq && ids[end]!=1) end++; if(ids[p]==1) return -0.5; return (double)(p-end); } if(p==eq) return 0.5; if(ids[p]==0) return 100.5; int seg=0,segStart=eq+1; for(int i=eq+1;i<p;i++) if(ids[i]==0){ seg++; segStart=i+1; } int local=p-segStart; int Wd2=(eq-1)/2; if(seg>=Wd2) return 100.0-((double)Wd2-(double)local); return 100.0-(double)local; } if(RELADDR){ int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;} if(eq<0) return (double)p; if(p<eq){ int end=p; while(end<eq && ids[end]!=1) end++; if(ids[p]==1) return -0.5; return (double)(p-end); } if(p==eq) return 0.5; if(ids[p]==0){ int e2=p+1; while(e2<S && ids[e2]!=0) e2++; return 100.0-(e2-p); } int segEnd=p; while(segEnd<S && ids[segEnd]!=0) segEnd++; return 100.0-(segEnd-1-p); }
   if(POSCOUP){
@@ -1346,7 +1346,7 @@ static void itemToIds(const Item*it,int*ids,int*lossPos,int*lossTok,int*outS,int
   for(int i=0;i<pl;i++) ids[i]=tok_of_char(it->prompt[i]);
   for(int i=0;i<tl-1;i++) ids[pl+i]=tok_of_char(it->target[i]);
   *outS=pl+tl-1; *outPLen=pl; *outNPos=tl;
-  for(int s=0;s<tl;s++){ lossPos[s]=pl-1+s; lossTok[s]=tok_of_char(it->target[s]); } if(POSABACUS && !AB_PRESET){ CUR_OFFSET=AB_DRAW?abDrawOffset():0; }
+  for(int s=0;s<tl;s++){ lossPos[s]=pl-1+s; lossTok[s]=tok_of_char(it->target[s]); } if(POSABACUS){ CUR_OFFSET=AB_DRAW?abDrawOffset():0; }
 }
 static int greedyExact(const double*W,const Item*it){ CUR_OFFSET=0;
   int ids[512]; int S=0;
@@ -2318,12 +2318,10 @@ static int train_main(int argc,char**argv){
     double batchLoss=0;
     double _tfb=nowSec();
     AB_DRAW=POSABACUS?1:0;
-  for(int b=0;b<bs;b++){ drawAllT(&rng, nArms?armsList[b%nArms]:arm, &batchItems[b]); AB_OFFS[b&1023]=POSABACUS?abDrawOffset():0; }
-#pragma omp parallel for schedule(static)
+  for(int b=0;b<bs;b++) drawAllT(&rng, nArms?armsList[b%nArms]:arm, &batchItems[b]);
+#pragma omp parallel for schedule(dynamic,1)
     for(int b=0;b<bs;b++){
-      AB_PRESET=1; CUR_OFFSET=AB_OFFS[b&1023];
       int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&batchItems[b],ids,lp,lt,&S,&pl,&np);
-      AB_PRESET=0;
       double *gi_b=gAll+(size_t)b*NPARAM;
       zeroGrad(gi_b);
       double *teachBuf=NULL;

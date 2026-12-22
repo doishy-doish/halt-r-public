@@ -68,7 +68,7 @@ static int LOCDUMP=0; static int EMITLP=0; static int LP_TF_ONLY=0; static doubl
 static double REDOTAU=0.0; static int REDOEVERY=0; static int redoEvents=0; static int redoRecycled=0; // doc252 ReDo (--redo tau --redoevery N)
 static double redoAcc[2][170];
 static int HYBRID=0; static double *GBUF=NULL,*GGRAD=NULL; static _Thread_local double *TLG=NULL; static inline double hybSigmoid(double x){ return x>=0?1.0/(1.0+exp(-x)):exp(x)/(1.0+exp(x)); }
-static void hybridGateEnsure(void); static void hybridGateLoad(const char*path);
+static void hybridGateEnsure(void); static void hybridGateLoad(const char*path); static _Thread_local const double*TEACHLOGITS_CUR=NULL;
 static int RELADDR=0; static int RELADDRK=0; static int RELADDRGS=0; static int RPSIG=0; static int STOCHK=0; static double SIGA[512]; static int flagsOff187(){ return LOOPK==1 && MTPBETA==0 && IMTPBETA==0 && CARRYBETA==0 && AUXRAND==0 && TEACHMODE==0 && REDOEVERY==0 && RELADDR==0 && RELADDRK==0 && RELADDRGS==0 && RPSIG==0 && STOCHK==0; }
 
 static double *Wglob=NULL;
@@ -446,7 +446,7 @@ static double lossGrad(const double*W,const int*ids,int S,const int*lossPos,cons
     for(int t=0;t<V;t++) dlogits[pos*V+t]=(ex[t]/sum)*wk;
     dlogits[pos*V+tok]-=wk;
   }
-  loss*=invN;
+  if(HYBRID&&TEACHMODE&&TEACHLOGITS_CUR){ double _sca=(1.0-TEACH_ALPHA); for(int i=0;i<S*V;i++) dlogits[i]*=_sca; double _T=TEACH_TEMP; double _numS=0; const double*_tl=TEACHLOGITS_CUR; for(int k=0;k<nPos;k++){ int pos=lossPos[k]; double wk=posWeight(lossTok[k]); double pt[13],ps[13]; double mt=-1e300,ms=-1e300; for(int t=0;t<V;t++){ if(_tl[pos*V+t]/_T>mt)mt=_tl[pos*V+t]/_T; if(fc.logits[pos*V+t]/_T>ms)ms=fc.logits[pos*V+t]/_T; } double st=0,ss=0; for(int t=0;t<V;t++){ pt[t]=exp(_tl[pos*V+t]/_T-mt); st+=pt[t]; ps[t]=exp(fc.logits[pos*V+t]/_T-ms); ss+=ps[t]; } for(int t=0;t<V;t++){ pt[t]/=st; ps[t]/=ss; } double ces=0; for(int t=0;t<V;t++) ces+=-pt[t]*(fc.logits[pos*V+t]/_T-ms-log(ss)); _numS+=wk*ces; double cf=TEACH_ALPHA*wk/sumW/_T; for(int t=0;t<V;t++) dlogits[pos*V+t]+=cf*(ps[t]-pt[t]); } loss=_sca*loss*invN+TEACH_ALPHA*(_numS/sumW); } else loss*=invN;
   double *dxnF=dalloc((size_t)S*E);
   double dl[13];
   for(int p=0;p<S;p++){ for(int t=0;t<V;t++) dl[t]=dlogits[p*V+t]; mvB(W,OFFV[2],E,V,fc.xnF,p*E,dl,grad,dxnF,p*E); }
@@ -959,7 +959,7 @@ static double carryTargets(const int*ids,int S,const int*lossPos,const int*lossT
 static double lossGradGInner(const double*W,const int*ids,int S,const int*lossPos,const int*lossTok,int nPos,double*grad,double*grad2,const double*teachLogits);
 static double lossGradG(const double*W,const int*ids,int S,const int*lossPos,const int*lossTok,int nPos,double*grad,double*grad2,const double*teachLogits){ if(STOCHK){ if(!SKRNG_INIT){ SKRNG.s=33333u; SKRNG_INIT=1; } int Kd=1+(int)(rng_next(&SKRNG)*4.0); if(Kd>4)Kd=4; SKN[Kd]++; int savedK=LOOPK; LOOPK=Kd; double r=lossGradGInner(W,ids,S,lossPos,lossTok,nPos,grad,grad2,teachLogits); LOOPK=savedK; return r; } return lossGradGInner(W,ids,S,lossPos,lossTok,nPos,grad,grad2,teachLogits); }
 static double lossGradGInner(const double*W,const int*ids,int S,const int*lossPos,const int*lossTok,int nPos,double*grad,double*grad2,const double*teachLogits){
-  if(flagsOff187()) return lossGrad(W,ids,S,lossPos,lossTok,nPos,grad);
+  if(flagsOff187()||(HYBRID&&LOOPK==1&&MTPBETA==0&&IMTPBETA==0&&CARRYBETA==0&&AUXRAND==0&&!STOCHK&&REDOEVERY==0&&RELADDR==0&&RELADDRK==0&&RELADDRGS==0&&RPSIG==0)) return lossGrad(W,ids,S,lossPos,lossTok,nPos,grad);
   double *tca,*tsa; trigBuildG(ids,S,&tca,&tsa);
   double *x0=embedG(W,ids,S);
   double sumW=0; for(int k=0;k<nPos;k++) sumW+=posWeight(lossTok[k]);
@@ -2497,7 +2497,7 @@ static int train_main(int argc,char**argv){
         FwdCache fct; memset(&fct,0,sizeof(fct)); forwardAll(WtG,ids,S,&fct);
         teachBuf=dalloc((size_t)S*V); memcpy(teachBuf,fct.logits,(size_t)S*V*sizeof(double)); freeFwd(&fct);
       }
-      losses[b]=lossGradG(W,ids,S,lp,lt,np,gi_b, (IMTPBETA>0||CARRYBETA>0||AUXRAND>0)?(g2All+(size_t)b*NPARAM2):NULL, teachBuf);
+      { TEACHLOGITS_CUR=teachBuf; losses[b]=lossGradG(W,ids,S,lp,lt,np,gi_b, (IMTPBETA>0||CARRYBETA>0||AUXRAND>0)?(g2All+(size_t)b*NPARAM2):NULL, teachBuf); TEACHLOGITS_CUR=NULL; }
       free(teachBuf);
     }
     for(int b=0;b<bs;b++){ batchLoss+=losses[b]/bs; double *gi_b=gAll+(size_t)b*NPARAM; for(int i=0;i<NPARAM;i++) gAcc[i]+=gi_b[i]/bs; }

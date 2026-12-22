@@ -361,7 +361,7 @@ static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){ CURIDS=i
           double inv=1.0/sqrt(sq+1e-12); c->hybInvn[t]=inv;
           double kk[64]; for(int d=0;d<D;d++){ kk[d]=c->kn[kb+d]*inv; c->kHat[t*D+d]=kk[d]; }
           double ua=0,ub=0; for(int i=0;i<E;i++){ double xv=c->xn[t*E+i]; ua+=GBUF[l*128+i]*xv; ub+=GBUF[l*128+64+i]*xv; }
-          double al=hybSigmoid(ua), be=hybSigmoid(ub); c->alphaA[t]=al; c->betaA[t]=be;
+          double al=hybSigmoid(ua+3.0), be=hybSigmoid(ub); c->alphaA[t]=al; c->betaA[t]=be;
           memcpy(c->dMpre+(size_t)t*D*D, M, (size_t)D*D*sizeof(double));
           for(int a2=0;a2<D;a2++){ double s2=0; for(int b2=0;b2<D;b2++) s2+=M[a2*D+b2]*kk[b2]; Mk[a2]=s2; dvv[a2]=c->vA[kb+a2]-al*Mk[a2]; }
           for(int a2=0;a2<D;a2++) for(int b2=0;b2<D;b2++) M[a2*D+b2]=al*M[a2*D+b2]+be*dvv[a2]*kk[b2];
@@ -2510,7 +2510,7 @@ static int train_main(int argc,char**argv){
     if(strcmp(opt,"normon")==0||strcmp(opt,"filt")==0) normonStep(gAcc,step,lr,W);
     else if(strcmp(opt,"lion")==0) lionAll(gAcc,step,lr,W);
     else adamAll(gAcc,step,lr,W);
-    if(HYBRID&&GBUF&&GGRAD){ for(int i=0;i<256;i++) GBUF[i]-=lr*GGRAD[i]; }
+    if(HYBRID&&GBUF&&GGRAD){ for(int i=0;i<256;i++){ GBUF[i]-=lr*GGRAD[i]; if(GBUF[i]>8.0)GBUF[i]=8.0; else if(GBUF[i]<-8.0)GBUF[i]=-8.0; } }
     PROF_OPT+=nowSec()-_to;
     clipRows(W); // doc368 cliprow row-norm clip (no-op when CLIPTHR<=0)
     if(TEACHMODE==1 && step>TEACH_HOLD){ for(int i=0;i<NPARAM;i++) WtG[i]=EMA_DECAY*WtG[i]+(1.0-EMA_DECAY)*W[i]; }

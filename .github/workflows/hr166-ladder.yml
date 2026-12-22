@@ -1,4 +1,4 @@
-name: HR166 test ladder (doc584: honest diet arms A stag-cur / B generic-1 / C exact-honest)
+name: "HR166 test ladder doc584 honest diet arms A B C"
 on:
   workflow_dispatch:
     inputs:

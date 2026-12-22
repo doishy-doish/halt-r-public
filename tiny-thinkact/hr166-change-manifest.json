@@ -1768,7 +1768,7 @@
       "evidencePlan": "suites v63w8 PASSx2 + succab IDENTICALx5 vs w7dose prepool; candidate staged at gate; on pass roll w8dose to lanes; on fail restage w7dose 138cc878",
       "reversal": "restage w7dose 138cc878 trainer (hr166-c-train-w7dose.c) to tiny-thinkact/ both lanes",
       "newSha256": "4cd66d288e9f3eabdbda97cf38e8b962b84f6c469f8d88c533b9473044b1ae98",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

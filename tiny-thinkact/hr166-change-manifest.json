@@ -2119,6 +2119,31 @@
       "reversal": "restage w10dose 07ab22a4 trainer (hr166-c-train-w10dose.c) to tiny-thinkact/ both lanes",
       "newSha256": "37a4c5e57ce8e2f4e511c5da0ec7a8614e597c46b7811bb7371844a7d8238d56",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc539-posabacus",
+      "date": "2026-12-22",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "HR615 posabacus candidate on w10fix 37a4c5e5: --posabacus significance-shared codes (operands/trace-columns/answer) + random-start offset per training example (thread-local, trig-cache bypass, eval offset 0). Council loop22 priced BOTH top (doc542); abacus-first sequencing. 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs w10dose prepool)",
+      "evidencePlan": "suites v79posabacus PASSx2 + succab IDENTICALx5 vs w10fix prepool; candidate staged at gate; on pass roll candidate to lanes; on fail restage w10fix 37a4c5e5",
+      "reversal": "restage w10fix 37a4c5e5 trainer (hr166-c-train-w10fix.c) to tiny-thinkact/ both lanes",
+      "newSha256": "3c1cadf29cdf7c909923465851ce8150f283b554b672e7c692f602b9996f2366",
+      "status": "staged-gate-pending"
     }
   ]
 }

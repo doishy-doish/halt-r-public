@@ -2169,6 +2169,31 @@
       "reversal": "restage posabacus 3c1cadf2 trainer (hr166-c-train-posabacus.c) to tiny-thinkact/ both lanes",
       "newSha256": "b9b91b6d37207069816f960d751ff0c04bec14ef7692136af771974fade5bc22",
       "status": "staged-gate-pending"
+    },
+    {
+      "id": "doc539-posabacus3",
+      "date": "2026-12-22",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "HR628 posabacus3 candidate on posabacus2 b9b91b6d: deterministic AB offset RNG seeding (AB_SEED from --seed + omp thread mix) replacing address-seeded AB_RNG_T (doc545 L10 catch). Strengthened gate doc544 + even-stronger doc545. 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs w10dose prepool)",
+      "evidencePlan": "suites v82posabacus3 PASSx2 + succab IDENTICALx5 vs posabacus2 prepool + L2 ignition smoke + doc545 L6-L10 even-stronger; candidate staged at gate; on pass roll candidate to lanes; on fail restage posabacus2 b9b91b6d",
+      "reversal": "restage posabacus2 b9b91b6d trainer (hr166-c-train-posabacus2.c) to tiny-thinkact/ both lanes",
+      "newSha256": "d60c99725718325860de21f1e193b837ea7b26fd96e4df1455c6ca7adf892e64",
+      "status": "staged-gate-pending"
     }
   ]
 }

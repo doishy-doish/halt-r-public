@@ -1,0 +1,43 @@
+name: HR166 subtraction-train transfer (doc515, S2 cells seeds 9688-9689)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: subT_9688, seed: 9688, teach: "--teachtape"}
+          - {name: subT_9689, seed: 9689, teach: "--teachtape"}
+          - {name: subN_9688, seed: 9688, teach: ""}
+          - {name: subN_9689, seed: 9689, teach: ""}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train S2 substrate + dual-arm eval (doc515)
+        run: |
+          ./hr166c train --arm S2 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --holdcarry 3 ${{ matrix.teach }} --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}-train.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm S2 --pos stag --evalcarry --teachtape > ${{ matrix.name }}-subeval.json || echo FAIL-subeval
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --teachtape > ${{ matrix.name }}-addeval.json || echo FAIL-addeval
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-subtrain-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}-subeval.json
+            ${{ matrix.name }}-addeval.json
+            ${{ matrix.name }}-train.json
+          if-no-files-found: warn

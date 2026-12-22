@@ -1,0 +1,39 @@
+name: HR166 memoriser ignite retry T4 30k steps (doc512, seeds 9686-9687)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: mem2_9686, seed: 9686}
+          - {name: mem2_9687, seed: 9687}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train T4 direct 30k + eval bits (doc475/doc512)
+        run: |
+          ./hr166c train --arm T4 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 30000 --homsteps 600 --seed ${{ matrix.seed }} --gradlog --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}-train.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T4 --pos stag --evalcarry --emit-target-logprob > ${{ matrix.name }}-evalcarry.json || echo FAIL-eval
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-memoriser2-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}-evalcarry.json
+            ${{ matrix.name }}-train.json
+          if-no-files-found: warn

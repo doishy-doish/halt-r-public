@@ -1819,6 +1819,31 @@
       "reversal": "restage w8dose 4cd66d28 trainer (hr166-c-train-w8dose.c) to tiny-thinkact/ both lanes",
       "newSha256": "b1a398f8a81b42075bc88b356c820857f14435d66570f787b782051c334d3711",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc511-missing-eval",
+      "date": "2026-12-22",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc511 missing-eval candidate on frozenhead b1a398f8: eval-only --fewshot context generation (greedyCtx), --evalrecomb halves-crossed items, --evalsub S2 subtraction sets, --freerunbits free-run prefix DL at 3 gen sites. Flag-off bit-identical, 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs w7dose prepool)",
+      "evidencePlan": "suites v66miss PASSx2 + succab IDENTICALx5 vs frozenhead prepool; candidate staged at gate; on pass roll candidate to lanes; on fail restage frozenhead b1a398f8",
+      "reversal": "restage w8dose 4cd66d28 trainer (hr166-c-train-frozenhead.c) to tiny-thinkact/ both lanes",
+      "newSha256": "12aba0c37e33c0f588f90315cedbda24a45c5a84c74fa4652d93748ada7c19d1",
+      "status": "staged-gate-pending"
     }
   ]
 }

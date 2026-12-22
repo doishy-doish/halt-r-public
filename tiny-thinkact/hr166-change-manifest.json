@@ -1843,7 +1843,7 @@
       "evidencePlan": "suites v66miss PASSx2 + succab IDENTICALx5 vs frozenhead prepool; candidate staged at gate; on pass roll candidate to lanes; on fail restage frozenhead b1a398f8",
       "reversal": "restage w8dose 4cd66d28 trainer (hr166-c-train-frozenhead.c) to tiny-thinkact/ both lanes",
       "newSha256": "12aba0c37e33c0f588f90315cedbda24a45c5a84c74fa4652d93748ada7c19d1",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     },
     {
       "id": "doc511-neg",

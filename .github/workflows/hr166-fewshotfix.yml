@@ -30,8 +30,8 @@ jobs:
         run: |
           ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --holdcarry 3 --teachtape --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}-train.json
           ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --teachtape > ${{ matrix.name }}-base.json || echo FAIL-base
-          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --fewshot 1 > ${{ matrix.name }}-fs1.json || echo FAIL-fs1
-          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --fewshot 3 > ${{ matrix.name }}-fs3.json || echo FAIL-fs3
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --teachtape --fewshot 1 > ${{ matrix.name }}-fs1.json || echo FAIL-fs1
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --teachtape --fewshot 3 > ${{ matrix.name }}-fs3.json || echo FAIL-fs3
       - uses: actions/upload-artifact@v4
         if: always()
         with:

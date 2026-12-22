@@ -1793,7 +1793,7 @@
       "evidencePlan": "suites v64ss PASSx2 + succab IDENTICALx5 vs w8dose prepool; candidate staged at gate; on pass roll showscale to lanes; on fail restage w8dose 4cd66d28",
       "reversal": "restage w8dose 4cd66d28 trainer (hr166-c-train-w8dose.c) to tiny-thinkact/ both lanes",
       "newSha256": "c1e2af8ad90084c6b55f1cd1c1530bb8a75827e95b9fb0f3cf772b2e0149a349",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     },
     {
       "id": "doc503-frozenhead",

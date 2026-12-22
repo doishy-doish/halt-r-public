@@ -183,7 +183,6 @@ static void armSetTern(const char*arm,int n,uint32_t seed,Item*set){
 
 // ---- positions ----
 static int POSCOUP=0;
-static int POSREBASE=-1;
 static double posSig(int p,const int*ids,int S){ if(RELADDRGS){ int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;} if(eq<0) return (double)p; if(p<eq){ int end=p; while(end<eq && ids[end]!=1) end++; if(ids[p]==1) return -0.5; return (double)(p-end); } if(p==eq) return 0.5; if(ids[p]==0) return 100.5; int seg=0,segStart=eq+1; for(int i=eq+1;i<p;i++) if(ids[i]==0){ seg++; segStart=i+1; } int local=p-segStart; int Wd2=(eq-1)/2; if(seg>=Wd2) return 100.0-((double)Wd2-(double)local); return 100.0-(double)local; } if(RELADDR){ int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;} if(eq<0) return (double)p; if(p<eq){ int end=p; while(end<eq && ids[end]!=1) end++; if(ids[p]==1) return -0.5; return (double)(p-end); } if(p==eq) return 0.5; if(ids[p]==0){ int e2=p+1; while(e2<S && ids[e2]!=0) e2++; return 100.0-(e2-p); } int segEnd=p; while(segEnd<S && ids[segEnd]!=0) segEnd++; return 100.0-(segEnd-1-p); }
   if(POSCOUP){
     int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;}
@@ -286,7 +285,7 @@ static void trigCachePut(const int*ids,int S,const double*tca,const double*tsa){
 static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){
   fc->S=S;
   fc->tca=dalloc((size_t)S*16); fc->tsa=dalloc((size_t)S*16); // doc175: hoist cos/sin (fwd Hx + bwd Hx recomputation -> once per (p,j); same eff expression, bit-identical)
-  if(RPSIG){ if(!RSRNG_INIT){ RSRNG.s=22222u; RSRNG_INIT=1; } int eqr=-1; for(int i=0;i<S;i++) if(ids[i]==12){eqr=i;break;} int Jp=(int)(rng_next(&RSRNG)*3.0); int Ja=(int)(rng_next(&RSRNG)*3.0); if(Jp||Ja) RSN++; for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); if(eqr>=0&&p<eqr) sig-=(double)Jp; else if(eqr>=0&&p>eqr) sig-=(double)Ja; SIGA[p]=sig; for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; fc->tca[p*16+j]=cos(eff*THETA[j]); fc->tsa[p*16+j]=sin(eff*THETA[j]); } } } else if(POSREBASE>=0){ for(int p=0;p<S;p++){ int pp=p>=POSREBASE?p-POSREBASE:p; double sig=p>=POSREBASE?posSig(pp,ids+POSREBASE,S-POSREBASE):posSig(p,ids,S); SIGA[p]=sig; for(int j=0;j<16;j++){ double eff=pp + ALPHA[j]*(sig-pp); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; fc->tca[p*16+j]=cos(eff*THETA[j]); fc->tsa[p*16+j]=sin(eff*THETA[j]); } } } else if(!trigCacheGet(ids,S,fc->tca,fc->tsa)){ for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); SIGA[p]=sig; for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; fc->tca[p*16+j]=cos(eff*THETA[j]); fc->tsa[p*16+j]=sin(eff*THETA[j]); } } trigCachePut(ids,S,fc->tca,fc->tsa); }
+  if(RPSIG){ if(!RSRNG_INIT){ RSRNG.s=22222u; RSRNG_INIT=1; } int eqr=-1; for(int i=0;i<S;i++) if(ids[i]==12){eqr=i;break;} int Jp=(int)(rng_next(&RSRNG)*3.0); int Ja=(int)(rng_next(&RSRNG)*3.0); if(Jp||Ja) RSN++; for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); if(eqr>=0&&p<eqr) sig-=(double)Jp; else if(eqr>=0&&p>eqr) sig-=(double)Ja; SIGA[p]=sig; for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; fc->tca[p*16+j]=cos(eff*THETA[j]); fc->tsa[p*16+j]=sin(eff*THETA[j]); } } } else if(!trigCacheGet(ids,S,fc->tca,fc->tsa)){ for(int p=0;p<S;p++){ double sig=posSig(p,ids,S); SIGA[p]=sig; for(int j=0;j<16;j++){ double eff=p + ALPHA[j]*(sig-p); if(POSEFF_CLAMP>0 && eff>POSEFF_CLAMP) eff=POSEFF_CLAMP; if(POSEFF_FLOOR>0 && sig>50 && eff<POSEFF_FLOOR) eff=POSEFF_FLOOR; fc->tca[p*16+j]=cos(eff*THETA[j]); fc->tsa[p*16+j]=sin(eff*THETA[j]); } } trigCachePut(ids,S,fc->tca,fc->tsa); }
   double *x=dalloc((size_t)S*E);
   int tokOff=OFFV[0];
   for(int p=0;p<S;p++){ int b=tokOff+ids[p]*E; for(int i=0;i<E;i++) x[p*E+i]=W[b+i]; }
@@ -1379,23 +1378,6 @@ static int greedyCtx(const double*W,const char*ctx,const Item*it){
   }
   return 1;
 }
-static int greedyCtx2(const double*W,const char*ctx,const Item*it){
-  int ids[512]; int S=0;
-  for(int i=0;ctx[i];i++) ids[S++]=tok_of_char(ctx[i]);
-  POSREBASE=S;
-  for(int i=0;it->prompt[i];i++) ids[S++]=tok_of_char(it->prompt[i]);
-  int tl=strlen(it->target);
-  for(int s=0;s<tl;s++){
-    FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
-    int row=(S-1)*V, best=0; double bv=fc.logits[row];
-    for(int t=1;t<V;t++) if(fc.logits[row+t]>bv){ bv=fc.logits[row+t]; best=t; }
-    freeFwd(&fc);
-    if(VOCAB_STR[best]!=it->target[s]){ POSREBASE=-1; return 0; }
-    ids[S++]=best;
-  }
-  POSREBASE=-1;
-  return 1;
-}
 static int greedyExactAns(const double*W,const Item*it){ // doc241 B6: rollout tl steps, compare only answer line (suffix after last newline)
   int ids[512]; int S=0; char gen[512];
   for(int i=0;it->prompt[i];i++) ids[S++]=tok_of_char(it->prompt[i]);
@@ -2109,18 +2091,8 @@ static int eval_main(int argc,char**argv){
     printf(",\"fewshotW%d\":%d",Wd,fc); free(fset);
   }
 }
-if(hasArg(argc,argv,"--fewshot2")){
-  int FN=atoi(getArg(argc,argv,"--fewshot2","3")); if(FN<1)FN=1; if(FN>6)FN=6;
-  for(int Wd=4;Wd<=7;Wd++){
-    Item *fset=malloc(sizeof(Item)*(60+FN)); armSetBin(arm,Wd,60+FN,2026,fset);
-    char ctx[1024]; ctx[0]=0;
-    for(int i=0;i<FN;i++){ strncat(ctx,fset[i].prompt,sizeof(ctx)-strlen(ctx)-1); strncat(ctx,fset[i].target,sizeof(ctx)-strlen(ctx)-1); strncat(ctx,"\n",sizeof(ctx)-strlen(ctx)-1); }
-    int fc=0; for(int i=FN;i<FN+60;i++) fc+=greedyCtx2(W,ctx,&fset[i]);
-    printf(",\"fewshot2W%d\":%d",Wd,fc); free(fset);
-  }
-}
 if(hasArg(argc,argv,"--evalrecomb")){
-  for(int Wd=4;Wd<=5;Wd++){
+  for(int Wd=4;Wd<=7;Wd++){
     Item *rset=malloc(sizeof(Item)*60); Rng rr={31337u};
     int pw=1; for(int k=0;k<Wd-2;k++) pw*=10;
     for(int i=0;i<60;i++){

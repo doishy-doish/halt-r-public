@@ -1994,6 +1994,31 @@
       "reversal": "restage fewshot2 9ca86558 trainer (hr166-c-train-fewshot2.c) to tiny-thinkact/ both lanes",
       "newSha256": "eacbc25014fb9a83144562e7cc521d0d89745e9adcbbae7cf2ebce244caf2e4c",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc523-w9dose",
+      "date": "2026-12-22",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc523 W9-dose candidate on w8dose 4cd66d28: CROSSMODE==5 branch draws W9 items in enrich block; arg bound 4->5. Flag-off (crossmode!=5) unreachable, 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs w8dose prepool)",
+      "evidencePlan": "suites v73w9 PASSx2 + succab IDENTICALx5 vs w8dose prepool; candidate staged at gate; on pass roll candidate to lanes; on fail restage w8dose 4cd66d28",
+      "reversal": "restage w8dose 4cd66d28 trainer (hr166-c-train-w8dose.c) to tiny-thinkact/ both lanes",
+      "newSha256": "7183b8c3f694f5c7ae937f6bce94106ba316a8ecf8bf9e4a2d2c9e3784e5654a",
+      "status": "staged-gate-pending"
     }
   ]
 }

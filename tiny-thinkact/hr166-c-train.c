@@ -50,7 +50,7 @@ static double WDIGIT=1.0; // doc172: per-position loss weight for digit tokens (
 static inline double posWeight(int tok){ return (tok>=2&&tok<=11)?WDIGIT:1.0; }
 
 // ---- doc187 run-all flags (defaults = predecessor path bit-exact) ----
-static _Thread_local int LOOPK=1; static int BASELOOPK=1; static int HALTK=0; static double LOOPA_CUR=1.0; static int LOOP_HOM=600;
+static int LOOPK=1; static double LOOPA_CUR=1.0; static int LOOP_HOM=600;
 static int ABST_ON=0; static const double* ABST_DONOR=NULL; static int ABST_LO=0; static int ABST_MODE=0; static double* ABST_U=NULL;
 static int ABST1_ON=0; static int ABST1_MODE=0; static int ABST1_SLOT=0; static int ABST1_LO=0; static int ABST1_EQ=-1; static int ABST1_WD=0; static double* ABST1_U=NULL; // doc392 abst eval patch (default off: bit-exact)
 static int HOLDBN=0; static int TRAJFRESH=0; // doc396 clarify: --holdborrow N (default 0), --trajfresh fresh60 marks/500 (default off)
@@ -65,7 +65,7 @@ static int SNAP_STEP=600;
 static double CARRYBETA=0.0;
 static double AUXRAND=0.0; // doc411 queuebuild: random-target aux control (--auxrand, default 0 bit-exact) // doc229 B1: carry-state supervision aux weight (--carrybeta, default 0 bit-exact)
 static int GRADLOG=0; // doc252: --gradlog pre-clip grad-norm receipt trace (default off bit-exact)
-static int LOCDUMP=0; static int EMITLP=0; static int LP_TF_ONLY=0; static double POSEFF_CLAMP=-1; static double POSEFF_FLOOR=0; static double ATTNTEMP=1.0; static int TEACH=0; static double BLK1BIAS=0; static double LP_SUM=0; static long LP_CNT=0; // doc424 locbuild: --locdump/--emit-target-logprob (default off bit-exact)
+static int LOCDUMP=0; static int EMITLP=0; static int LP_TF_ONLY=0; static int FRBITS=0; static double POSEFF_CLAMP=-1; static double POSEFF_FLOOR=0; static double ATTNTEMP=1.0; static int TEACH=0; static double BLK1BIAS=0; static double LP_SUM=0; static long LP_CNT=0; // doc424 locbuild: --locdump/--emit-target-logprob (default off bit-exact)
 static double REDOTAU=0.0; static int REDOEVERY=0; static int redoEvents=0; static int redoRecycled=0; // doc252 ReDo (--redo tau --redoevery N)
 static double redoAcc[2][170];
 static int RELADDR=0; static int RELADDRK=0; static int RELADDRGS=0; static int RPSIG=0; static int STOCHK=0; static double SIGA[512]; static int flagsOff187(){ return LOOPK==1 && MTPBETA==0 && IMTPBETA==0 && CARRYBETA==0 && AUXRAND==0 && TEACHMODE==0 && REDOEVERY==0 && RELADDR==0 && RELADDRK==0 && RELADDRGS==0 && RPSIG==0 && STOCHK==0; }
@@ -723,12 +723,12 @@ static int greedyExactG(const double*W,const Item*it){
     forwardDeliverG(W,ids,S,lg);
     int row=(S-1)*V, best=0; double bv=lg[row];
     for(int t=1;t<V;t++) if(lg[row+t]>bv){ bv=lg[row+t]; best=t; }
-    if(VOCAB_STR[best]!=it->target[s]){ free(lg); return 0; } if(EMITLP&&!LP_TF_ONLY){ double sm=0; for(int tt=0;tt<V;tt++) sm+=exp(lg[row+tt]-bv); LP_SUM += -(lg[row+best]-(bv+log(sm)))/0.6931471805599453; LP_CNT++; } // doc424
+    if(FRBITS){ double sm=0; for(int tt=0;tt<V;tt++) sm+=exp(lg[row+tt]-bv); LP_SUM += -(lg[row+best]-(bv+log(sm)))/0.6931471805599453; LP_CNT++; } if(VOCAB_STR[best]!=it->target[s]){ free(lg); return 0; } if(EMITLP&&!LP_TF_ONLY&&!FRBITS){ double sm=0; for(int tt=0;tt<V;tt++) sm+=exp(lg[row+tt]-bv); LP_SUM += -(lg[row+best]-(bv+log(sm)))/0.6931471805599453; LP_CNT++; } // doc424
     ids[S++]=best;
   }
   free(lg); return 1;
 }
-static int exactOnSetG(const double*W,Item*set,int n){ int c=0; for(int i=0;i<n;i++){ if(HALTK){ int _a=0,_b=0; if(sscanf(set[i].prompt,"%d+%d=",&_a,&_b)==2){ int _kd=1+carryChainLen(_a,_b); if(_kd>3)_kd=3; LOOPK=_kd; } } if(greedyExactG(W,&set[i])) c++; } LOOPK=BASELOOPK; return c; }
+static int exactOnSetG(const double*W,Item*set,int n){ int c=0; for(int i=0;i<n;i++) if(greedyExactG(W,&set[i])) c++; return c; }
 static int greedyExactGAns(const double*W,const Item*it){ // doc241 B6 loop variant of greedyExactAns
   int ids[512]; int S=0; char gen[512];
   for(int i=0;it->prompt[i];i++) ids[S++]=tok_of_char(it->prompt[i]);
@@ -747,9 +747,9 @@ static int greedyExactGAns(const double*W,const Item*it){ // doc241 B6 loop vari
   for(int s=0;s<ttl;s++) if(it->target[s]=='\n') ta=it->target+s+1;
   return strcmp(ga,ta)==0;
 }
-static int exactOnSetGAns(const double*W,Item*set,int n){ int c=0; for(int i=0;i<n;i++){ if(HALTK){ int _a=0,_b=0; if(sscanf(set[i].prompt,"%d+%d=",&_a,&_b)==2){ int _kd=1+carryChainLen(_a,_b); if(_kd>3)_kd=3; LOOPK=_kd; } } if(greedyExactGAns(W,&set[i])) c++; } LOOPK=BASELOOPK; return c; }
+static int exactOnSetGAns(const double*W,Item*set,int n){ int c=0; for(int i=0;i<n;i++) if(greedyExactGAns(W,&set[i])) c++; return c; }
 static int EVALANS=0; // doc241 B6/T5 answer-line scoring flag (default 0 = bit-exact)
-static int exactEval(const double*W,Item*set,int n){ if(HALTK){ if(EVALANS) return exactOnSetGAns(W,set,n); return exactOnSetG(W,set,n); } if(EVALANS) return LOOPK>1?exactOnSetGAns(W,set,n):exactOnSetAns(W,set,n); return LOOPK>1?exactOnSetG(W,set,n):exactOnSet(W,set,n); }
+static int exactEval(const double*W,Item*set,int n){ if(EVALANS) return LOOPK>1?exactOnSetGAns(W,set,n):exactOnSetAns(W,set,n); return LOOPK>1?exactOnSetG(W,set,n):exactOnSet(W,set,n); }
 static double tfLossDeliver(const double*W,const int*ids,int S,const int*lossPos,const int*lossTok,int nPos){
   double *lg=dalloc((size_t)S*V); forwardDeliverG(W,ids,S,lg);
   double loss=0,sumW=0;
@@ -1355,7 +1355,7 @@ static int greedyExact(const double*W,const Item*it){
     FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
     int row=(S-1)*V, best=0; double bv=fc.logits[row];
     for(int t=1;t<V;t++) if(fc.logits[row+t]>bv){ bv=fc.logits[row+t]; best=t; }
-    if(EMITLP&&!LP_TF_ONLY && VOCAB_STR[best]==it->target[s]){ double sm=0; for(int tt=0;tt<V;tt++) sm+=exp(fc.logits[row+tt]-bv); LP_SUM += -(fc.logits[row+best]-(bv+log(sm)))/0.6931471805599453; LP_CNT++; }
+    if((EMITLP&&!LP_TF_ONLY||FRBITS) && (FRBITS || VOCAB_STR[best]==it->target[s])){ double sm=0; for(int tt=0;tt<V;tt++) sm+=exp(fc.logits[row+tt]-bv); LP_SUM += -(fc.logits[row+best]-(bv+log(sm)))/0.6931471805599453; LP_CNT++; }
     freeFwd(&fc);
     if(VOCAB_STR[best]!=it->target[s]) return 0;
     ids[S++]=best;
@@ -1363,6 +1363,21 @@ static int greedyExact(const double*W,const Item*it){
   return 1;
 }
 static int exactOnSet(const double*W,Item*set,int n){ int c=0; for(int i=0;i<n;i++) if(greedyExact(W,&set[i])) c++; return c; }
+static int greedyCtx(const double*W,const char*ctx,const Item*it){
+  int ids[512]; int S=0;
+  for(int i=0;ctx[i];i++) ids[S++]=tok_of_char(ctx[i]);
+  for(int i=0;it->prompt[i];i++) ids[S++]=tok_of_char(it->prompt[i]);
+  int tl=strlen(it->target);
+  for(int s=0;s<tl;s++){
+    FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
+    int row=(S-1)*V, best=0; double bv=fc.logits[row];
+    for(int t=1;t<V;t++) if(fc.logits[row+t]>bv){ bv=fc.logits[row+t]; best=t; }
+    freeFwd(&fc);
+    if(VOCAB_STR[best]!=it->target[s]) return 0;
+    ids[S++]=best;
+  }
+  return 1;
+}
 static int greedyExactAns(const double*W,const Item*it){ // doc241 B6: rollout tl steps, compare only answer line (suffix after last newline)
   int ids[512]; int S=0; char gen[512];
   for(int i=0;it->prompt[i];i++) ids[S++]=tok_of_char(it->prompt[i]);
@@ -1371,7 +1386,7 @@ static int greedyExactAns(const double*W,const Item*it){ // doc241 B6: rollout t
     FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
     int row=(S-1)*V, best=0; double bv=fc.logits[row];
     for(int t=1;t<V;t++) if(fc.logits[row+t]>bv){ bv=fc.logits[row+t]; best=t; }
-    if(EMITLP&&!LP_TF_ONLY && VOCAB_STR[best]==it->target[s]){ double sm=0; for(int tt=0;tt<V;tt++) sm+=exp(fc.logits[row+tt]-bv); LP_SUM += -(fc.logits[row+best]-(bv+log(sm)))/0.6931471805599453; LP_CNT++; }
+    if((EMITLP&&!LP_TF_ONLY||FRBITS) && (FRBITS || VOCAB_STR[best]==it->target[s])){ double sm=0; for(int tt=0;tt<V;tt++) sm+=exp(fc.logits[row+tt]-bv); LP_SUM += -(fc.logits[row+best]-(bv+log(sm)))/0.6931471805599453; LP_CNT++; }
     freeFwd(&fc);
     gen[s]=VOCAB_STR[best]; ids[S++]=best;
   }
@@ -2019,7 +2034,7 @@ static void cpActDump(const double*W,int argc,char**argv){ if(hasArg(argc,argv,"
 }
 static int eval_main(int argc,char**argv){
   const char*binPath = argc>1?argv[1]:"";
-  LOOPK=atoi(getArg(argc,argv,"--loop","1")); { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; if(hasArg(argc,argv,"--reladdr")) RELADDR=1; if(hasArg(argc,argv,"--reladdrk")) RELADDRK=1; if(hasArg(argc,argv,"--reladdrgs")) RELADDRGS=1; if(hasArg(argc,argv,"--randsig")) RPSIG=1; if(hasArg(argc,argv,"--stochk")) STOCHK=1; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; if(EMITLP) LP_TF_ONLY=1; HALTK=hasArg(argc,argv,"--haltk")?1:0; BASELOOPK=LOOPK; } // doc424 iter2 eval-path parse (eval_main)
+  LOOPK=atoi(getArg(argc,argv,"--loop","1")); { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; if(hasArg(argc,argv,"--reladdr")) RELADDR=1; if(hasArg(argc,argv,"--reladdrk")) RELADDRK=1; if(hasArg(argc,argv,"--reladdrgs")) RELADDRGS=1; if(hasArg(argc,argv,"--randsig")) RPSIG=1; if(hasArg(argc,argv,"--stochk")) STOCHK=1; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; if(EMITLP) LP_TF_ONLY=1; FRBITS=hasArg(argc,argv,"--freerunbits")?1:0; if(FRBITS){ EMITLP=1; LP_TF_ONLY=0; } } // doc424 iter2 eval-path parse (eval_main)
   LOOPA_CUR=1.0; POSCOUP = !strcmp(getArg(argc,argv,"--pos","stag"),"coup");
   int posIsId = !strcmp(getArg(argc,argv,"--pos","stag"),"id"); // doc233: eval honors --pos id (ALPHA 0 => eff=p); stag/coup unchanged (ALPHA 1)
   for(int j=0;j<16;j++) ALPHA[j]=posIsId?0.0:1.0;
@@ -2038,7 +2053,7 @@ static int eval_main(int argc,char**argv){
     int c0=exactEval(W,set0,30); printf("\"own44\":%d",c0); free(set0); }
   for(int Wd=4;Wd<=8;Wd++){
     Item *set=malloc(sizeof(Item)*60); armSetBin(arm,Wd,60,2026,set);
-    int c=exactEval(W,set,60); if(EMITLP) tfBitsAccum(W,set,60);
+    int c=exactEval(W,set,60); if(EMITLP&&!FRBITS) tfBitsAccum(W,set,60);
     printf(",\"W%d\":%d", Wd, c); if(EMITLP && LP_CNT>pwPrevCnt){ printf(",\"bitsW%d\":%g,\"ntokW%d\":%ld", Wd, (LP_SUM-pwPrevSum)/(double)(LP_CNT-pwPrevCnt), Wd, LP_CNT-pwPrevCnt); pwPrevSum=LP_SUM; pwPrevCnt=LP_CNT; }
     free(set);
   }
@@ -2066,7 +2081,37 @@ static int eval_main(int argc,char**argv){
     }
     printf("}");
   }
-  if(hasArg(argc,argv,"--abstpatch")){ abstRun(W,argc,argv); }
+  if(hasArg(argc,argv,"--fewshot")){
+  int FN=atoi(getArg(argc,argv,"--fewshot","3")); if(FN<1)FN=1; if(FN>6)FN=6;
+  for(int Wd=4;Wd<=7;Wd++){
+    Item *fset=malloc(sizeof(Item)*(60+FN)); armSetBin(arm,Wd,60+FN,2026,fset);
+    char ctx[1024]; ctx[0]=0;
+    for(int i=0;i<FN;i++){ strncat(ctx,fset[i].prompt,sizeof(ctx)-strlen(ctx)-1); strncat(ctx,fset[i].target,sizeof(ctx)-strlen(ctx)-1); strncat(ctx,"\n",sizeof(ctx)-strlen(ctx)-1); }
+    int fc=0; for(int i=FN;i<FN+60;i++) fc+=greedyCtx(W,ctx,&fset[i]);
+    printf(",\"fewshotW%d\":%d",Wd,fc); free(fset);
+  }
+}
+if(hasArg(argc,argv,"--evalrecomb")){
+  for(int Wd=4;Wd<=5;Wd++){
+    Item *rset=malloc(sizeof(Item)*60); Rng rr={31337u};
+    int pw=1; for(int k=0;k<Wd-2;k++) pw*=10;
+    for(int i=0;i<60;i++){
+      int a1=(int)floor(rng_next(&rr)*100000.0)%(pw*100), a2=(int)floor(rng_next(&rr)*100000.0)%(pw*100), b1=(int)floor(rng_next(&rr)*100000.0)%(pw*100), b2=(int)floor(rng_next(&rr)*100000.0)%(pw*100);
+      int a=(a1/pw)*pw+(a2%pw), b=(b1/pw)*pw+(b2%pw);
+      char tb[200]; encBin(arm,a,b,Wd,tb);
+      snprintf(rset[i].prompt,sizeof(rset[i].prompt),"%0*d+%0*d=",Wd,a,Wd,b);
+      snprintf(rset[i].target,sizeof(rset[i].target),"%s",tb);
+    }
+    int rc=exactEval(W,rset,60); printf(",\"recombW%d\":%d",Wd,rc); free(rset);
+  }
+}
+if(hasArg(argc,argv,"--evalsub")){
+  for(int Wd=4;Wd<=5;Wd++){
+    Item *sset=malloc(sizeof(Item)*60); armSetBin("S2",Wd,60,2026,sset);
+    int sc=exactEval(W,sset,60); printf(",\"subW%d\":%d",Wd,sc); free(sset);
+  }
+}
+if(hasArg(argc,argv,"--abstpatch")){ abstRun(W,argc,argv); }
   if(hasArg(argc,argv,"--tfemit")){ tfEmitRun(W); } // doc392 abst discriminator eval
   if(hasArg(argc,argv,"--attndump")){ attnRun(W,argc,argv); } // doc411 queuebuild
   if(hasArg(argc,argv,"--evaltern")){
@@ -2281,7 +2326,7 @@ static int train_main(int argc,char**argv){
   double *W=dalloc(NPARAM);
   if(strcmp(init,"warm")==0){ if(loadWarm(warmPath,W)!=0){ printf("warm load FAIL %s\n",warmPath); return 1; } }
   else freshInit(W,(uint32_t)seed);
-  if(WARMSCALE!=1.0){ for(int i=0;i<NPARAM;i++) W[i]*=WARMSCALE; } HEADONLY=hasArg(argc,argv,"--headonly")?1:0; HALTK=hasArg(argc,argv,"--haltk")?1:0; BASELOOPK=LOOPK; // doc279 warmscale (default 1.0: untouched, bit-exact)
+  if(WARMSCALE!=1.0){ for(int i=0;i<NPARAM;i++) W[i]*=WARMSCALE; } HEADONLY=hasArg(argc,argv,"--headonly")?1:0; // doc279 warmscale (default 1.0: untouched, bit-exact)
   if(CLIPMULT>0){ int nR=0; for(int mi=0;mi<NMATS;mi++) nR+=MATS[mi].rows; double *rn=malloc(sizeof(double)*(size_t)nR); int ri=0; for(int mi=0;mi<NMATS;mi++){ Mat*mt=&MATS[mi]; for(int i=0;i<mt->rows;i++){ double s=0; double*row=W+mt->off+(size_t)i*mt->cols; for(int j=0;j<mt->cols;j++) s+=row[j]*row[j]; rn[ri++]=sqrt(s); } } for(int a=0;a<nR;a++) for(int b2=a+1;b2<nR;b2++) if(rn[b2]<rn[a]){ double tv=rn[a]; rn[a]=rn[b2]; rn[b2]=tv; } double med=rn[nR/2]; CLIPTHR=CLIPMULT*med; printf("cliprow mult=%g medianInitRowNorm=%.6f thr=%.6f rows=%d\n",CLIPMULT,med,CLIPTHR,nR); fflush(stdout); free(rn); } // doc368
   if(IMTPBETA>0||CARRYBETA>0||AUXRAND>0){ W2G=dalloc(NPARAM2); Rng r2={777}; for(int i=0;i<NPARAM2;i++) W2G[i]=rng_next(&r2)*0.04-0.02; PROC_BYTES187+=NPARAM2*8; }
   if(TEACHMODE){ WtG=dalloc(NPARAM); PROC_BYTES187+=(long long)NPARAM*8;
@@ -2327,7 +2372,6 @@ static int train_main(int argc,char**argv){
         FwdCache fct; memset(&fct,0,sizeof(fct)); forwardAll(WtG,ids,S,&fct);
         teachBuf=dalloc((size_t)S*V); memcpy(teachBuf,fct.logits,(size_t)S*V*sizeof(double)); freeFwd(&fct);
       }
-      if(HALTK){ int _a=0,_b=0; if(sscanf(batchItems[b].prompt,"%d+%d=",&_a,&_b)==2){ int _kd=1+carryChainLen(_a,_b); if(_kd>3)_kd=3; LOOPK=_kd; } else LOOPK=BASELOOPK; } else LOOPK=BASELOOPK;
       losses[b]=lossGradG(W,ids,S,lp,lt,np,gi_b, (IMTPBETA>0||CARRYBETA>0||AUXRAND>0)?(g2All+(size_t)b*NPARAM2):NULL, teachBuf);
       free(teachBuf);
     }
@@ -2417,7 +2461,6 @@ static int train_main(int argc,char**argv){
     if(AUXRAND>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"auxrand\":%g",AUXRAND); } if(EMITLP){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"emitLogprob\":{\"meanBitsPerTok\":%g,\"ntok\":%ld}",LP_CNT?LP_SUM/(double)LP_CNT:0.0,LP_CNT); } // doc411 queuebuild + doc424
     if(HOLDBN>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"holdborrow\":%d",HOLDBN); } // doc396
     if(CP_ON){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"carrypatch\":%d,\"cpRandSeed\":%d",CP_MODE,CP_RANDSEED); } // doc401
-    if(HALTK){ int L=strlen(suf226); L+=snprintf(suf226+L,sizeof(suf226)-L,",\"haltk\":1"); }
     if(GRADLOG){ int L=strlen(suf226); L+=snprintf(suf226+L,sizeof(suf226)-L,",\"gradTrace100\":["); for(int i=0;i<nGrad;i++) L+=snprintf(suf226+L,sizeof(suf226)-L,"%s%.4f",i?",":"",gradTrace[i]); snprintf(suf226+L,sizeof(suf226)-L,"]"); }
     if(REDOEVERY>0){ int L=strlen(suf226); snprintf(suf226+L,sizeof(suf226)-L,",\"redo\":{\"tau\":%g,\"every\":%d,\"events\":%d,\"recycled\":%d}",REDOTAU,REDOEVERY,redoEvents,redoRecycled); }
     fprintf(rf,"}},\"ledger\":{\"trainableParams\":%d,\"dtype\":\"float64\",\"streams\":\"JS-LCG\",\"polar\":\"jacobi-rank-truncated\",\"impl\":\"hr166-c\",\"loopK\":%d,\"loopA\":%.3f,\"mtpBeta\":%g,\"imtpBeta\":%g,\"teachMode\":%d,\"teachAlpha\":%g,\"procBytes\":%lld%s}}",

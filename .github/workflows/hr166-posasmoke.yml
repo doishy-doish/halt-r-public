@@ -1,0 +1,33 @@
+name: HR166 posabacus flag-on smoke (doc539, 200-step train+eval sanity)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Smoke train (posabacus flag ON, sig alpha) + eval
+        run: |
+          ./hr166c train --arm T5 --pos sig --posabacus --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 200 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9687 --gradlog --holdcarry 3 --teachtape --enrich6 0.06 --crossmode 3 --bin-out pa_smoke.bin --out pa_smoke-train.json
+          ./hr166c eval pa_smoke.bin --loop 1 --arm T5 --pos sig --posabacus --evalcarry --teachtape > pa_smoke-base.json || echo FAIL-base
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-posasmoke-${{ inputs.tag }}-pa_smoke
+          path: |
+            pa_smoke-base.json
+            pa_smoke-train.json
+          if-no-files-found: warn

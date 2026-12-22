@@ -1843,7 +1843,7 @@ static void attnQRun(const double*W,const char*outPath){
           const double*am=pc.lc[b].attn+(h*S+qi)*S;
           int top[3]={-1,-1,-1}; double tw[3]={0,0,0};
           for(int j=0;j<=qi;j++){ double w=am[j]; for(int k=0;k<3;k++){ if(w>tw[k]){ for(int m=2;m>k;m--){ top[m]=top[m-1]; tw[m]=tw[m-1]; } top[k]=j; tw[k]=w; break; } } }
-          fprintf(tf,"{\"q\":1,\"W\":%d,\"item\":%d,\"col\":%d,\"blk\":%d,\"head\":%d,\"top\":[",Wd,iti,col,b,h);
+          double mass=0; for(int j=0;j<=qi;j++) mass+=am[j]; fprintf(tf,"{\"q\":1,\"W\":%d,\"item\":%d,\"col\":%d,\"blk\":%d,\"head\":%d,\"mass\":%.4f,\"top\":[",Wd,iti,col,b,h,mass);
           for(int k=0;k<3;k++){ int j=top[k]; if(j<0) continue; double sg=posSig(j,ids,S); char tc=VOCAB_STR[ids[j]]; if(tc=='\n') tc='n'; fprintf(tf,"%s{\"tok\":\"%c\",\"idx\":%d,\"sig\":%.0f,\"dsig\":%.0f,\"w\":%.4f}",k?",":"",tc,j,sg,sigi-sg,tw[k]); }
           fprintf(tf,"]}\n");
         }
@@ -1853,6 +1853,42 @@ static void attnQRun(const double*W,const char*outPath){
     free(set);
   }
   LOOPK=savedK; if(tf!=stdout) fclose(tf);
+}
+static void percolRun(const double*W,const char*outPath){
+  FILE*pf=outPath&&outPath[0]?fopen(outPath,"w"):stdout; if(!pf) return;
+  int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0; int gsx=TEACH?3:2;
+  fprintf(pf,"{\"percol\":{");
+  int firstW=1;
+  for(int Wd=4;Wd<=10;Wd++){
+    Item*set=(Item*)malloc(sizeof(Item)*60); armSetBin("T5",Wd,60,2026,set);
+    long colOk[16]={0}; long colN[16]={0}; long ansOk=0, fullOk=0;
+    for(int iti=0;iti<60;iti++){
+      int ids[512]; int S=0; char gen[512];
+      for(int i=0;set[iti].prompt[i];i++) ids[S++]=tok_of_char(set[iti].prompt[i]);
+      int tl=strlen(set[iti].target);
+      for(int s=0;s<tl;s++){
+        FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
+        int row=(S-1)*V, best=0; double bv=fc.logits[row];
+        for(int t=1;t<V;t++) if(fc.logits[row+t]>bv){ bv=fc.logits[row+t]; best=t; }
+        freeFwd(&fc);
+        gen[s]=VOCAB_STR[best]; ids[S++]=best;
+      }
+      gen[tl]=0;
+      const char*ta=set[iti].target;
+      int traceLen=gsx*Wd; if(traceLen>tl) traceLen=tl;
+      int full=1;
+      for(int k=0;k<Wd;k++){ int ok=1; for(int j=0;j<gsx;j++){ int p=k*gsx+j; if(p>=tl||gen[p]!=ta[p]) ok=0; } colN[k]++; if(ok) colOk[k]++; else full=0; }
+      int aok=1; for(int p=traceLen;p<tl;p++) if(gen[p]!=ta[p]) aok=0;
+      if(aok) ansOk++; else full=0;
+      if(full) fullOk++;
+    }
+    fprintf(pf,"%s\"W%d\":{\"cols\":[",firstW?"":",",Wd); firstW=0;
+    for(int k=0;k<Wd;k++) fprintf(pf,"%s%ld/%ld",k?",":"",colOk[k],colN[k]);
+    fprintf(pf,"],\"ans\":\"%ld/60\",\"full\":%ld}",ansOk,fullOk);
+    free(set);
+  }
+  fprintf(pf,"}}\n");
+  LOOPK=savedK; if(pf!=stdout) fclose(pf);
 }
 static void tfEmitRun(const double*W){
   int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0;
@@ -2138,7 +2174,7 @@ static int eval_main(int argc,char**argv){
     printf(",\"tern60\":%d,\"quat60\":%d",tc,qc);
   }
   printf("}\n");
-  if(hasArg(argc,argv,"--rawans")){ rawAnsRun(W); } if(hasArg(argc,argv,"--triples")){ const char*to2=getArg(argc,argv,"--triples-out",""); tripleRun(W,to2); } if(hasArg(argc,argv,"--attnq")){ const char*aq=getArg(argc,argv,"--attnq-out",""); attnQRun(W,aq); }
+  if(hasArg(argc,argv,"--rawans")){ rawAnsRun(W); } if(hasArg(argc,argv,"--triples")){ const char*to2=getArg(argc,argv,"--triples-out",""); tripleRun(W,to2); } if(hasArg(argc,argv,"--attnq")){ const char*aq=getArg(argc,argv,"--attnq-out",""); attnQRun(W,aq); } if(hasArg(argc,argv,"--percol")){ const char*pc=getArg(argc,argv,"--percol-out",""); percolRun(W,pc); }
   free(W);
   return 0;
 }

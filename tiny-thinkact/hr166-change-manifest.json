@@ -2043,7 +2043,7 @@
       "evidencePlan": "suites v74tr PASSx2 + succab IDENTICALx5 vs ctxtrain prepool; candidate staged at gate; on pass roll candidate to lanes; on fail restage ctxtrain eacbc250",
       "reversal": "restage ctxtrain eacbc250 trainer (hr166-c-train-ctxtrain.c) to tiny-thinkact/ both lanes",
       "newSha256": "89dda09aed514f0e8ad83fd0b5d3453b49bafe240cd29025df42e832a3bf2630",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     },
     {
       "id": "doc527-w10dose",

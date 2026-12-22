@@ -52,4 +52,5 @@ jobs:
             probe-base.json
             probe-triples.jsonl
             attnq.jsonl
+            percol.json
           if-no-files-found: warn

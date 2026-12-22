@@ -1794,6 +1794,31 @@
       "reversal": "restage w8dose 4cd66d28 trainer (hr166-c-train-w8dose.c) to tiny-thinkact/ both lanes",
       "newSha256": "c1e2af8ad90084c6b55f1cd1c1530bb8a75827e95b9fb0f3cf772b2e0149a349",
       "status": "staged-gate-pending"
+    },
+    {
+      "id": "doc503-frozenhead",
+      "date": "2026-12-22",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc503 frozenhead candidate on w8dose 4cd66d28: --headonly gradient mask (zero gAcc outside head.weight OFFV[2] slice before optimizer step) for frozen-head discriminator. Flag-off (HEADONLY=0) inert, 0 added params (delivered 100,032 receipt at gate).",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs w7dose prepool)",
+      "evidencePlan": "suites v65fh PASSx2 + succab IDENTICALx5 vs w8dose prepool; candidate staged at gate; on pass roll frozenhead to lanes; on fail restage w8dose 4cd66d28",
+      "reversal": "restage w8dose 4cd66d28 trainer (hr166-c-train-w8dose.c) to tiny-thinkact/ both lanes",
+      "newSha256": "b1a398f8a81b42075bc88b356c820857f14435d66570f787b782051c334d3711",
+      "status": "staged-gate-pending"
     }
   ]
 }

@@ -2069,6 +2069,31 @@
       "reversal": "restage w8dose 4cd66d28 trainer (hr166-c-train-w8dose.c) to tiny-thinkact/ both lanes",
       "newSha256": "07ab22a4fd178d02e030577b43bbda43cde4a8b2b02552d5ac654138ae29bb71",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc528-ctxloss",
+      "date": "2026-12-22",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc528 V4 CTXLOSS candidate on ctxtrain eacbc250: loss-on-examples (Item span fields + itemToIdsCtx + draw-side span recording). Flag-off (no --ctxloss) bit-identical, 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs ctxtrain prepool)",
+      "evidencePlan": "suites v77cl PASSx2 + succab IDENTICALx5 vs ctxtrain prepool; candidate staged at gate; on pass roll candidate to lanes; on fail restage ctxtrain eacbc250",
+      "reversal": "restage ctxtrain eacbc250 trainer (hr166-c-train-ctxtrain.c) to tiny-thinkact/ both lanes",
+      "newSha256": "2d33e3718f88cff38103a7e075b40cdde07903f21ac0f93ec0bddc011fe65e96",
+      "status": "staged-gate-pending"
     }
   ]
 }

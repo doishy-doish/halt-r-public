@@ -106,6 +106,7 @@ static void borrowCols(long long a,long long b,int Wd,char*out){ // doc277 S2: m
   out[off]=0;
 }
 static int EXACTSYM;
+static int EXACTSYM;
 static void encBin(const char*arm,long long a,long long b,int Wd,char*out){
   if(strcmp(arm,"T4")==0){ revLSD(a+b,Wd+1,out); }
   else if(strcmp(arm,"T2")==0){ char c[64]; carryCols(a,b,Wd,c); snprintf(out,160,"%s\n%0*lld",c,Wd+1,a+b); }

@@ -53,5 +53,6 @@ jobs:
           path: |
             ign-base.json
             ign-train.json
+            ign.bin
             ign-train2.json
           if-no-files-found: warn

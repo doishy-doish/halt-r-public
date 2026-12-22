@@ -1,0 +1,46 @@
+name: HR166 missing-piece evals (doc511 M1/M2/M4/M5, seeds 9686-9688)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: ms_9686, seed: 9686}
+          - {name: ms_9687, seed: 9687}
+          - {name: ms_9688, seed: 9688}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train substrate + missing-piece evals (doc511)
+        run: |
+          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --holdcarry 3 --teachtape --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}-train.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --teachtape > ${{ matrix.name }}-base.json || echo FAIL-base
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --teachtape --fewshot 3 > ${{ matrix.name }}-fewshot.json || echo FAIL-fewshot
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --teachtape --evalrecomb --evalsub > ${{ matrix.name }}-recomb.json || echo FAIL-recomb
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --teachtape --freerunbits > ${{ matrix.name }}-frbits.json || echo FAIL-frbits
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-missing-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}-base.json
+            ${{ matrix.name }}-fewshot.json
+            ${{ matrix.name }}-recomb.json
+            ${{ matrix.name }}-frbits.json
+            ${{ matrix.name }}-train.json
+          if-no-files-found: warn

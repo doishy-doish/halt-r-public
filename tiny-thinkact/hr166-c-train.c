@@ -182,8 +182,8 @@ static void armSetTern(const char*arm,int n,uint32_t seed,Item*set){
 
 // ---- positions ----
 static int POSCOUP=0;
-static int POSABACUS=0; static int AB_DRAW=0; static _Thread_local int CUR_OFFSET=0; static _Thread_local uint32_t AB_RNG_T=0; static uint32_t AB_SEED=9201; static int AB_STEP=0;
-static int abDrawOffset(){ if(!AB_RNG_T) AB_RNG_T=987654321u^(AB_SEED*2654435761u)^((uint32_t)(omp_get_thread_num()+1)*40503u); AB_RNG_T=AB_RNG_T*1664525u+1013904223u; int abr=AB_STEP<2000?1:(AB_STEP<4000?5:(AB_STEP<6000?9:17)); return (int)((AB_RNG_T>>16)%(uint32_t)abr); }
+static int POSABACUS=0; static int AB_DRAW=0; static _Thread_local int CUR_OFFSET=0; static _Thread_local uint32_t AB_RNG_T=0; static uint32_t AB_SEED=9201;
+static int abDrawOffset(){ if(!AB_RNG_T) AB_RNG_T=987654321u^(AB_SEED*2654435761u)^((uint32_t)(omp_get_thread_num()+1)*40503u); AB_RNG_T=AB_RNG_T*1664525u+1013904223u; return (int)((AB_RNG_T>>16)%4u); }
 static double posSig(int p,const int*ids,int S){ if(POSABACUS){ int eq=-1,pl=-1,nl=-1; for(int i=0;i<S;i++){ if(ids[i]==12&&eq<0)eq=i; if(ids[i]==1&&pl<0)pl=i; if(ids[i]==0&&eq>=0&&i>eq&&nl<0)nl=i; } double off=(double)CUR_OFFSET; if(ids[p]==1) return -2.0; if(ids[p]==12) return -3.0; if(ids[p]==0) return -4.0; if(eq<0) return off+(double)p; if(pl>=0&&p<pl) return off+(double)((pl-1)-p); if(p<eq) return off+(double)((eq-1)-p); if(p>eq){ if(nl<0||p<nl){ int gs=TEACH?3:2; return off+(double)((p-eq-1)/gs); } int local=p-nl-1; int ansLen=(eq>=2)?(eq-1)/2+1:S-nl-1; if(ansLen<1)ansLen=1; return off+(double)((ansLen-1)-local); } return off+(double)p; } if(RELADDRGS){ int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;} if(eq<0) return (double)p; if(p<eq){ int end=p; while(end<eq && ids[end]!=1) end++; if(ids[p]==1) return -0.5; return (double)(p-end); } if(p==eq) return 0.5; if(ids[p]==0) return 100.5; int seg=0,segStart=eq+1; for(int i=eq+1;i<p;i++) if(ids[i]==0){ seg++; segStart=i+1; } int local=p-segStart; int Wd2=(eq-1)/2; if(seg>=Wd2) return 100.0-((double)Wd2-(double)local); return 100.0-(double)local; } if(RELADDR){ int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;} if(eq<0) return (double)p; if(p<eq){ int end=p; while(end<eq && ids[end]!=1) end++; if(ids[p]==1) return -0.5; return (double)(p-end); } if(p==eq) return 0.5; if(ids[p]==0){ int e2=p+1; while(e2<S && ids[e2]!=0) e2++; return 100.0-(e2-p); } int segEnd=p; while(segEnd<S && ids[segEnd]!=0) segEnd++; return 100.0-(segEnd-1-p); }
   if(POSCOUP){
     int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;}
@@ -2310,7 +2310,6 @@ static int train_main(int argc,char**argv){
   double t0w=nowSec();
   int isMark=0; // doc177 marks-q100: snap own44/own55 every 100 steps for trajectory fits (eval read-only, no training-state mutation)
   for(int step=1;step<=steps;step++){
-    AB_STEP=step;
     alphaVec(step,homsteps,pos,ALPHA);
     LOOPA_CUR = LOOP_HOM>0 ? ((double)step/(double)LOOP_HOM<1.0?(double)step/(double)LOOP_HOM:1.0) : 1.0;
     if(TEACHMODE==3 && step==SNAP_STEP) memcpy(WtG,W,(size_t)NPARAM*sizeof(double));

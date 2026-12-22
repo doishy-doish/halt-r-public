@@ -32,6 +32,9 @@ on:
       steps:
         default: "10000"
         required: true
+      loopk:
+        default: "1"
+        required: true
       seed:
         default: "9711"
         required: true
@@ -52,8 +55,8 @@ jobs:
           cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
       - name: Train honest diet + eval scores (bins banked)
         run: |
-          ./hr166c train --arm ${{ inputs.arm }} --pos ${{ inputs.pos }} ${{ inputs.extra }} --loop 1 --opt ${{ inputs.opt }} --lr 0.003 --init cold --warmscale ${{ inputs.warmscale }} --steps ${{ inputs.steps }} --homsteps 600 ${{ inputs.teachline }} --seed ${{ inputs.seed }} --dataseed -1 --wd 0 --gradlog --holdcarry ${{ inputs.holdcarry }} ${{ inputs.teachtape }} --w6 --enrich6 0 --crossmode 0 --bin-out ign.bin --out ign-train.json
-          ./hr166c eval ign.bin --loop 1 --arm ${{ inputs.arm }} --pos ${{ inputs.pos }} ${{ inputs.extra }} ${{ inputs.teachtape }} --evalcarry > ign-base.json || echo FAIL-base
+          ./hr166c train --arm ${{ inputs.arm }} --pos ${{ inputs.pos }} ${{ inputs.extra }} --loop ${{ inputs.loopk }} --opt ${{ inputs.opt }} --lr 0.003 --init cold --warmscale ${{ inputs.warmscale }} --steps ${{ inputs.steps }} --homsteps 600 ${{ inputs.teachline }} --seed ${{ inputs.seed }} --dataseed -1 --wd 0 --gradlog --holdcarry ${{ inputs.holdcarry }} ${{ inputs.teachtape }} --w6 --enrich6 0 --crossmode 0 --bin-out ign.bin --out ign-train.json
+          ./hr166c eval ign.bin --loop ${{ inputs.loopk }} --arm ${{ inputs.arm }} --pos ${{ inputs.pos }} ${{ inputs.extra }} ${{ inputs.teachtape }} --evalcarry > ign-base.json || echo FAIL-base
       - uses: actions/upload-artifact@v4
         if: always()
         with:

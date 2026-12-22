@@ -1,0 +1,45 @@
+name: HR166 flag-on ignition smoke (doc544 L2, generic)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+      pos:
+        default: "sig"
+        required: true
+      extra:
+        default: "--posabacus"
+        required: false
+      loopk:
+        default: "1"
+        required: true
+      steps:
+        default: "2500"
+        required: true
+permissions:
+  contents: write
+jobs:
+  ignsmoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Ignition smoke (flag-on train + eval)
+        run: |
+          ./hr166c train --arm T5 --pos ${{ inputs.pos }} ${{ inputs.extra }} --loop ${{ inputs.loopk }} --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps ${{ inputs.steps }} --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed 9687 --gradlog --holdcarry 3 --teachtape --enrich6 0.06 --crossmode 3 --bin-out ign.bin --out ign-train.json
+          ./hr166c eval ign.bin --loop ${{ inputs.loopk }} --arm T5 --pos ${{ inputs.pos }} ${{ inputs.extra }} --evalcarry --teachtape > ign-base.json || echo FAIL-base
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-ignsmoke-${{ inputs.tag }}-ign
+          path: |
+            ign-base.json
+            ign-train.json
+          if-no-files-found: warn

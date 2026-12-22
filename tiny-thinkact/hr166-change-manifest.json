@@ -1993,7 +1993,7 @@
       "evidencePlan": "suites v72ct PASSx2 + succab IDENTICALx5 vs fewshot2 prepool; candidate staged at gate; on pass roll candidate to lanes; on fail restage fewshot2 9ca86558",
       "reversal": "restage fewshot2 9ca86558 trainer (hr166-c-train-fewshot2.c) to tiny-thinkact/ both lanes",
       "newSha256": "eacbc25014fb9a83144562e7cc521d0d89745e9adcbbae7cf2ebce244caf2e4c",
-      "status": "staged-gate-pending"
+      "status": "gated-rolled"
     }
   ]
 }

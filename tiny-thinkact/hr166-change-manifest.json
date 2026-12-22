@@ -2243,7 +2243,7 @@
       "evidencePlan": "suites v86posabacus5 PASSx2 + succab IDENTICALx5 vs posabacus4 prepool + L2 ignition smoke + doc545 L6-L10 even-stronger; candidate staged at gate; on pass roll candidate to lanes; on fail restage posabacus4 7d3a8567",
       "reversal": "restage posabacus4 7d3a8567 trainer (hr166-c-train-posabacus4.c) to tiny-thinkact/ both lanes",
       "newSha256": "5eece39f3f65b21b74d907f19167944cf69bb7c212b49d100661344130b46808",
-      "status": "staged-gate-pending"
+      "status": "failed-evenstrong-doc545-hr629"
     },
     {
       "id": "doc539-posabacus6",
@@ -2268,7 +2268,7 @@
       "evidencePlan": "suites v88posabacus6 PASSx2 + succab IDENTICALx5 vs posabacus4 prepool + L2 ignition smoke + doc545 L6-L10 even-stronger; candidate staged at gate; on pass roll candidate to lanes; on fail restage posabacus4 7d3a8567",
       "reversal": "restage posabacus4 7d3a8567 trainer (hr166-c-train-posabacus4.c) to tiny-thinkact/ both lanes",
       "newSha256": "fc101f6b77250050e22990fe83d25e5a4bff63c4d5b5463eab219b14b4193cbd",
-      "status": "staged-gate-pending"
+      "status": "failed-evenstrong-doc545-hr629"
     },
     {
       "id": "doc539-posabacus7",
@@ -2293,7 +2293,7 @@
       "evidencePlan": "suites v90posabacus7 PASSx2 + succab IDENTICALx5 vs posabacus6 prepool + L2 ignition smoke + doc545 L6-L10 even-stronger; candidate staged at gate; on pass roll candidate to lanes; on fail restage posabacus4 7d3a8567",
       "reversal": "restage posabacus6 fc101f6b trainer (hr166-c-train-posabacus6.c) to tiny-thinkact/ both lanes",
       "newSha256": "8ff9684a8081d4515a789e348f1fc260153a0fb95d2e5d6e00a1e11b4469b7b0",
-      "status": "staged-gate-pending"
+      "status": "failed-evenstrong-doc545-hr629"
     },
     {
       "id": "doc539-posabacus8",
@@ -2318,7 +2318,7 @@
       "evidencePlan": "suites v92posabacus8 PASSx2 + succab IDENTICALx5 vs posabacus7 prepool + L2 ignition smoke + doc545 L6-L10 even-stronger; candidate staged at gate; on pass roll candidate to lanes; on fail restage posabacus4 7d3a8567",
       "reversal": "restage posabacus7 8ff9684a trainer (hr166-c-train-posabacus7.c) to tiny-thinkact/ both lanes",
       "newSha256": "6c3b45df86568dabdf365acb7b28c159801fabcc633c70374b20023f1c9a33db",
-      "status": "staged-gate-pending"
+      "status": "failed-evenstrong-doc545-hr629"
     }
   ]
 }

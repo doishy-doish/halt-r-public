@@ -1,0 +1,67 @@
+name: HR166 exactsym screen (doc569 candidate + doc662 upgrades)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+      pos:
+        default: "sig"
+        required: true
+      extra:
+        default: "--posabacus --exactsym"
+        required: false
+      loopk:
+        default: "1"
+        required: true
+      steps:
+        default: "10000"
+        required: true
+      seed:
+        default: "9711"
+        required: true
+      replays:
+        default: "1"
+        required: true
+      wd:
+        default: "0"
+        required: false
+      dataseed:
+        default: "-1"
+        required: false
+permissions:
+  contents: write
+jobs:
+  exactsym:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c hr166-c-train.c
+          cp tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train + eval (triples + checkpoint banked)
+        run: |
+          ./hr166c train --arm T5 --pos ${{ inputs.pos }} ${{ inputs.extra }} --loop ${{ inputs.loopk }} --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps ${{ inputs.steps }} --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ inputs.seed }} --dataseed ${{ inputs.dataseed }} --wd ${{ inputs.wd }} --gradlog --holdcarry 3 --teachtape --enrich6 0.06 --crossmode 3 --bin-out ign.bin --out ign-train.json
+          ./hr166c eval ign.bin --loop ${{ inputs.loopk }} --arm T5 --pos ${{ inputs.pos }} ${{ inputs.extra }} --evalcarry --teachtape --triples --triples-out ign-triples.jsonl > ign-base.json || echo FAIL-base
+      - name: Replay run (doc545 L10, same-job determinism)
+        if: ${{ inputs.replays == '2' }}
+        run: |
+          ./hr166c train --arm T5 --pos ${{ inputs.pos }} ${{ inputs.extra }} --loop ${{ inputs.loopk }} --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps ${{ inputs.steps }} --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ inputs.seed }} --dataseed ${{ inputs.dataseed }} --wd ${{ inputs.wd }} --gradlog --holdcarry 3 --teachtape --enrich6 0.06 --crossmode 3 --bin-out ign2.bin --out ign-train2.json
+          python3 -c "import json; a=json.load(open('ign-train.json')); b=json.load(open('ign-train2.json')); ta=a['train']['lossTrace100'] if 'train' in a else a.get('lossTrace100'); tb=b['train']['lossTrace100'] if 'train' in b else b.get('lossTrace100'); print('REPLAY-IDENTICAL' if ta==tb else 'REPLAY-DIFF', len(ta or []), len(tb or []))"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-exactsym-${{ inputs.tag }}-ign
+          path: |
+            ign-base.json
+            ign-train.json
+            ign-train2.json
+            ign.bin
+            ign2.bin
+            ign-triples.jsonl
+          if-no-files-found: warn

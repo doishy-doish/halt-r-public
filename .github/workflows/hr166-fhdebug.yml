@@ -1,0 +1,45 @@
+name: HR166 frozen-head instrument debug (doc517, seeds 9688-9689 SCREEN)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: fhd0_9688, seed: 9688, lr2: 0.00001, steps2: 100}
+          - {name: fhd0_9689, seed: 9689, lr2: 0.00001, steps2: 100}
+          - {name: fhd1_9688, seed: 9688, lr2: 0.0001, steps2: 500}
+          - {name: fhd1_9689, seed: 9689, lr2: 0.0001, steps2: 500}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Phase1 substrate + Phase2 near-zero headonly (doc517)
+        run: |
+          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --holdcarry 3 --teachtape --bin-out ${{ matrix.name }}-sub.bin --out ${{ matrix.name }}-subtrain.json
+          ./hr166c eval ${{ matrix.name }}-sub.bin --loop 1 --arm T5 --pos stag --evalcarry --teachtape > ${{ matrix.name }}-substrate.json || echo FAIL-substrate
+          ./hr166c train --arm T5 --pos stag --opt normon --lr ${{ matrix.lr2 }} --init warm --warm ${{ matrix.name }}-sub.bin --headonly --warmscale 0.25 --steps ${{ matrix.steps2 }} --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --holdcarry 3 --teachtape --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}-train.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --teachtape > ${{ matrix.name }}-base.json || echo FAIL-base
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-fhdebug-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}-base.json
+            ${{ matrix.name }}-train.json
+            ${{ matrix.name }}-substrate.json
+            ${{ matrix.name }}-subtrain.json
+          if-no-files-found: warn

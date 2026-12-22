@@ -2219,6 +2219,31 @@
       "reversal": "restage posabacus3 d60c9972 trainer (hr166-c-train-posabacus3.c) to tiny-thinkact/ both lanes",
       "newSha256": "7d3a856704ffd14b16f63ad9c59d1b5bf7c0266db98a442dc231fd08c7d4616b",
       "status": "failed-evenstrong-doc545-hr629"
+    },
+    {
+      "id": "doc539-posabacus5",
+      "date": "2026-12-22",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "HR631 posabacus5 candidate on posabacus4 7d3a8567: offset curriculum (AB_STEP widening 1->5->9->17 at steps 2000/4000/6000, doc546 I1 basin-path test). Doc544+545 gates. 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs w10dose prepool)",
+      "evidencePlan": "suites v86posabacus5 PASSx2 + succab IDENTICALx5 vs posabacus4 prepool + L2 ignition smoke + doc545 L6-L10 even-stronger; candidate staged at gate; on pass roll candidate to lanes; on fail restage posabacus4 7d3a8567",
+      "reversal": "restage posabacus4 7d3a8567 trainer (hr166-c-train-posabacus4.c) to tiny-thinkact/ both lanes",
+      "newSha256": "5eece39f3f65b21b74d907f19167944cf69bb7c212b49d100661344130b46808",
+      "status": "staged-gate-pending"
     }
   ]
 }

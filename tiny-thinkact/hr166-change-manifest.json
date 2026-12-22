@@ -2342,7 +2342,7 @@
       "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs w10dose prepool)",
       "evidencePlan": "suites v94esx PASSx2 + succab IDENTICALx5 vs exactsym prepool + L2 ignition smoke on hr166-exactsym.yml + L6-L10 even-stronger (doc570); candidate staged at gate; on pass roll candidate to lanes; on fail restage posabacus3 d60c9972",
       "reversal": "restage exactsym 2bc8ca77 trainer (hr166-c-train-exactsym.c) to tiny-thinkact/ both lanes",
-      "newSha256": "d0cdd257be0c30148c499cd63a1be4f2f4f9edb1c38ed42d7156fdf841035e81",
+      "newSha256": "02a7b4d8dd38f522ac04241582cebb53b9ad938bcbb4ca0fab545486d4573fa3",
       "status": "staged-gate-pending"
     }
   ]

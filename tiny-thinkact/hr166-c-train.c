@@ -483,6 +483,7 @@ static double lossGrad(const double*W,const int*ids,int S,const int*lossPos,cons
     double *dz=dalloc((size_t)S*E);
     for(int p=0;p<S;p++){ for(int i=0;i<E;i++) dE_[i]=dx1[p*E+i]; mvB(W,OFFV[base+2],E,E,c->z,p*E,dE_,grad,dz,p*E); }
     double *dqRo=NULL,*dkRo=NULL,*dvA=dalloc((size_t)S*E),*dqRaw=dalloc((size_t)S*E),*dkRaw=dalloc((size_t)S*E),*dqn=dalloc((size_t)S*E),*dkn=dalloc((size_t)S*E),*dxnGate=NULL;
+    if(!HYBRID){ dqRo=dalloc((size_t)S*E); dkRo=dalloc((size_t)S*E); }
     if(HYBRID){
       hybridGateEnsure();
       if(!TLG) TLG=dalloc(256);

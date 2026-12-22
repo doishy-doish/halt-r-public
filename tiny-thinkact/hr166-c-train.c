@@ -186,7 +186,7 @@ static void armSetTern(const char*arm,int n,uint32_t seed,Item*set){
 static int POSCOUP=0;
 static int POSABACUS=0; static int AB_DRAW=0; static _Thread_local int CUR_OFFSET=0; static _Thread_local uint32_t AB_RNG_T=0; static uint32_t AB_SEED=9201; static _Thread_local int AB_PRESET=0; static int AB_OFFS[1024]; static int EXACTSYM=0; static int PATCH_ON=0; static int PATCH_LAYER=0; static int PATCH_HEAD=0; static int PATCH_TOK=0; static _Thread_local const int* CURIDS=NULL;
 static int abDrawOffset(){ if(!AB_RNG_T) AB_RNG_T=987654321u^(AB_SEED*2654435761u)^((uint32_t)(omp_get_thread_num()+1)*40503u); AB_RNG_T=AB_RNG_T*1664525u+1013904223u; return (int)((AB_RNG_T>>16)%17u); }
-static double posSig(int p,const int*ids,int S){ if(EXACTSYM){ int eq2=-1,pl2=-1; for(int ii=0;ii<S;ii++){ if(ids[ii]==12&&eq2<0)eq2=ii; if(ids[ii]==1&&pl2<0)pl2=ii; } if(ids[p]==1) return -2.0; if(ids[p]==12) return -1.0; if(ids[p]==0) return -3.0; if(eq2<0) return (double)p; if(pl2>=0&&p<pl2) return (double)((pl2-1)-p); if(p<eq2) return (double)((eq2-1)-p); if(p>eq2){ int Wd2=pl2-1; int gs2=TEACH?3:2; int rel=p-eq2-1; if(rel<gs2*Wd2) return (double)(rel/gs2); return (double)(rel-gs2*Wd2); } return (double)p; } if(POSABACUS){ int eq=-1,pl=-1,nl=-1; for(int i=0;i<S;i++){ if(ids[i]==12&&eq<0)eq=i; if(ids[i]==1&&pl<0)pl=i; if(ids[i]==0&&eq>=0&&i>eq&&nl<0)nl=i; } double off=(double)CUR_OFFSET; if(ids[p]==1) return -2.0; if(ids[p]==12) return -3.0; if(ids[p]==0) return -4.0; if(eq<0) return off+(double)p; if(pl>=0&&p<pl) return off+(double)((pl-1)-p); if(p<eq) return off+(double)((eq-1)-p); if(p>eq){ if(nl<0||p<nl){ int gs=TEACH?3:2; return off+(double)((p-eq-1)/gs); } int local=p-nl-1; int ansLen=(eq>=2)?(eq-1)/2+1:S-nl-1; if(ansLen<1)ansLen=1; return off+(double)((ansLen-1)-local); } return off+(double)p; } if(RELADDRGS){ int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;} if(eq<0) return (double)p; if(p<eq){ int end=p; while(end<eq && ids[end]!=1) end++; if(ids[p]==1) return -0.5; return (double)(p-end); } if(p==eq) return 0.5; if(ids[p]==0) return 100.5; int seg=0,segStart=eq+1; for(int i=eq+1;i<p;i++) if(ids[i]==0){ seg++; segStart=i+1; } int local=p-segStart; int Wd2=(eq-1)/2; if(seg>=Wd2) return 100.0-((double)Wd2-(double)local); return 100.0-(double)local; } if(RELADDR){ int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;} if(eq<0) return (double)p; if(p<eq){ int end=p; while(end<eq && ids[end]!=1) end++; if(ids[p]==1) return -0.5; return (double)(p-end); } if(p==eq) return 0.5; if(ids[p]==0){ int e2=p+1; while(e2<S && ids[e2]!=0) e2++; return 100.0-(e2-p); } int segEnd=p; while(segEnd<S && ids[segEnd]!=0) segEnd++; return 100.0-(segEnd-1-p); }
+static double posSig(int p,const int*ids,int S){ if(EXACTSYM){ int eq2=-1,pl2=-1; for(int ii=0;ii<S;ii++){ if(ids[ii]==12&&eq2<0)eq2=ii; if(ids[ii]==1&&pl2<0)pl2=ii; } if(ids[p]==1) return -2.0; if(ids[p]==12) return -1.0; if(ids[p]==0) return -3.0; if(eq2<0) return (double)p; if(pl2>=0&&p<pl2) return (double)((pl2-1)-p); if(p<eq2) return (double)((eq2-1)-p); if(p>eq2){ int Wd2=pl2; int gs2=TEACH?3:2; int rel=p-eq2-1; if(rel<gs2*Wd2) return (double)(rel/gs2); return (double)(rel-gs2*Wd2); } return (double)p; } if(POSABACUS){ int eq=-1,pl=-1,nl=-1; for(int i=0;i<S;i++){ if(ids[i]==12&&eq<0)eq=i; if(ids[i]==1&&pl<0)pl=i; if(ids[i]==0&&eq>=0&&i>eq&&nl<0)nl=i; } double off=(double)CUR_OFFSET; if(ids[p]==1) return -2.0; if(ids[p]==12) return -3.0; if(ids[p]==0) return -4.0; if(eq<0) return off+(double)p; if(pl>=0&&p<pl) return off+(double)((pl-1)-p); if(p<eq) return off+(double)((eq-1)-p); if(p>eq){ if(nl<0||p<nl){ int gs=TEACH?3:2; return off+(double)((p-eq-1)/gs); } int local=p-nl-1; int ansLen=(eq>=2)?(eq-1)/2+1:S-nl-1; if(ansLen<1)ansLen=1; return off+(double)((ansLen-1)-local); } return off+(double)p; } if(RELADDRGS){ int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;} if(eq<0) return (double)p; if(p<eq){ int end=p; while(end<eq && ids[end]!=1) end++; if(ids[p]==1) return -0.5; return (double)(p-end); } if(p==eq) return 0.5; if(ids[p]==0) return 100.5; int seg=0,segStart=eq+1; for(int i=eq+1;i<p;i++) if(ids[i]==0){ seg++; segStart=i+1; } int local=p-segStart; int Wd2=(eq-1)/2; if(seg>=Wd2) return 100.0-((double)Wd2-(double)local); return 100.0-(double)local; } if(RELADDR){ int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;} if(eq<0) return (double)p; if(p<eq){ int end=p; while(end<eq && ids[end]!=1) end++; if(ids[p]==1) return -0.5; return (double)(p-end); } if(p==eq) return 0.5; if(ids[p]==0){ int e2=p+1; while(e2<S && ids[e2]!=0) e2++; return 100.0-(e2-p); } int segEnd=p; while(segEnd<S && ids[segEnd]!=0) segEnd++; return 100.0-(segEnd-1-p); }
   if(POSCOUP){
     int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;}
     if(eq<0) return (double)p;
@@ -1826,6 +1826,34 @@ static void attnRun(const double*W,int argc,char**argv){ // doc411 queuebuild: b
   }
   printf("}}");
 }
+static void attnQRun(const double*W,const char*outPath){
+  FILE*tf=outPath&&outPath[0]?fopen(outPath,"w"):stdout; if(!tf) return;
+  int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0; int gsx=TEACH?3:2;
+  static const int WSx[3]={6,7,9}; static const int CSx[3]={0,5,6};
+  for(int wi=0;wi<3;wi++){ int Wd=WSx[wi];
+    Item*set=(Item*)malloc(sizeof(Item)*4); armSetBin("T5",Wd,4,2026,set);
+    for(int iti=0;iti<4;iti++){
+      int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&set[iti],ids,lp,lt,&S,&pl,&np);
+      int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;} if(eq<0) continue;
+      double*tca,*tsa; trigBuildG(ids,S,&tca,&tsa); double*x0=embedG(W,ids,S);
+      PassCache pc; memset(&pc,0,sizeof(pc)); forwardPassG(W,x0,&pc,tca,tsa,S);
+      for(int ci=0;ci<3;ci++){ int col=CSx[ci]; if(col>=Wd) continue;
+        int qi=eq+gsx*col+3; if(qi<0||qi>=S) continue; double sigi=posSig(qi,ids,S);
+        for(int b=0;b<2;b++) for(int h=0;h<H;h++){
+          const double*am=pc.lc[b].attn+(h*S+qi)*S;
+          int top[3]={-1,-1,-1}; double tw[3]={0,0,0};
+          for(int j=0;j<=qi;j++){ double w=am[j]; for(int k=0;k<3;k++){ if(w>tw[k]){ for(int m=2;m>k;m--){ top[m]=top[m-1]; tw[m]=tw[m-1]; } top[k]=j; tw[k]=w; break; } } }
+          fprintf(tf,"{\"q\":1,\"W\":%d,\"item\":%d,\"col\":%d,\"blk\":%d,\"head\":%d,\"top\":[",Wd,iti,col,b,h);
+          for(int k=0;k<3;k++){ int j=top[k]; if(j<0) continue; double sg=posSig(j,ids,S); char tc=VOCAB_STR[ids[j]]; if(tc=='\n') tc='n'; fprintf(tf,"%s{\"tok\":\"%c\",\"idx\":%d,\"sig\":%.0f,\"dsig\":%.0f,\"w\":%.4f}",k?",":"",tc,j,sg,sigi-sg,tw[k]); }
+          fprintf(tf,"]}\n");
+        }
+      }
+      freePassG(&pc); free(x0); free(tca); free(tsa);
+    }
+    free(set);
+  }
+  LOOPK=savedK; if(tf!=stdout) fclose(tf);
+}
 static void tfEmitRun(const double*W){
   int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0;
   printf(",\"tfEmit\":{\"widths\":{");
@@ -2110,7 +2138,7 @@ static int eval_main(int argc,char**argv){
     printf(",\"tern60\":%d,\"quat60\":%d",tc,qc);
   }
   printf("}\n");
-  if(hasArg(argc,argv,"--rawans")){ rawAnsRun(W); } if(hasArg(argc,argv,"--triples")){ const char*to2=getArg(argc,argv,"--triples-out",""); tripleRun(W,to2); }
+  if(hasArg(argc,argv,"--rawans")){ rawAnsRun(W); } if(hasArg(argc,argv,"--triples")){ const char*to2=getArg(argc,argv,"--triples-out",""); tripleRun(W,to2); } if(hasArg(argc,argv,"--attnq")){ const char*aq=getArg(argc,argv,"--attnq-out",""); attnQRun(W,aq); }
   free(W);
   return 0;
 }

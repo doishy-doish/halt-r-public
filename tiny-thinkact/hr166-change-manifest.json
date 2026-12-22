@@ -2144,6 +2144,31 @@
       "reversal": "restage w10fix 37a4c5e5 trainer (hr166-c-train-w10fix.c) to tiny-thinkact/ both lanes",
       "newSha256": "3c1cadf29cdf7c909923465851ce8150f283b554b672e7c692f602b9996f2366",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc539-posabacus2",
+      "date": "2026-12-22",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "HR625 posabacus2 candidate on posabacus 3c1cadf2: generation-stability fix — answer ansLen from prompt width (eq-1)/2+1 not current S (HR622 bug). Strengthened gate doc544 (L0+L1+L2 ignition smoke+L3 flag-parity+L4 cache attestation). 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs w10dose prepool)",
+      "evidencePlan": "suites v80posabacus2 PASSx2 + succab IDENTICALx5 vs posabacus prepool + L2 ignition smoke (2500 steps flag-on, trained-width exact>0); candidate staged at gate; on pass roll candidate to lanes; on fail restage posabacus 3c1cadf2",
+      "reversal": "restage posabacus 3c1cadf2 trainer (hr166-c-train-posabacus.c) to tiny-thinkact/ both lanes",
+      "newSha256": "b9b91b6d37207069816f960d751ff0c04bec14ef7692136af771974fade5bc22",
+      "status": "staged-gate-pending"
     }
   ]
 }

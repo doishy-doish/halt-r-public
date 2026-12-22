@@ -83,33 +83,33 @@ static void cpBoundApply(double*nx,const double*xp,const double*xout0,int S,int 
 static int cpLoadU(const char*path){ FILE*f=fopen(path,"r"); if(!f) return 1; for(int i=0;i<E;i++){ if(fscanf(f,"%lf",&CP_U[i])!=1){ fclose(f); return 1; } } fclose(f); double n=0; for(int i=0;i<E;i++) n+=CP_U[i]*CP_U[i]; n=sqrt(n); if(!(n>0)) return 1; for(int i=0;i<E;i++) CP_U[i]/=n; CP_ON=1; CP_MODE=1; return 0; } // doc401
 static int cpRandU(int seed){ Rng r={(uint32_t)seed}; double n=0; for(int i=0;i<E;i++){ CP_U[i]=redoGauss(&r); n+=CP_U[i]*CP_U[i]; } n=sqrt(n); if(!(n>0)) return 1; for(int i=0;i<E;i++) CP_U[i]/=n; CP_ON=1; CP_MODE=2; CP_RANDSEED=seed; return 0; } // doc401 B1 random-projection control
 static int sampleLen(Rng*r,int ln){ int lo = (ln==1?0:1); for(int k=1;k<ln;k++) lo*=10; int hi=1; for(int k=0;k<ln;k++) hi*=10; return lo + (int)floor(rng_next(r)*(hi-lo)); }
-static void revLSD(int n,int w,char*out){ char tmp[32]; snprintf(tmp,sizeof(tmp),"%0*d",w,n); int L=strlen(tmp); for(int i=0;i<L;i++) out[i]=tmp[L-1-i]; out[L]=0; }
-static void carryCols(int a,int b,int Wd,char*out){
+static void revLSD(long long n,int w,char*out){ char tmp[32]; snprintf(tmp,sizeof(tmp),"%0*lld",w,n); int L=strlen(tmp); for(int i=0;i<L;i++) out[i]=tmp[L-1-i]; out[L]=0; }
+static void carryCols(long long a,long long b,int Wd,char*out){
   int carry=0, off=0;
   for(int k=0;k<Wd;k++){
-    int p=1; for(int t=0;t<k;t++) p*=10;
-    int da=(a/p)%10, db=(b/p)%10, cin=carry, sm=da+db+carry; carry=sm/10;
+    long long p=1; for(int t=0;t<k;t++) p*=10;
+    long long da=(a/p)%10, db=(b/p)%10, cin=carry, sm=da+db+carry; carry=sm/10;
     if(k) out[off++]='\n';
     if(TEACH) out[off++]='0'+cin; out[off++]='0'+(sm%10); out[off++]='0'+carry;
   }
   out[off]=0;
 }
-static void borrowCols(int a,int b,int Wd,char*out){ // doc277 S2: mirror carryCols with borrow logic (a>=b by draw order)
+static void borrowCols(long long a,long long b,int Wd,char*out){ // doc277 S2: mirror carryCols with borrow logic (a>=b by draw order)
   int br=0, off=0;
   for(int k=0;k<Wd;k++){
-    int p=1; for(int t=0;t<k;t++) p*=10;
-    int da=(a/p)%10, db=(b/p)%10, t=da-br-db; int dg;
+    long long p=1; for(int t=0;t<k;t++) p*=10;
+    long long da=(a/p)%10, db=(b/p)%10, t=da-br-db; int dg;
     if(t<0){ dg=t+10; br=1; } else { dg=t; br=0; }
     if(k) out[off++]='\n';
     out[off++]='0'+dg; out[off++]='0'+br;
   }
   out[off]=0;
 }
-static void encBin(const char*arm,int a,int b,int Wd,char*out){
+static void encBin(const char*arm,long long a,long long b,int Wd,char*out){
   if(strcmp(arm,"T4")==0){ revLSD(a+b,Wd+1,out); }
-  else if(strcmp(arm,"T2")==0){ char c[64]; carryCols(a,b,Wd,c); snprintf(out,160,"%s\n%0*d",c,Wd+1,a+b); }
-  else if(strcmp(arm,"T5")==0){ char c[64]; carryCols(a,b,Wd,c); snprintf(out,160,"%s\n%0*d",c,Wd+1,a+b); }
-  else snprintf(out,160,"%0*d",Wd+1,a+b);
+  else if(strcmp(arm,"T2")==0){ char c[64]; carryCols(a,b,Wd,c); snprintf(out,160,"%s\n%0*lld",c,Wd+1,a+b); }
+  else if(strcmp(arm,"T5")==0){ char c[64]; carryCols(a,b,Wd,c); snprintf(out,160,"%s\n%0*lld",c,Wd+1,a+b); }
+  else snprintf(out,160,"%0*lld",Wd+1,a+b);
 }
 static void encChainSeg(const char*arm,int x,int y,char*out){
   if(strcmp(arm,"T2")==0||strcmp(arm,"T3")==0){ char c[64], r[16]; carryCols(x,y,4,c); revLSD(x+y,4,r); snprintf(out,160,"%s\n%s",c,r); }
@@ -121,9 +121,9 @@ static void encMul(const char*arm,int a,int b,char*out){
   if(strcmp(arm,"M2")==0){ int off=0; for(int k=0;k<OPW;k++){ int db=(b/pow10i(k))%10; char r[16]; revLSD(a*db,OPW+1,r); if(k) out[off++]='\n'; int L=strlen(r); memcpy(out+off,r,L); off+=L; } out[off]=0; char f[16]; revLSD(a*b,2*OPW+1,f); strcat(out,"\n"); strcat(out,f); }
   else { revLSD(a*b,5,out); }
 }
-static void encSub(int a,int b,int Wd,char*out){ snprintf(out,160,"%0*d",Wd+1,a-b); } // doc248 S1: plain MSD a-b (a>=b guaranteed by draw order)
-static void encSubArm(const char*arm,int a,int b,int Wd,char*out){ if(strcmp(arm,"S2")==0){ char c[64]; borrowCols(a,b,Wd,c); snprintf(out,160,"%s\n%0*d",c,Wd+1,a-b); } else if(strcmp(arm,"S3")==0){ char t[32]; snprintf(t,sizeof(t),"%0*d",Wd+1,a-b); int L=strlen(t); for(int i=0;i<L;i++) out[i]=t[L-1-i]; out[L]=0; } else encSub(a,b,Wd,out); } // doc277 S2 borrow-trace; doc312 S3 LSD-first
-typedef struct { char prompt[40]; char target[200]; } Item;
+static void encSub(long long a,long long b,int Wd,char*out){ snprintf(out,160,"%0*lld",Wd+1,a-b); } // doc248 S1: plain MSD a-b (a>=b guaranteed by draw order)
+static void encSubArm(const char*arm,long long a,long long b,int Wd,char*out){ if(strcmp(arm,"S2")==0){ char c[64]; borrowCols(a,b,Wd,c); snprintf(out,160,"%s\n%0*lld",c,Wd+1,a-b); } else if(strcmp(arm,"S3")==0){ char t[32]; snprintf(t,sizeof(t),"%0*lld",Wd+1,a-b); int L=strlen(t); for(int i=0;i<L;i++) out[i]=t[L-1-i]; out[L]=0; } else encSub(a,b,Wd,out); } // doc277 S2 borrow-trace; doc312 S3 LSD-first
+typedef struct { char prompt[64]; char target[200]; } Item;
 static double WDVAL=0.0; // doc226 B3: decoupled weight decay (--wd, default 0 bit-exact)
 static double CLIPMULT=0.0; static double CLIPTHR=0.0; // doc368 cliprow: --cliprow MULT x median init row norm over normon MATS rows, applied after each opt step; 0=off bit-exact
 static double ENRICH6=0; static long ENRICH6N=0; static int W6DRAW=0; static int CROSSMODE=0; // doc376 loop3 --w6: single-pair draws Wd in {4,5,6} (default 0 bit-exact)
@@ -166,11 +166,11 @@ static void drawAllT(Rng*rng,const char*arm,Item*it){
   }
 }
 static void armSetBin(const char*arm,int Wd,int n,uint32_t seed,Item*set){
-  if(strcmp(arm,"S1")==0||strcmp(arm,"S2")==0||strcmp(arm,"S3")==0){ Rng rm={seed}; long long hi=1; for(int k=0;k<Wd;k++) hi*=10; for(int i=0;i<n;i++){ int a=(int)floor(rng_next(&rm)*hi), b=(int)floor(rng_next(&rm)*hi); if(b>a){ int t=a; a=b; b=t; } snprintf(set[i].prompt,sizeof(set[i].prompt),"%0*d+%0*d=",Wd,a,Wd,b); encSubArm(arm,a,b,Wd,set[i].target); } return; } // doc248 S1 / doc277 S2 / doc312 S3
+  if(strcmp(arm,"S1")==0||strcmp(arm,"S2")==0||strcmp(arm,"S3")==0){ Rng rm={seed}; long long hi=1; for(int k=0;k<Wd;k++) hi*=10; for(int i=0;i<n;i++){ long long a=(long long)floor(rng_next(&rm)*hi), b=(long long)floor(rng_next(&rm)*hi); if(b>a){ long long t=a; a=b; b=t; } snprintf(set[i].prompt,sizeof(set[i].prompt),"%0*lld+%0*lld=",Wd,a,Wd,b); encSubArm(arm,a,b,Wd,set[i].target); } return; } // doc248 S1 / doc277 S2 / doc312 S3
   if(arm[0]=='M'){ Rng rm={seed}; int hi=pow10i(OPW); for(int i=0;i<n;i++){ int a=(int)floor(rng_next(&rm)*hi), b=(int)floor(rng_next(&rm)*hi); snprintf(set[i].prompt,sizeof(set[i].prompt),"%0*d*%0*d=",OPW,a,OPW,b); encMul(arm,a,b,set[i].target); } return; } // doc312 opwidth
   Rng r={seed}; long long hi=1; for(int k=0;k<Wd;k++) hi*=10;
-  for(int i=0;i<n;i++){ int a=(int)floor(rng_next(&r)*hi), b=(int)floor(rng_next(&r)*hi);
-    snprintf(set[i].prompt,sizeof(set[i].prompt),"%0*d+%0*d=",Wd,a,Wd,b); encBin(arm,a,b,Wd,set[i].target); }
+  for(int i=0;i<n;i++){ long long a=(long long)floor(rng_next(&r)*hi), b=(long long)floor(rng_next(&r)*hi);
+    snprintf(set[i].prompt,sizeof(set[i].prompt),"%0*lld+%0*lld=",Wd,a,Wd,b); encBin(arm,a,b,Wd,set[i].target); }
 }
 static void armSetTern(const char*arm,int n,uint32_t seed,Item*set){
   Rng r={seed};

@@ -182,8 +182,8 @@ static void armSetTern(const char*arm,int n,uint32_t seed,Item*set){
 
 // ---- positions ----
 static int POSCOUP=0;
-static int POSABACUS=0; static int AB_DRAW=0; static _Thread_local int CUR_OFFSET=0; static _Thread_local uint32_t AB_RNG_T=0;
-static int abDrawOffset(){ if(!AB_RNG_T) AB_RNG_T=987654321u+(uint32_t)(uintptr_t)&AB_RNG_T; AB_RNG_T=AB_RNG_T*1664525u+1013904223u; return (int)((AB_RNG_T>>16)%17u); }
+static int POSABACUS=0; static int AB_DRAW=0; static _Thread_local int CUR_OFFSET=0; static _Thread_local uint32_t AB_RNG_T=0; static uint32_t AB_SEED=9201;
+static int abDrawOffset(){ if(!AB_RNG_T) AB_RNG_T=987654321u^(AB_SEED*2654435761u)^((uint32_t)(omp_get_thread_num()+1)*40503u); AB_RNG_T=AB_RNG_T*1664525u+1013904223u; return (int)((AB_RNG_T>>16)%17u); }
 static double posSig(int p,const int*ids,int S){ if(POSABACUS){ int eq=-1,pl=-1,nl=-1; for(int i=0;i<S;i++){ if(ids[i]==12&&eq<0)eq=i; if(ids[i]==1&&pl<0)pl=i; if(ids[i]==0&&eq>=0&&i>eq&&nl<0)nl=i; } double off=(double)CUR_OFFSET; if(ids[p]==1) return -2.0; if(ids[p]==12) return -3.0; if(ids[p]==0) return -4.0; if(eq<0) return off+(double)p; if(pl>=0&&p<pl) return off+(double)((pl-1)-p); if(p<eq) return off+(double)((eq-1)-p); if(p>eq){ if(nl<0||p<nl){ int gs=TEACH?3:2; return off+(double)((p-eq-1)/gs); } int local=p-nl-1; int ansLen=(eq>=2)?(eq-1)/2+1:S-nl-1; if(ansLen<1)ansLen=1; return off+(double)((ansLen-1)-local); } return off+(double)p; } if(RELADDRGS){ int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;} if(eq<0) return (double)p; if(p<eq){ int end=p; while(end<eq && ids[end]!=1) end++; if(ids[p]==1) return -0.5; return (double)(p-end); } if(p==eq) return 0.5; if(ids[p]==0) return 100.5; int seg=0,segStart=eq+1; for(int i=eq+1;i<p;i++) if(ids[i]==0){ seg++; segStart=i+1; } int local=p-segStart; int Wd2=(eq-1)/2; if(seg>=Wd2) return 100.0-((double)Wd2-(double)local); return 100.0-(double)local; } if(RELADDR){ int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;} if(eq<0) return (double)p; if(p<eq){ int end=p; while(end<eq && ids[end]!=1) end++; if(ids[p]==1) return -0.5; return (double)(p-end); } if(p==eq) return 0.5; if(ids[p]==0){ int e2=p+1; while(e2<S && ids[e2]!=0) e2++; return 100.0-(e2-p); } int segEnd=p; while(segEnd<S && ids[segEnd]!=0) segEnd++; return 100.0-(segEnd-1-p); }
   if(POSCOUP){
     int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;}
@@ -2251,7 +2251,7 @@ static int train_main(int argc,char**argv){
   if((REDOEVERY>0)!=(REDOTAU>0)){ printf("redo needs both --redo tau>0 and --redoevery>0\n"); return 1; }
   const char*init=getArg(argc,argv,"--init","warm");
   const char*warmPath=getArg(argc,argv,"--warm","hr166-warm-mega9201.bin");
-  int seed=atoi(getArg(argc,argv,"--seed","9201")); RSRNG.s=(uint32_t)((unsigned)seed*2654435761u+22222u); RSRNG_INIT=1; SKRNG.s=(uint32_t)((unsigned)seed*2246822519u+33333u); SKRNG_INIT=1;
+  int seed=atoi(getArg(argc,argv,"--seed","9201")); RSRNG.s=(uint32_t)((unsigned)seed*2654435761u+22222u); RSRNG_INIT=1; SKRNG.s=(uint32_t)((unsigned)seed*2246822519u+33333u); SKRNG_INIT=1; AB_SEED=(uint32_t)seed;
   int steps=atoi(getArg(argc,argv,"--steps","1500"));
   int homsteps=atoi(getArg(argc,argv,"--homsteps","600"));
   int bs=atoi(getArg(argc,argv,"--bs","16"));

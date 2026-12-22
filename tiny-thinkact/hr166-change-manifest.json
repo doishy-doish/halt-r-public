@@ -2019,6 +2019,31 @@
       "reversal": "restage w8dose 4cd66d28 trainer (hr166-c-train-w8dose.c) to tiny-thinkact/ both lanes",
       "newSha256": "7183b8c3f694f5c7ae937f6bce94106ba316a8ecf8bf9e4a2d2c9e3784e5654a",
       "status": "staged-gate-pending"
+    },
+    {
+      "id": "doc524-truerebase",
+      "date": "2026-12-22",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Loop19d TRUEREBASE candidate on ctxtrain eacbc250: posSig reads POSREBASE (recursive sub-sequence framing). --fewshot2 becomes true rebase; training never sets POSREBASE so training bit-identical.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs ctxtrain prepool)",
+      "evidencePlan": "suites v74tr PASSx2 + succab IDENTICALx5 vs ctxtrain prepool; candidate staged at gate; on pass roll candidate to lanes; on fail restage ctxtrain eacbc250",
+      "reversal": "restage ctxtrain eacbc250 trainer (hr166-c-train-ctxtrain.c) to tiny-thinkact/ both lanes",
+      "newSha256": "9e44105d661c8006c1b251aed75d76b9b9f672b19a49a5159567cc4dfacee86d",
+      "status": "staged-gate-pending"
     }
   ]
 }

@@ -1944,6 +1944,31 @@
       "reversal": "restage w8dose 4cd66d28 trainer (hr166-c-train-frozenhead.c) to tiny-thinkact/ both lanes",
       "newSha256": "9ca865589d9c379290614276310a428a308c7e2126c8c3f14febd30a402dafab",
       "status": "gated-rolled"
+    },
+    {
+      "id": "doc521-xrecomb",
+      "date": "2026-12-22",
+      "files": [
+        "hr166-c-train.c"
+      ],
+      "subsystems": [
+        "model"
+      ],
+      "claimed": "Doc513 recombext candidate on missing 12aba0c3: evalrecomb loop extended W4-W5 to W4-W7 (eval-only). Flag-off bit-identical, 0 added params.",
+      "testsRequired": [
+        "counts",
+        "fixture",
+        "accum",
+        "polar",
+        "streams",
+        "gradcheck",
+        "optstep"
+      ],
+      "losslessClass": "trajectory-bit-exact flag-off (succab ndiff0 gate vs w7dose prepool)",
+      "evidencePlan": "suites v71xr PASSx2 + succab IDENTICALx5 vs missing prepool; candidate staged at gate; on pass roll candidate to lanes; on fail restage missing 12aba0c3",
+      "reversal": "restage w8dose 4cd66d28 trainer (hr166-c-train-frozenhead.c) to tiny-thinkact/ both lanes",
+      "newSha256": "90bdb35307b6ae5eea47bbe506e78e0d0003cb3494dc736c378b06fc60e75279",
+      "status": "staged-gate-pending"
     }
   ]
 }

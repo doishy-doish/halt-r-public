@@ -182,7 +182,9 @@ static void armSetTern(const char*arm,int n,uint32_t seed,Item*set){
 
 // ---- positions ----
 static int POSCOUP=0;
-static double posSig(int p,const int*ids,int S){ if(RELADDRGS){ int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;} if(eq<0) return (double)p; if(p<eq){ int end=p; while(end<eq && ids[end]!=1) end++; if(ids[p]==1) return -0.5; return (double)(p-end); } if(p==eq) return 0.5; if(ids[p]==0) return 100.5; int seg=0,segStart=eq+1; for(int i=eq+1;i<p;i++) if(ids[i]==0){ seg++; segStart=i+1; } int local=p-segStart; int Wd2=(eq-1)/2; if(seg>=Wd2) return 100.0-((double)Wd2-(double)local); return 100.0-(double)local; } if(RELADDR){ int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;} if(eq<0) return (double)p; if(p<eq){ int end=p; while(end<eq && ids[end]!=1) end++; if(ids[p]==1) return -0.5; return (double)(p-end); } if(p==eq) return 0.5; if(ids[p]==0){ int e2=p+1; while(e2<S && ids[e2]!=0) e2++; return 100.0-(e2-p); } int segEnd=p; while(segEnd<S && ids[segEnd]!=0) segEnd++; return 100.0-(segEnd-1-p); }
+static int POSABACUS=0; static int AB_DRAW=0; static _Thread_local int CUR_OFFSET=0; static _Thread_local uint32_t AB_RNG_T=0;
+static int abDrawOffset(){ if(!AB_RNG_T) AB_RNG_T=987654321u+(uint32_t)(uintptr_t)&AB_RNG_T; AB_RNG_T=AB_RNG_T*1664525u+1013904223u; return (int)((AB_RNG_T>>16)%17u); }
+static double posSig(int p,const int*ids,int S){ if(POSABACUS){ int eq=-1,pl=-1,nl=-1; for(int i=0;i<S;i++){ if(ids[i]==12&&eq<0)eq=i; if(ids[i]==1&&pl<0)pl=i; if(ids[i]==0&&eq>=0&&i>eq&&nl<0)nl=i; } double off=(double)CUR_OFFSET; if(ids[p]==1) return -2.0; if(ids[p]==12) return -3.0; if(ids[p]==0) return -4.0; if(eq<0) return off+(double)p; if(pl>=0&&p<pl) return off+(double)((pl-1)-p); if(p<eq) return off+(double)((eq-1)-p); if(p>eq){ if(nl<0||p<nl){ int gs=TEACH?3:2; return off+(double)((p-eq-1)/gs); } int local=p-nl-1; int ansLen=S-nl-1; if(ansLen<1)ansLen=1; return off+(double)((ansLen-1)-local); } return off+(double)p; } if(RELADDRGS){ int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;} if(eq<0) return (double)p; if(p<eq){ int end=p; while(end<eq && ids[end]!=1) end++; if(ids[p]==1) return -0.5; return (double)(p-end); } if(p==eq) return 0.5; if(ids[p]==0) return 100.5; int seg=0,segStart=eq+1; for(int i=eq+1;i<p;i++) if(ids[i]==0){ seg++; segStart=i+1; } int local=p-segStart; int Wd2=(eq-1)/2; if(seg>=Wd2) return 100.0-((double)Wd2-(double)local); return 100.0-(double)local; } if(RELADDR){ int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;} if(eq<0) return (double)p; if(p<eq){ int end=p; while(end<eq && ids[end]!=1) end++; if(ids[p]==1) return -0.5; return (double)(p-end); } if(p==eq) return 0.5; if(ids[p]==0){ int e2=p+1; while(e2<S && ids[e2]!=0) e2++; return 100.0-(e2-p); } int segEnd=p; while(segEnd<S && ids[segEnd]!=0) segEnd++; return 100.0-(segEnd-1-p); }
   if(POSCOUP){
     int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;}
     if(eq<0) return (double)p;
@@ -259,7 +261,7 @@ static _Thread_local double TRIGC_ALPHA[16];
 static _Thread_local double TRIGC_THETA[16];
 static _Thread_local int TRIGC_RA,TRIGC_PC,TRIGC_R2;
 static _Thread_local double TRIGC_CL,TRIGC_FL;
-static int trigCacheGet(const int*ids,int S,double*tca,double*tsa){
+static int trigCacheGet(const int*ids,int S,double*tca,double*tsa){ if(POSABACUS) return 0;
   if(S<=0||S>512||TRIGC_S!=S) return 0;
   if(TRIGC_RA!=RELADDR||TRIGC_PC!=POSCOUP||TRIGC_R2!=RELADDRGS) return 0;
   if(TRIGC_CL!=POSEFF_CLAMP||TRIGC_FL!=POSEFF_FLOOR) return 0;
@@ -713,7 +715,7 @@ static void forwardDeliverG(const double*W,const int*ids,int S,double*logitsOut)
   }
   free(x0); free(tca); free(tsa);
 }
-static int greedyExactG(const double*W,const Item*it){
+static int greedyExactG(const double*W,const Item*it){ CUR_OFFSET=0;
   int ids[512]; int S=0;
   for(int i=0;it->prompt[i];i++) ids[S++]=tok_of_char(it->prompt[i]);
   int tl=strlen(it->target);
@@ -728,7 +730,7 @@ static int greedyExactG(const double*W,const Item*it){
   free(lg); return 1;
 }
 static int exactOnSetG(const double*W,Item*set,int n){ int c=0; for(int i=0;i<n;i++) if(greedyExactG(W,&set[i])) c++; return c; }
-static int greedyExactGAns(const double*W,const Item*it){ // doc241 B6 loop variant of greedyExactAns
+static int greedyExactGAns(const double*W,const Item*it){ CUR_OFFSET=0; // doc241 B6 loop variant of greedyExactAns
   int ids[512]; int S=0; char gen[512];
   for(int i=0;it->prompt[i];i++) ids[S++]=tok_of_char(it->prompt[i]);
   int tl=strlen(it->target);
@@ -1344,9 +1346,9 @@ static void itemToIds(const Item*it,int*ids,int*lossPos,int*lossTok,int*outS,int
   for(int i=0;i<pl;i++) ids[i]=tok_of_char(it->prompt[i]);
   for(int i=0;i<tl-1;i++) ids[pl+i]=tok_of_char(it->target[i]);
   *outS=pl+tl-1; *outPLen=pl; *outNPos=tl;
-  for(int s=0;s<tl;s++){ lossPos[s]=pl-1+s; lossTok[s]=tok_of_char(it->target[s]); }
+  for(int s=0;s<tl;s++){ lossPos[s]=pl-1+s; lossTok[s]=tok_of_char(it->target[s]); } if(POSABACUS){ CUR_OFFSET=AB_DRAW?abDrawOffset():0; }
 }
-static int greedyExact(const double*W,const Item*it){
+static int greedyExact(const double*W,const Item*it){ CUR_OFFSET=0;
   int ids[512]; int S=0;
   for(int i=0;it->prompt[i];i++) ids[S++]=tok_of_char(it->prompt[i]);
   int tl=strlen(it->target);
@@ -2019,7 +2021,7 @@ static void cpActDump(const double*W,int argc,char**argv){ if(hasArg(argc,argv,"
 static int eval_main(int argc,char**argv){
   const char*binPath = argc>1?argv[1]:"";
   LOOPK=atoi(getArg(argc,argv,"--loop","1")); { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; if(hasArg(argc,argv,"--reladdr")) RELADDR=1; if(hasArg(argc,argv,"--reladdrk")) RELADDRK=1; if(hasArg(argc,argv,"--reladdrgs")) RELADDRGS=1; if(hasArg(argc,argv,"--randsig")) RPSIG=1; if(hasArg(argc,argv,"--stochk")) STOCHK=1; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; if(EMITLP) LP_TF_ONLY=1; } // doc424 iter2 eval-path parse (eval_main)
-  LOOPA_CUR=1.0; POSCOUP = !strcmp(getArg(argc,argv,"--pos","stag"),"coup");
+  LOOPA_CUR=1.0; POSCOUP = !strcmp(getArg(argc,argv,"--pos","stag"),"coup"); POSABACUS=hasArg(argc,argv,"--posabacus")?1:0;
   int posIsId = !strcmp(getArg(argc,argv,"--pos","stag"),"id"); // doc233: eval honors --pos id (ALPHA 0 => eff=p); stag/coup unchanged (ALPHA 1)
   for(int j=0;j<16;j++) ALPHA[j]=posIsId?0.0:1.0;
   const char*arm=getArg(argc,argv,"--arm","T1");
@@ -2127,7 +2129,7 @@ static void auditDumpItems(const double*W,Item*set,int n){
 static int audit_main(int argc,char**argv){
   const char*binPath = argc>1?argv[1]:"";
   LOOPK=atoi(getArg(argc,argv,"--loop","1")); if(LOOPK>4)LOOPK=4; if(LOOPK<1)LOOPK=1;
-  LOOPA_CUR=1.0; POSCOUP = !strcmp(getArg(argc,argv,"--pos","stag"),"coup");
+  LOOPA_CUR=1.0; POSCOUP = !strcmp(getArg(argc,argv,"--pos","stag"),"coup"); POSABACUS=hasArg(argc,argv,"--posabacus")?1:0;
   int posIsId = !strcmp(getArg(argc,argv,"--pos","stag"),"id");
   for(int j=0;j<16;j++) ALPHA[j]=posIsId?0.0:1.0;
   const char*arm=getArg(argc,argv,"--arm","T1");
@@ -2183,7 +2185,7 @@ static int audit_main(int argc,char**argv){
 static int ablate_main(int argc,char**argv){ // doc255 causal unit ablation: zero down-column per unit, fresh60 delta map
   const char*binPath = argc>1?argv[1]:"";
   LOOPK=atoi(getArg(argc,argv,"--loop","1")); if(LOOPK>4)LOOPK=4; if(LOOPK<1)LOOPK=1;
-  LOOPA_CUR=1.0; POSCOUP = !strcmp(getArg(argc,argv,"--pos","stag"),"coup");
+  LOOPA_CUR=1.0; POSCOUP = !strcmp(getArg(argc,argv,"--pos","stag"),"coup"); POSABACUS=hasArg(argc,argv,"--posabacus")?1:0;
   int posIsId = !strcmp(getArg(argc,argv,"--pos","stag"),"id");
   for(int j=0;j<16;j++) ALPHA[j]=posIsId?0.0:1.0;
   const char*arm=getArg(argc,argv,"--arm","T1");
@@ -2225,7 +2227,7 @@ static int train_main(int argc,char**argv){
   if(!(WDIGIT>0)){ printf("bad --wdigit\n"); return 1; }
   OPW=atoi(getArg(argc,argv,"--opwidth","2")); if(OPW<1||OPW>5){ printf("bad --opwidth\n"); return 1; } // doc312
   printf("arms=%s wdigit=%g evalArm=%s\n", armsCsv[0]?armsCsv:"(single)", WDIGIT, arm); fflush(stdout);
-  const char*pos=getArg(argc,argv,"--pos","stag"); POSCOUP = !strcmp(pos,"coup");
+  const char*pos=getArg(argc,argv,"--pos","stag"); POSCOUP = !strcmp(pos,"coup"); POSABACUS=hasArg(argc,argv,"--posabacus")?1:0;
   const char*opt=getArg(argc,argv,"--opt","normon");
   FILTMODE = !strcmp(opt,"filt");
   FILTSIGDIV=atof(getArg(argc,argv,"--filtscale","1"));
@@ -2315,7 +2317,8 @@ static int train_main(int argc,char**argv){
     if(IMTPBETA>0||CARRYBETA>0||AUXRAND>0) memset(g2Acc,0,(size_t)NPARAM2*sizeof(double));
     double batchLoss=0;
     double _tfb=nowSec();
-    for(int b=0;b<bs;b++) drawAllT(&rng, nArms?armsList[b%nArms]:arm, &batchItems[b]);
+    AB_DRAW=POSABACUS?1:0;
+  for(int b=0;b<bs;b++) drawAllT(&rng, nArms?armsList[b%nArms]:arm, &batchItems[b]);
 #pragma omp parallel for schedule(dynamic,1)
     for(int b=0;b<bs;b++){
       int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&batchItems[b],ids,lp,lt,&S,&pl,&np);

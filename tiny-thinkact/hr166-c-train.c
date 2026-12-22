@@ -27,6 +27,7 @@ static const char *NAMES[17] = {"tok.weight","ln_f.w","head.weight",
   "blk.0.ln1.w","blk.0.attn.qkv_w","blk.0.attn.out_w","blk.0.ln2.w","blk.0.mlp.gate_w","blk.0.mlp.up_w","blk.0.mlp.down_w",
   "blk.1.ln1.w","blk.1.attn.qkv_w","blk.1.attn.out_w","blk.1.ln2.w","blk.1.mlp.gate_w","blk.1.mlp.up_w","blk.1.mlp.down_w"};
 static int NPARAM=0;
+static int HEADONLY=0;
 static void init_spec(void){
   SPEC[0]=(Spec){"tok.weight",13,64}; SPEC[1]=(Spec){"ln_f.w",64,1}; SPEC[2]=(Spec){"head.weight",13,64};
   for(int l=0;l<2;l++){
@@ -2280,7 +2281,7 @@ static int train_main(int argc,char**argv){
   double *W=dalloc(NPARAM);
   if(strcmp(init,"warm")==0){ if(loadWarm(warmPath,W)!=0){ printf("warm load FAIL %s\n",warmPath); return 1; } }
   else freshInit(W,(uint32_t)seed);
-  if(WARMSCALE!=1.0){ for(int i=0;i<NPARAM;i++) W[i]*=WARMSCALE; } // doc279 warmscale (default 1.0: untouched, bit-exact)
+  if(WARMSCALE!=1.0){ for(int i=0;i<NPARAM;i++) W[i]*=WARMSCALE; } HEADONLY=hasArg(argc,argv,"--headonly")?1:0; // doc279 warmscale (default 1.0: untouched, bit-exact)
   if(CLIPMULT>0){ int nR=0; for(int mi=0;mi<NMATS;mi++) nR+=MATS[mi].rows; double *rn=malloc(sizeof(double)*(size_t)nR); int ri=0; for(int mi=0;mi<NMATS;mi++){ Mat*mt=&MATS[mi]; for(int i=0;i<mt->rows;i++){ double s=0; double*row=W+mt->off+(size_t)i*mt->cols; for(int j=0;j<mt->cols;j++) s+=row[j]*row[j]; rn[ri++]=sqrt(s); } } for(int a=0;a<nR;a++) for(int b2=a+1;b2<nR;b2++) if(rn[b2]<rn[a]){ double tv=rn[a]; rn[a]=rn[b2]; rn[b2]=tv; } double med=rn[nR/2]; CLIPTHR=CLIPMULT*med; printf("cliprow mult=%g medianInitRowNorm=%.6f thr=%.6f rows=%d\n",CLIPMULT,med,CLIPTHR,nR); fflush(stdout); free(rn); } // doc368
   if(IMTPBETA>0||CARRYBETA>0||AUXRAND>0){ W2G=dalloc(NPARAM2); Rng r2={777}; for(int i=0;i<NPARAM2;i++) W2G[i]=rng_next(&r2)*0.04-0.02; PROC_BYTES187+=NPARAM2*8; }
   if(TEACHMODE){ WtG=dalloc(NPARAM); PROC_BYTES187+=(long long)NPARAM*8;
@@ -2334,7 +2335,7 @@ static int train_main(int argc,char**argv){
     PROF_FB+=nowSec()-_tfb;
     if(step==1){ firstLoss=batchLoss; haveFirst=1; }
     if(GRADLOG && step%100==0 && nGrad<64){ double gs=0; for(int i=0;i<NPARAM;i++) gs+=gAcc[i]*gAcc[i]; gradTrace[nGrad++]=sqrt(gs); } // doc252 pre-clip norm
-    clipGrad(gAcc);
+    clipGrad(gAcc); if(HEADONLY){ int ho=OFFV[2]; int hl=LENV[2]; for(int i=0;i<NPARAM;i++){ if(i<ho||i>=ho+hl) gAcc[i]=0; } }
     double _to=nowSec();
     if(strcmp(opt,"normon")==0||strcmp(opt,"filt")==0) normonStep(gAcc,step,lr,W);
     else if(strcmp(opt,"lion")==0) lionAll(gAcc,step,lr,W);

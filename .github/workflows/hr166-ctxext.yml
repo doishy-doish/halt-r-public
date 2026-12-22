@@ -1,0 +1,47 @@
+name: HR166 ctxext V1 ctxfn6 (doc525, seeds 9687-9690)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+permissions:
+  contents: write
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: ctxF6_9687, seed: 9687, ctxprob: 1.0}
+          - {name: ctxF6_9688, seed: 9688, ctxprob: 1.0}
+          - {name: ctxF6_9689, seed: 9689, ctxprob: 1.0}
+          - {name: ctxF6_9690, seed: 9690, ctxprob: 1.0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train ctx substrate + fewshot sweep (doc522)
+        run: |
+          ./hr166c train --arm T5 --pos stag --opt normon --lr 0.003 --init cold --warmscale 0.25 --steps 10000 --homsteps 600 --teach ema --ema 0.999 --talpha 0.3 --ttemp 2 --seed ${{ matrix.seed }} --gradlog --holdcarry 3 --teachtape --ctxprob ${{ matrix.ctxprob }} --ctxfn 6 --bin-out ${{ matrix.name }}.bin --out ${{ matrix.name }}-train.json
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --evalcarry --teachtape > ${{ matrix.name }}-base.json || echo FAIL-base
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --teachtape --fewshot 1 > ${{ matrix.name }}-fs1.json || echo FAIL-fs1
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --teachtape --fewshot 3 > ${{ matrix.name }}-fs3.json || echo FAIL-fs3
+          ./hr166c eval ${{ matrix.name }}.bin --loop 1 --arm T5 --pos stag --teachtape --fewshot 6 > ${{ matrix.name }}-fs6.json || echo FAIL-fs6
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-ctxext-${{ inputs.tag }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}-base.json
+            ${{ matrix.name }}-fs1.json
+            ${{ matrix.name }}-fs3.json
+            ${{ matrix.name }}-fs6.json
+            ${{ matrix.name }}-train.json
+          if-no-files-found: warn

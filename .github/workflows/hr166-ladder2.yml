@@ -1,0 +1,69 @@
+name: "HR166 test ladder2 doc605 enriched eval (triples+emitlp+carryW7)"
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "v1"
+        required: true
+      arm:
+        default: "T5"
+        required: true
+      pos:
+        default: "stag"
+        required: true
+      extra:
+        default: ""
+        required: false
+      opt:
+        default: "normon"
+        required: true
+      teachline:
+        default: ""
+        required: false
+      teachtape:
+        default: ""
+        required: false
+      warmscale:
+        default: "1.0"
+        required: true
+      holdcarry:
+        default: "0"
+        required: true
+      steps:
+        default: "10000"
+        required: true
+      loopk:
+        default: "1"
+        required: true
+      seed:
+        default: "9711"
+        required: true
+permissions:
+  contents: write
+jobs:
+  ladder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: Stage + compile
+        run: |
+          cp tiny-thinkact/hr166-c-train.c hr166-c-train.c
+          cp tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: Train honest diet + enriched eval (doc605: triples, emitlp, carry buckets W4-W7 on trainer>=hybrid5)
+        run: |
+          ./hr166c train --arm ${{ inputs.arm }} --pos ${{ inputs.pos }} ${{ inputs.extra }} --loop ${{ inputs.loopk }} --opt ${{ inputs.opt }} --lr 0.003 --init cold --warmscale ${{ inputs.warmscale }} --steps ${{ inputs.steps }} --homsteps 600 ${{ inputs.teachline }} --seed ${{ inputs.seed }} --dataseed -1 --wd 0 --gradlog --holdcarry ${{ inputs.holdcarry }} ${{ inputs.teachtape }} --w6 --enrich6 0 --crossmode 0 --bin-out ign.bin --out ign-train.json
+          ./hr166c eval ign.bin --loop ${{ inputs.loopk }} --arm ${{ inputs.arm }} --pos ${{ inputs.pos }} ${{ inputs.extra }} ${{ inputs.teachtape }} --evalcarry --emit-target-logprob --triples --triples-out ign-triples.jsonl > ign-base.json || echo FAIL-base
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-ladder-${{ inputs.tag }}-ign
+          path: |
+            ign-base.json
+            ign-train.json
+            ign-triples.jsonl
+            ign.bin
+          if-no-files-found: warn

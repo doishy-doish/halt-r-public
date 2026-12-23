@@ -67,6 +67,8 @@ static int GRADLOG=0; // doc252: --gradlog pre-clip grad-norm receipt trace (def
 static int LOCDUMP=0; static int EMITLP=0; static int LP_TF_ONLY=0; static double POSEFF_CLAMP=-1; static double POSEFF_FLOOR=0; static double ATTNTEMP=1.0; static int TEACH=0; static double BLK1BIAS=0; static double LP_SUM=0; static long LP_CNT=0; // doc424 locbuild: --locdump/--emit-target-logprob (default off bit-exact)
 static double REDOTAU=0.0; static int REDOEVERY=0; static int redoEvents=0; static int redoRecycled=0; // doc252 ReDo (--redo tau --redoevery N)
 static double redoAcc[2][170];
+static int HYBRID=0; static double AUXCURSOR=0; static double *GBUF=NULL,*GGRAD=NULL; static _Thread_local double *TLG=NULL; static inline double hybSigmoid(double x){ return x>=0?1.0/(1.0+exp(-x)):exp(x)/(1.0+exp(x)); }
+static void hybridGateEnsure(void); static void hybridGateLoad(const char*path); static _Thread_local const double*TEACHLOGITS_CUR=NULL;
 static int RELADDR=0; static int RELADDRK=0; static int RELADDRGS=0; static int RPSIG=0; static int STOCHK=0; static double SIGA[512]; static int flagsOff187(){ return LOOPK==1 && MTPBETA==0 && IMTPBETA==0 && CARRYBETA==0 && AUXRAND==0 && TEACHMODE==0 && REDOEVERY==0 && RELADDR==0 && RELADDRK==0 && RELADDRGS==0 && RPSIG==0 && STOCHK==0; }
 
 static double *Wglob=NULL;
@@ -241,7 +243,7 @@ static inline void mvB(const double* restrict W,int woff,int inD,int outD,const 
 
 // ---- forward with caches ----
 typedef struct {
-  double *xIn,*r1,*xn,*qkv,*qRaw,*kRaw,*qn,*kn,*rq,*rk,*qRo,*kRo,*vA,*attn,*z,*x1,*r2,*yn,*gate,*up,*hid,*xOut;
+  double *xIn,*r1,*xn,*qkv,*qRaw,*kRaw,*qn,*kn,*rq,*rk,*qRo,*kRo,*vA,*attn,*z,*x1,*r2,*yn,*gate,*up,*hid,*xOut,*hybK,*cursor,*alphaA,*betaA,*kHat,*hybInvn,*dMpre,*dMpost;
 } LayerCache;
 typedef struct {
   int S; LayerCache lc[2];
@@ -328,6 +330,47 @@ static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){ CURIDS=i
       }
     }
     c->attn=dalloc((size_t)H*S*S); c->z=dalloc((size_t)S*E);
+      if(HYBRID){
+        if(LOOPK>1){ fprintf(stderr,"FATAL hybrid+loop unsupported\n"); exit(1); }
+        if(D>64){ fprintf(stderr,"FATAL hybrid D>64\n"); exit(1); }
+        hybridGateEnsure();
+        c->hybK=dalloc((size_t)S*D); c->cursor=dalloc((size_t)S); c->alphaA=dalloc((size_t)S); c->betaA=dalloc((size_t)S); c->kHat=dalloc((size_t)S*D); c->hybInvn=dalloc((size_t)S); c->dMpre=dalloc((size_t)S*D*D); c->dMpost=dalloc((size_t)S*D*D);
+        double INVh=1.0/sqrt((double)D)/ATTNTEMP;
+        for(int p=0;p<S;p++) for(int jj=0;jj<D/2;jj++){
+          double ca=cos(p*THETA[jj]), sa=sin(p*THETA[jj]); int b=(p*H+0)*D+2*jj;
+          double e=c->kn[b], o=c->kn[b+1];
+          c->hybK[p*D+2*jj]=e*ca-o*sa; c->hybK[p*D+2*jj+1]=e*sa+o*ca;
+        }
+        double pc=0; double *hscores=dalloc((size_t)S);
+        for(int t=0;t<S;t++){
+          c->cursor[t]=pc;
+          double qr[64];
+          for(int jj=0;jj<D/2;jj++){ double ca=cos(pc*THETA[jj]), sa=sin(pc*THETA[jj]); int b=(t*H+0)*D+2*jj; double e=c->qn[b],o=c->qn[b+1]; qr[2*jj]=e*ca-o*sa; qr[2*jj+1]=e*sa+o*ca; }
+          double mx=-1e300;
+          for(int j=0;j<=t;j++){ double s=0; for(int d=0;d<D;d++) s+=qr[d]*c->hybK[j*D+d]; s*=INVh; hscores[j]=s; if(s>mx)mx=s; }
+          double sum=0; for(int j=0;j<=t;j++){ hscores[j]=exp(hscores[j]-mx); sum+=hscores[j]; }
+          double pnx=0;
+          for(int j=0;j<=t;j++){ double a=hscores[j]/sum; c->attn[(0*S+t)*S+j]=a; pnx+=a*(double)j; int vb=(j*H+0)*D; for(int d=0;d<D;d++) c->z[t*E+0*D+d]+=a*c->vA[vb+d]; }
+          pc=pnx;
+        }
+        free(hscores);
+        double *M=dalloc((size_t)D*D); double *Mk=dalloc((size_t)D); double *dvv=dalloc((size_t)D);
+        for(int t=0;t<S;t++){
+          int kb=(t*H+1)*D;
+          double sq=0; for(int d=0;d<D;d++) sq+=c->kn[kb+d]*c->kn[kb+d];
+          double inv=1.0/sqrt(sq+1e-12); c->hybInvn[t]=inv;
+          double kk[64]; for(int d=0;d<D;d++){ kk[d]=c->kn[kb+d]*inv; c->kHat[t*D+d]=kk[d]; }
+          double ua=0,ub=0; for(int i=0;i<E;i++){ double xv=c->xn[t*E+i]; ua+=GBUF[l*128+i]*xv; ub+=GBUF[l*128+64+i]*xv; }
+          double al=hybSigmoid(ua+3.0), be=hybSigmoid(ub); c->alphaA[t]=al; c->betaA[t]=be;
+          memcpy(c->dMpre+(size_t)t*D*D, M, (size_t)D*D*sizeof(double));
+          for(int a2=0;a2<D;a2++){ double s2=0; for(int b2=0;b2<D;b2++) s2+=M[a2*D+b2]*kk[b2]; Mk[a2]=s2; dvv[a2]=c->vA[kb+a2]-al*Mk[a2]; }
+          for(int a2=0;a2<D;a2++) for(int b2=0;b2<D;b2++) M[a2*D+b2]=al*M[a2*D+b2]+be*dvv[a2]*kk[b2];
+          memcpy(c->dMpost+(size_t)t*D*D, M, (size_t)D*D*sizeof(double));
+          int qb=(t*H+1)*D;
+          for(int a2=0;a2<D;a2++){ double s2=0; for(int b2=0;b2<D;b2++) s2+=M[a2*D+b2]*c->qn[qb+b2]; c->z[t*E+1*D+a2]+=s2; }
+        }
+        free(M); free(Mk); free(dvv);
+      } else {
     double *scores=dalloc(S);
     double INV=1.0/sqrt((double)D)/ATTNTEMP; // doc424 iter2 attntemp
     for(int h=0;h<H;h++) for(int i=0;i<S;i++){
@@ -339,6 +382,7 @@ static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){ CURIDS=i
         for(int d=0;d<D;d++) c->z[i*E+h*D+d]+=a*c->vA[vb+d]; }
     }
     free(scores);
+      }
     double *attnout=dalloc((size_t)S*E);
     for(int p=0;p<S;p++) mvF(W,OFFV[base+2],E,E,c->z,p*E,attnout,p*E);
     c->x1=dalloc((size_t)S*E);
@@ -370,7 +414,7 @@ static void freeFwd(FwdCache*fc){
     if(l==0) free(c->xIn); free(c->r1); free(c->xn); free(c->qkv); free(c->qRaw); free(c->kRaw);
     free(c->qn); free(c->kn); free(c->rq); free(c->rk); free(c->qRo); free(c->kRo);
     free(c->vA); free(c->attn); free(c->z); free(c->x1); free(c->r2); free(c->yn);
-    free(c->gate); free(c->up); free(c->hid); free(c->xOut); }
+    free(c->gate); free(c->up); free(c->hid); free(c->xOut); free(c->hybK); free(c->cursor); free(c->alphaA); free(c->betaA); free(c->kHat); free(c->hybInvn); free(c->dMpre); free(c->dMpost); }
   free(fc->xnF); free(fc->rF); free(fc->logits); free(fc->tca); free(fc->tsa);
   memset(fc,0,sizeof(*fc));
 }
@@ -383,6 +427,7 @@ static double lossOnly(const double*W,const int*ids,int S,const int*lossPos,cons
     double sum=0; for(int t=0;t<V;t++) sum+=exp(fc.logits[pos*V+t]-mx);
     loss += wk*(-(fc.logits[pos*V+tok]-mx-log(sum)));
   }
+  if(AUXCURSOR>0){ int aEq=-1,aNl=-1,aWid=0,aNsup=0; for(int ii=0;ii<S;ii++){ if(ids[ii]==12&&aEq<0)aEq=ii; if(ids[ii]==0&&aEq>=0&&aNl<0)aNl=ii; } if(aNl<0)aNl=S; if(aEq>=3){ aWid=(aEq-1)/2; if(aWid>=1&&aNl>aEq)aNsup=aNl-aEq; } if(aNsup>0){ double aV=0; for(int li2=0;li2<2;li2++){ double *cur=fc.lc[li2].cursor; if(!cur)continue; for(int t=aEq;t<aNl;t++){ int cc=(t-aEq)/3; if(cc>aWid-1)cc=aWid-1; double tg=(double)(aWid-1-cc); double err=cur[t]-tg; aV+=err*err; } } loss+=AUXCURSOR*aV/(double)aNsup*sumW; } }
   freeFwd(&fc);
   return loss/sumW;
 }
@@ -391,7 +436,7 @@ static double lossOnly(const double*W,const int*ids,int S,const int*lossPos,cons
 static double lossGrad(const double*W,const int*ids,int S,const int*lossPos,const int*lossTok,int nPos,double*grad){
   FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
   double sumW=0; for(int k=0;k<nPos;k++) sumW+=posWeight(lossTok[k]);
-  double invN=1.0/sumW, loss=0;
+  double invN=1.0/sumW, loss=0; double auxTot=0;
   double *dlogits=dalloc((size_t)S*V);
   double ex[13];
   for(int k=0;k<nPos;k++){
@@ -402,7 +447,7 @@ static double lossGrad(const double*W,const int*ids,int S,const int*lossPos,cons
     for(int t=0;t<V;t++) dlogits[pos*V+t]=(ex[t]/sum)*wk;
     dlogits[pos*V+tok]-=wk;
   }
-  loss*=invN;
+  if(HYBRID&&TEACHMODE&&TEACHLOGITS_CUR){ double _sca=(1.0-TEACH_ALPHA); for(int i=0;i<S*V;i++) dlogits[i]*=_sca; double _T=TEACH_TEMP; double _numS=0; const double*_tl=TEACHLOGITS_CUR; for(int k=0;k<nPos;k++){ int pos=lossPos[k]; double wk=posWeight(lossTok[k]); double pt[13],ps[13]; double mt=-1e300,ms=-1e300; for(int t=0;t<V;t++){ if(_tl[pos*V+t]/_T>mt)mt=_tl[pos*V+t]/_T; if(fc.logits[pos*V+t]/_T>ms)ms=fc.logits[pos*V+t]/_T; } double st=0,ss=0; for(int t=0;t<V;t++){ pt[t]=exp(_tl[pos*V+t]/_T-mt); st+=pt[t]; ps[t]=exp(fc.logits[pos*V+t]/_T-ms); ss+=ps[t]; } for(int t=0;t<V;t++){ pt[t]/=st; ps[t]/=ss; } double ces=0; for(int t=0;t<V;t++) ces+=-pt[t]*(fc.logits[pos*V+t]/_T-ms-log(ss)); _numS+=wk*ces; double cf=TEACH_ALPHA*wk/sumW/_T; for(int t=0;t<V;t++) dlogits[pos*V+t]+=cf*(ps[t]-pt[t]); } loss=_sca*loss*invN+TEACH_ALPHA*(_numS/sumW); } else loss*=invN;
   double *dxnF=dalloc((size_t)S*E);
   double dl[13];
   for(int p=0;p<S;p++){ for(int t=0;t<V;t++) dl[t]=dlogits[p*V+t]; mvB(W,OFFV[2],E,V,fc.xnF,p*E,dl,grad,dxnF,p*E); }
@@ -438,7 +483,65 @@ static double lossGrad(const double*W,const int*ids,int S,const int*lossPos,cons
     free(dx1fromYn); free(dx);
     double *dz=dalloc((size_t)S*E);
     for(int p=0;p<S;p++){ for(int i=0;i<E;i++) dE_[i]=dx1[p*E+i]; mvB(W,OFFV[base+2],E,E,c->z,p*E,dE_,grad,dz,p*E); }
-    double *dqRo=dalloc((size_t)S*E), *dkRo=dalloc((size_t)S*E), *dvA=dalloc((size_t)S*E);
+    double *dqRo=NULL,*dkRo=NULL,*dvA=dalloc((size_t)S*E),*dqRaw=dalloc((size_t)S*E),*dkRaw=dalloc((size_t)S*E),*dqn=dalloc((size_t)S*E),*dkn=dalloc((size_t)S*E),*dxnGate=NULL;
+    if(!HYBRID){ dqRo=dalloc((size_t)S*E); dkRo=dalloc((size_t)S*E); }
+    if(HYBRID){
+      hybridGateEnsure();
+      if(!TLG) TLG=dalloc(256);
+      if(li==1) memset(TLG,0,256*sizeof(double));
+      dxnGate=dalloc((size_t)S*E);
+      double INVh=1.0/sqrt((double)D)/ATTNTEMP;
+      double *dkRoH=dalloc((size_t)S*D); double *dAh=dalloc((size_t)S);
+      double dpNext=0; int auxEq=-1,auxNl=-1,auxWid=0,auxNsup=0; if(AUXCURSOR>0){ for(int ii=0;ii<S;ii++){ if(ids[ii]==12&&auxEq<0)auxEq=ii; if(ids[ii]==0&&auxEq>=0&&auxNl<0)auxNl=ii; } if(auxNl<0)auxNl=S; if(auxEq>=3){ auxWid=(auxEq-1)/2; if(auxWid>=1&&auxNl>auxEq)auxNsup=auxNl-auxEq; } }
+      for(int t=S-1;t>=0;t--){
+        double pc=c->cursor[t]; int qb=(t*H+0)*D;
+        double qr[64];
+        for(int jj=0;jj<D/2;jj++){ double ca=cos(pc*THETA[jj]),sa=sin(pc*THETA[jj]); double e=c->qn[qb+2*jj],o=c->qn[qb+2*jj+1]; qr[2*jj]=e*ca-o*sa; qr[2*jj+1]=e*sa+o*ca; }
+        double dot=0;
+        for(int j=0;j<=t;j++){ double s2=0; for(int d=0;d<D;d++) s2+=dz[t*E+0*D+d]*c->vA[(j*H+0)*D+d]; s2+=dpNext*(double)j; dAh[j]=s2; dot+=c->attn[(0*S+t)*S+j]*s2; }
+        double dqrot[64]; for(int d=0;d<D;d++) dqrot[d]=0;
+        for(int j=0;j<=t;j++){ double a=c->attn[(0*S+t)*S+j]; double ds=a*(dAh[j]-dot);
+          for(int d=0;d<D;d++){ dvA[(j*H+0)*D+d]+=a*dz[t*E+0*D+d]; dqrot[d]+=INVh*ds*c->hybK[j*D+d]; dkRoH[j*D+d]+=INVh*ds*qr[d]; }
+        }
+        double dpc=0;
+        for(int jj=0;jj<D/2;jj++){ double ca=cos(pc*THETA[jj]),sa=sin(pc*THETA[jj]); double e=c->qn[qb+2*jj],o=c->qn[qb+2*jj+1];
+          dpc+=THETA[jj]*( dqrot[2*jj]*(-e*sa-o*ca) + dqrot[2*jj+1]*(e*ca-o*sa) );
+          dqn[qb+2*jj]=dqrot[2*jj]*ca+dqrot[2*jj+1]*sa; dqn[qb+2*jj+1]=-dqrot[2*jj]*sa+dqrot[2*jj+1]*ca;
+        }
+        if(AUXCURSOR>0&&auxNsup>0&&t>=auxEq&&t<auxNl){ int cc=(t-auxEq)/3; if(cc>auxWid-1)cc=auxWid-1; double tg=(double)(auxWid-1-cc); double err=pc-tg; dpc+=2.0*AUXCURSOR*err/(double)auxNsup; auxTot+=AUXCURSOR*err*err/(double)auxNsup; } dpNext=dpc;
+      }
+      for(int j=0;j<S;j++){ int kb=(j*H+0)*D; for(int jj=0;jj<D/2;jj++){ double ca=cos(j*THETA[jj]),sa=sin(j*THETA[jj]); double da=dkRoH[j*D+2*jj],db=dkRoH[j*D+2*jj+1]; dkn[kb+2*jj]=da*ca+db*sa; dkn[kb+2*jj+1]=-da*sa+db*ca; } }
+      free(dkRoH); free(dAh);
+      double *dM=dalloc((size_t)D*D); double *Gk=dalloc((size_t)D); double *ddv=dalloc((size_t)D); double *dkh=dalloc((size_t)D);
+      for(int t=S-1;t>=0;t--){
+        int kb=(t*H+1)*D; int qb=(t*H+1)*D;
+        double *Mpost=c->dMpost+(size_t)t*D*D; double *Mpre=c->dMpre+(size_t)t*D*D;
+        for(int b2=0;b2<D;b2++){ double s2=0; for(int a2=0;a2<D;a2++) s2+=Mpost[a2*D+b2]*dz[t*E+1*D+a2]; dqn[qb+b2]+=s2; }
+        for(int a2=0;a2<D;a2++) for(int b2=0;b2<D;b2++) dM[a2*D+b2]+=dz[t*E+1*D+a2]*c->qn[qb+b2];
+        double al=c->alphaA[t], be=c->betaA[t];
+        double *kk=&c->kHat[t*D];
+        for(int a2=0;a2<D;a2++){ double s2=0; for(int b2=0;b2<D;b2++) s2+=dM[a2*D+b2]*kk[b2]; Gk[a2]=s2; }
+        double Mk2[64]; double dvv2[64];
+        for(int a2=0;a2<D;a2++){ double s2=0; for(int b2=0;b2<D;b2++) s2+=Mpre[a2*D+b2]*kk[b2]; Mk2[a2]=s2; dvv2[a2]=c->vA[kb+a2]-al*s2; }
+        for(int a2=0;a2<D;a2++) ddv[a2]=be*Gk[a2];
+        double dal=0,dbe=0;
+        for(int a2=0;a2<D;a2++){ dal+=-ddv[a2]*Mk2[a2]; dbe+=Gk[a2]*dvv2[a2]; for(int b2=0;b2<D;b2++) dal+=dM[a2*D+b2]*Mpre[a2*D+b2]; }
+        double dua=dal*al*(1-al), dub=dbe*be*(1-be);
+        for(int i=0;i<E;i++){ double xv=c->xn[t*E+i]; TLG[li*128+i]+=dua*xv; TLG[li*128+64+i]+=dub*xv; dxnGate[t*E+i]+=dua*GBUF[li*128+i]+dub*GBUF[li*128+64+i]; }
+        for(int b2=0;b2<D;b2++){ double s2=0,s3=0; for(int a2=0;a2<D;a2++){ s2+=dvv2[a2]*dM[a2*D+b2]; s3+=ddv[a2]*Mpre[a2*D+b2]; } dkh[b2]=be*s2-al*s3; }
+        double invn=c->hybInvn[t];
+        double kdot=0; for(int b2=0;b2<D;b2++) kdot+=dkh[b2]*kk[b2];
+        for(int b2=0;b2<D;b2++) dkn[kb+b2]+=invn*(dkh[b2]-kk[b2]*kdot);
+        for(int a2=0;a2<D;a2++) dvA[kb+a2]+=ddv[a2];
+        for(int a2=0;a2<D;a2++) for(int b2=0;b2<D;b2++) dM[a2*D+b2]=al*dM[a2*D+b2]-al*ddv[a2]*kk[b2];
+      }
+      free(dM); free(Gk); free(ddv); free(dkh);
+      if(li==0){
+        #pragma omp critical
+        { for(int i=0;i<256;i++) GGRAD[i]+=TLG[i]; }
+        memset(TLG,0,256*sizeof(double));
+      }
+    } else {
     double *dA=dalloc(S);
     for(int h=0;h<H;h++){
       for(int i=0;i<S;i++){
@@ -455,10 +558,8 @@ static double lossGrad(const double*W,const int*ids,int S,const int*lossPos,cons
       }
     }
     free(dA);
-    double *dqRaw=dalloc((size_t)S*E), *dkRaw=dalloc((size_t)S*E);
-    // rope backward into normed-space grads, then optional qknorm backward
-    double *dqn=dalloc((size_t)S*E), *dkn=dalloc((size_t)S*E);
-    for(int p=0;p<S;p++){
+        // rope backward into normed-space grads, then optional qknorm backward
+        for(int p=0;p<S;p++){
       for(int h=0;h<H;h++) for(int j=0;j<D/2;j++){
         double ca=fc.tca[p*16+j], sa=fc.tsa[p*16+j];
         int b=(p*H+h)*D+2*j;
@@ -467,6 +568,8 @@ static double lossGrad(const double*W,const int*ids,int S,const int*lossPos,cons
         double ea=dkRo[b], eb=dkRo[b+1];
         dkn[b]=ea*ca+eb*sa; dkn[b+1]=-ea*sa+eb*ca;
       }
+    }
+    
     }
     free(dqRo); free(dkRo);
     if(QKNORM){
@@ -486,6 +589,7 @@ static double lossGrad(const double*W,const int*ids,int S,const int*lossPos,cons
     free(dqRaw); free(dkRaw); free(dvA);
     double *dxn=dalloc((size_t)S*E);
     for(int p=0;p<S;p++){ double *d=dalloc(3*E); for(int i=0;i<3*E;i++) d[i]=dqkv[p*3*E+i]; mvB(W,OFFV[base+1],E,3*E,c->xn,p*E,d,grad,dxn,p*E); free(d); }
+    if(HYBRID&&dxnGate){ for(int i=0;i<S*E;i++) dxn[i]+=dxnGate[i]; free(dxnGate); dxnGate=NULL; }
     free(dqkv);
     double *dxIn=dalloc((size_t)S*E);
     for(int i=0;i<S*E;i++) dxIn[i]=dx1[i];
@@ -496,7 +600,7 @@ static double lossGrad(const double*W,const int*ids,int S,const int*lossPos,cons
   for(int p=0;p<S;p++) for(int i=0;i<E;i++) grad[OFFV[0]+ids[p]*E+i]+=dx[p*E+i];
   free(dx);
   freeFwd(&fc);
-  return loss;
+  return loss+auxTot;
 }
 static void zeroGrad(double*g){ memset(g,0,(size_t)NPARAM*sizeof(double)); }
 
@@ -856,7 +960,7 @@ static double carryTargets(const int*ids,int S,const int*lossPos,const int*lossT
 static double lossGradGInner(const double*W,const int*ids,int S,const int*lossPos,const int*lossTok,int nPos,double*grad,double*grad2,const double*teachLogits);
 static double lossGradG(const double*W,const int*ids,int S,const int*lossPos,const int*lossTok,int nPos,double*grad,double*grad2,const double*teachLogits){ if(STOCHK){ if(!SKRNG_INIT){ SKRNG.s=33333u; SKRNG_INIT=1; } int Kd=1+(int)(rng_next(&SKRNG)*4.0); if(Kd>4)Kd=4; SKN[Kd]++; int savedK=LOOPK; LOOPK=Kd; double r=lossGradGInner(W,ids,S,lossPos,lossTok,nPos,grad,grad2,teachLogits); LOOPK=savedK; return r; } return lossGradGInner(W,ids,S,lossPos,lossTok,nPos,grad,grad2,teachLogits); }
 static double lossGradGInner(const double*W,const int*ids,int S,const int*lossPos,const int*lossTok,int nPos,double*grad,double*grad2,const double*teachLogits){
-  if(flagsOff187()) return lossGrad(W,ids,S,lossPos,lossTok,nPos,grad);
+  if(flagsOff187()||(HYBRID&&LOOPK==1&&MTPBETA==0&&IMTPBETA==0&&CARRYBETA==0&&AUXRAND==0&&!STOCHK&&REDOEVERY==0&&RELADDR==0&&RELADDRK==0&&RELADDRGS==0&&RPSIG==0)) return lossGrad(W,ids,S,lossPos,lossTok,nPos,grad);
   double *tca,*tsa; trigBuildG(ids,S,&tca,&tsa);
   double *x0=embedG(W,ids,S);
   double sumW=0; for(int k=0;k<nPos;k++) sumW+=posWeight(lossTok[k]);
@@ -1315,12 +1419,15 @@ static double clipGrad(double*g){
 }
 
 // ---- IO ----
+static void hybridGateEnsure(void){ if(GBUF) return; GBUF=dalloc(256); GGRAD=dalloc(256); for(int l=0;l<2;l++){ for(int i=0;i<64;i++){ GBUF[l*128+i]=0.05; GBUF[l*128+64+i]=0.0; } } }
+static void hybridGateLoad(const char*path){ hybridGateEnsure(); FILE*f=fopen(path,"rb"); if(!f) return; if(fseek(f,(long)NPARAM*sizeof(float),SEEK_SET)!=0){ fclose(f); return; } float *bf=malloc(256*sizeof(float)); size_t rd=fread(bf,sizeof(float),256,f); fclose(f); if(rd==256){ for(int i=0;i<256;i++) GBUF[i]=(double)bf[i]; } free(bf); }
 static int loadWarm(const char*path,double*W){
   FILE*f=fopen(path,"rb"); if(!f) return -1;
   float *buf=(float*)malloc((size_t)NPARAM*sizeof(float));
   size_t rd=fread(buf,sizeof(float),NPARAM,f); fclose(f);
   if(rd!=(size_t)NPARAM){ free(buf); return -1; }
   for(int i=0;i<NPARAM;i++) W[i]=(double)buf[i];
+  if(HYBRID) hybridGateLoad(path);
   free(buf); return 0;
 }
 static void freshInit(double*W,uint32_t seed){
@@ -1340,7 +1447,7 @@ static void freshInit(double*W,uint32_t seed){
 static void writeBinF32(const char*path,const double*W){
   float *buf=(float*)malloc((size_t)NPARAM*sizeof(float));
   for(int i=0;i<NPARAM;i++) buf[i]=(float)W[i];
-  FILE*f=fopen(path,"wb"); if(f){ fwrite(buf,sizeof(float),NPARAM,f); fclose(f);} free(buf);
+  FILE*f=fopen(path,"wb"); if(f){ fwrite(buf,sizeof(float),NPARAM,f); if(HYBRID&&GBUF){ float *gf=malloc(256*sizeof(float)); for(int i=0;i<256;i++) gf[i]=(float)GBUF[i]; fwrite(gf,sizeof(float),256,f); free(gf); } fclose(f);} free(buf);
 }
 // item -> ids/lossPos arrays
 static void itemToIds(const Item*it,int*ids,int*lossPos,int*lossTok,int*outS,int*outPLen,int*outNPos){
@@ -2079,7 +2186,7 @@ static void cpActDump(const double*W,int argc,char**argv){ if(hasArg(argc,argv,"
 }
 static int eval_main(int argc,char**argv){
   const char*binPath = argc>1?argv[1]:"";
-  LOOPK=atoi(getArg(argc,argv,"--loop","1")); { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; if(hasArg(argc,argv,"--reladdr")) RELADDR=1; if(hasArg(argc,argv,"--reladdrk")) RELADDRK=1; if(hasArg(argc,argv,"--reladdrgs")) RELADDRGS=1; if(hasArg(argc,argv,"--randsig")) RPSIG=1; if(hasArg(argc,argv,"--stochk")) STOCHK=1; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; if(EMITLP) LP_TF_ONLY=1; } // doc424 iter2 eval-path parse (eval_main)
+  LOOPK=atoi(getArg(argc,argv,"--loop","1")); { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; if(hasArg(argc,argv,"--hybrid")) HYBRID=1; { AUXCURSOR=atof(getArg(argc,argv,"--auxcursor","0")); if(AUXCURSOR>0&&!HYBRID){ fprintf(stderr,"FATAL auxcursor needs hybrid\n"); exit(1); } } if(hasArg(argc,argv,"--reladdr")) RELADDR=1; if(hasArg(argc,argv,"--reladdrk")) RELADDRK=1; if(hasArg(argc,argv,"--reladdrgs")) RELADDRGS=1; if(hasArg(argc,argv,"--randsig")) RPSIG=1; if(hasArg(argc,argv,"--stochk")) STOCHK=1; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; if(EMITLP) LP_TF_ONLY=1; } // doc424 iter2 eval-path parse (eval_main)
   LOOPA_CUR=1.0; POSCOUP = !strcmp(getArg(argc,argv,"--pos","stag"),"coup"); POSABACUS=hasArg(argc,argv,"--posabacus")?1:0; EXACTSYM=hasArg(argc,argv,"--exactsym")?1:0; { const char*pp=getArg(argc,argv,"--patch",""); if(pp[0]){ if(sscanf(pp,"%d:%d:%d",&PATCH_LAYER,&PATCH_HEAD,&PATCH_TOK)!=3){ printf("bad --patch L:H:T\n"); exit(1); } PATCH_ON=1; } }
   int posIsId = !strcmp(getArg(argc,argv,"--pos","stag"),"id"); // doc233: eval honors --pos id (ALPHA 0 => eff=p); stag/coup unchanged (ALPHA 1)
   for(int j=0;j<16;j++) ALPHA[j]=posIsId?0.0:1.0;
@@ -2302,7 +2409,7 @@ static int train_main(int argc,char**argv){
   if(!(CARRYBOOST>=0 && CARRYBOOST<=1)){ printf("bad --carryboost\n"); return 1; }
   CARRYBETA=atof(getArg(argc,argv,"--carrybeta","0")); AUXRAND=atof(getArg(argc,argv,"--auxrand","0")); if(!(AUXRAND>=0)){ printf("bad --auxrand\n"); return 1; } if(AUXRAND>0 && CARRYBETA>0){ printf("carrybeta+auxrand exclusive v1\n"); return 1; }
   if(!(CARRYBETA>=0)){ printf("bad --carrybeta\n"); return 1; }
-  GRADLOG=hasArg(argc,argv,"--gradlog")?1:0; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; if(hasArg(argc,argv,"--reladdr")) RELADDR=1; if(hasArg(argc,argv,"--reladdrk")) RELADDRK=1; if(hasArg(argc,argv,"--reladdrgs")) RELADDRGS=1; if(hasArg(argc,argv,"--randsig")) RPSIG=1; if(hasArg(argc,argv,"--stochk")) STOCHK=1; } // doc424 iter2
+  GRADLOG=hasArg(argc,argv,"--gradlog")?1:0; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; if(hasArg(argc,argv,"--hybrid")) HYBRID=1; { AUXCURSOR=atof(getArg(argc,argv,"--auxcursor","0")); if(AUXCURSOR>0&&!HYBRID){ fprintf(stderr,"FATAL auxcursor needs hybrid\n"); exit(1); } } if(hasArg(argc,argv,"--reladdr")) RELADDR=1; if(hasArg(argc,argv,"--reladdrk")) RELADDRK=1; if(hasArg(argc,argv,"--reladdrgs")) RELADDRGS=1; if(hasArg(argc,argv,"--randsig")) RPSIG=1; if(hasArg(argc,argv,"--stochk")) STOCHK=1; } // doc424 iter2
   REDOTAU=atof(getArg(argc,argv,"--redo","0"));
   if(!(REDOTAU>=0 && REDOTAU<1)){ printf("bad --redo tau\n"); return 1; }
   REDOEVERY=atoi(getArg(argc,argv,"--redoevery","0"));
@@ -2373,6 +2480,7 @@ static int train_main(int argc,char**argv){
     LOOPA_CUR = LOOP_HOM>0 ? ((double)step/(double)LOOP_HOM<1.0?(double)step/(double)LOOP_HOM:1.0) : 1.0;
     if(TEACHMODE==3 && step==SNAP_STEP) memcpy(WtG,W,(size_t)NPARAM*sizeof(double));
     zeroGrad(gAcc);
+    if(HYBRID){ hybridGateEnsure(); memset(GGRAD,0,256*sizeof(double)); }
     if(IMTPBETA>0||CARRYBETA>0||AUXRAND>0) memset(g2Acc,0,(size_t)NPARAM2*sizeof(double));
     double batchLoss=0;
     double _tfb=nowSec();
@@ -2390,7 +2498,7 @@ static int train_main(int argc,char**argv){
         FwdCache fct; memset(&fct,0,sizeof(fct)); forwardAll(WtG,ids,S,&fct);
         teachBuf=dalloc((size_t)S*V); memcpy(teachBuf,fct.logits,(size_t)S*V*sizeof(double)); freeFwd(&fct);
       }
-      losses[b]=lossGradG(W,ids,S,lp,lt,np,gi_b, (IMTPBETA>0||CARRYBETA>0||AUXRAND>0)?(g2All+(size_t)b*NPARAM2):NULL, teachBuf);
+      { TEACHLOGITS_CUR=teachBuf; losses[b]=lossGradG(W,ids,S,lp,lt,np,gi_b, (IMTPBETA>0||CARRYBETA>0||AUXRAND>0)?(g2All+(size_t)b*NPARAM2):NULL, teachBuf); TEACHLOGITS_CUR=NULL; }
       free(teachBuf);
     }
     for(int b=0;b<bs;b++){ batchLoss+=losses[b]/bs; double *gi_b=gAll+(size_t)b*NPARAM; for(int i=0;i<NPARAM;i++) gAcc[i]+=gi_b[i]/bs; }
@@ -2403,6 +2511,7 @@ static int train_main(int argc,char**argv){
     if(strcmp(opt,"normon")==0||strcmp(opt,"filt")==0) normonStep(gAcc,step,lr,W);
     else if(strcmp(opt,"lion")==0) lionAll(gAcc,step,lr,W);
     else adamAll(gAcc,step,lr,W);
+    if(HYBRID&&GBUF&&GGRAD){ for(int i=0;i<256;i++){ GBUF[i]-=lr*GGRAD[i]; if(GBUF[i]>8.0)GBUF[i]=8.0; else if(GBUF[i]<-8.0)GBUF[i]=-8.0; } }
     PROF_OPT+=nowSec()-_to;
     clipRows(W); // doc368 cliprow row-norm clip (no-op when CLIPTHR<=0)
     if(TEACHMODE==1 && step>TEACH_HOLD){ for(int i=0;i<NPARAM;i++) WtG[i]=EMA_DECAY*WtG[i]+(1.0-EMA_DECAY)*W[i]; }
@@ -2491,6 +2600,23 @@ static int train_main(int argc,char**argv){
   return 0;
 }
 
+static int hybrid_check(void){
+  HYBRID=1; AUXCURSOR=1.0; hybridGateEnsure();
+  double *W=dalloc(NPARAM); double *G=dalloc(NPARAM);
+  freshInit(W,4242);
+  static const int ids0[13]={5,4,4,3,1,6,3,6,10,12,9,5,8};
+  static const int lp0[4]={9,10,11,12}; static const int lt0[4]={9,5,8,11};
+  zeroGrad(G); memset(GGRAD,0,256*sizeof(double));
+  double loss=lossGrad(W,ids0,13,lp0,lt0,4,G);
+  double maxrel=0; int worst=-1; double worstA=0,worstN=0;
+  double eps=1e-6;
+  for(int i=0;i<256;i++){ double o=GBUF[i]; GBUF[i]=o+eps; double lp_=lossOnly(W,ids0,13,lp0,lt0,4); GBUF[i]=o-eps; double lm_=lossOnly(W,ids0,13,lp0,lt0,4); GBUF[i]=o; double num=(lp_-lm_)/(2*eps); double ana=GGRAD[i]; double rel=fabs(num-ana)/(fabs(num)+fabs(ana)+1e-12); if(rel>maxrel){maxrel=rel;worst=i;worstA=ana;worstN=num;} }
+  printf("HYBRIDCHECK gates loss=%.10g maxrel=%.3g worst=%d ana=%.6g num=%.6g\n",loss,maxrel,worst,worstA,worstN);
+  int nW=0;
+  for(int i=0;i<NPARAM;i+=613){ double o=W[i]; W[i]=o+eps; double lp_=lossOnly(W,ids0,13,lp0,lt0,4); W[i]=o-eps; double lm_=lossOnly(W,ids0,13,lp0,lt0,4); W[i]=o; double num=(lp_-lm_)/(2*eps); double ana=G[i]; double rel=fabs(num-ana)/(fabs(num)+fabs(ana)+1e-12); if(rel>maxrel){maxrel=rel;worst=100000+i;worstA=ana;worstN=num;} nW++; }
+  printf("HYBRIDCHECK all nW=%d maxrel=%.3g worst=%d ana=%.6g num=%.6g %s\n",nW,maxrel,worst,worstA,worstN,maxrel<1e-4?"PASS":"FAIL");
+  return maxrel<1e-4?0:1;
+}
 int main(int argc,char**argv){
   init_spec();
   for(int r=0;r<16;r++) ALPHA_RANK[ALPHA_ORDER[r]]=r;
@@ -2506,6 +2632,7 @@ int main(int argc,char**argv){
   if(strcmp(mode,"test-accum")==0) return test_accum(argc>2?argv[2]:"hr166-warm-mega9201.bin");
   if(strcmp(mode,"test-polar")==0) return test_polar(argc>2?argv[2]:"hr166-polar-fixture.bin");
   if(strcmp(mode,"test-streams")==0) return test_streams();
+  if(strcmp(mode,"hybridcheck")==0) return hybrid_check();
   if(strcmp(mode,"test-gradcheck")==0) return test_gradcheck(argc>2?argv[2]:"hr166-warm-mega9201.bin");
   if(strcmp(mode,"test-optstep")==0) return test_optstep(argc>2?argv[2]:"hr166-warm-mega9201.bin");
   if(strcmp(mode,"train")==0) return train_main(argc-1,argv+1);

@@ -20,6 +20,9 @@ on:
       extra:
         default: "--posabacus --exactsym"
         required: false
+      pos:
+        default: "sig"
+        required: true
 permissions:
   contents: read
 jobs:
@@ -43,7 +46,7 @@ jobs:
           cp dl/ign.bin probe.bin && ls -l probe.bin
       - name: Eval probe (optional --patch L:H:T via patch input, triples always)
         run: |
-          ./hr166c eval probe.bin --loop 1 --arm T5 --pos sig ${{ inputs.extra }} ${{ inputs.patch }} ${{ inputs.attnq }} --evalcarry --teachtape --triples --triples-out probe-triples.jsonl > probe-base.json || echo FAIL-probe
+          ./hr166c eval probe.bin --loop 1 --arm T5 --pos ${{ inputs.pos }} ${{ inputs.extra }} ${{ inputs.patch }} ${{ inputs.attnq }} --evalcarry --teachtape --triples --triples-out probe-triples.jsonl > probe-base.json || echo FAIL-probe
       - uses: actions/upload-artifact@v4
         if: always()
         with:

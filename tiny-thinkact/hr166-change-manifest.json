@@ -2803,6 +2803,21 @@
    "reversal": "PUT hybrid34 (2ef07a93) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid34 stays",
    "newSha256": "a32878f9973af77b9b31b62a7f2876a8e05198a548e87742a3e7739b57f2d900",
    "status": "gate-PASS-succab-v132hyb35"
+  },
+  {
+   "id": "doc709-hybrid36-droprank3",
+   "date": "2026-12-24",
+   "summary": "hybrid36 = hybrid35 (a32878f9) + --droprank3/--dropscale3 triple-rank drops in droptk; eval-only, flag-off bit-exact",
+   "claimed": "ranks2 set gains droprank3 when >=0 and distinct from droprank/droprank2; per-rank scale sc picks dscale3 for kk==droprank3 (defaults preserve hybrid35). New --droprank3/--dropscale3 args in mlpPatchRun.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid35 prepool (v133hyb36)",
+    "triple t1/t2 runs f14+h12 (doc710 loop78 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab v133hyb36 halt 51604006862/duck 51604011737 PASSx2; probe5 halt-only t1/t2 runs (doc709)",
+   "reversal": "PUT hybrid35 (a32878f9) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid35 stays",
+   "newSha256": "065435b28af3c58bfbe263cf1affa885beedb5ea41c6e153e8144e74d7b9222d",
+   "status": "gate-PASS-succab-v133hyb36"
   }
  ]
 }

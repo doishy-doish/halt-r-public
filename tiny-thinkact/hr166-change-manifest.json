@@ -2608,6 +2608,21 @@
    "reversal": "PUT hybrid21 (d81b28f3) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid21 stays",
    "newSha256": "e27f2ae73f5754068353d6d9695532bc878f2794fbc92f43dcc36f190394393a",
    "status": "gate-PASS-succab-v119hyb22"
+  },
+  {
+   "id": "doc661-hybrid23-patchbeta",
+   "date": "2026-12-24",
+   "summary": "hybrid23 = hybrid22 (e27f2ae7) + PATCHBETA (--patchbeta): xn2 row = beta*x1 + mlpout_donor at transplanted col6 row in forwardAll l==1; eval-only, beta=1.0 default bit-exact",
+   "claimed": "PATCHBETA global default 1.0; xn2 loop scales x1 by PATCHBETA only at PATCHMLP_SP row when PATCHMLP_ON. mlpPatchRun reads --patchbeta, sets in pass2, emits beta field. Default 1.0 identical to hybrid22.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid22 prepool (v120hyb23)",
+    "beta r5/r0 runs on 8 banked bins (doc662 loop54 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab both lanes 51570299767/51570303323 PASS; probe5 halt-only r5/r0 runs (doc661)",
+   "reversal": "PUT hybrid22 (e27f2ae7) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid22 stays",
+   "newSha256": "929ca585189d4605df485c76b29eabc23c88ded44eb2751101e8b60c6476d5ca",
+   "status": "gate-PASS-succab-v120hyb23"
   }
  ]
 }

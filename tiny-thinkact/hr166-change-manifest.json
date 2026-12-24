@@ -2563,6 +2563,21 @@
    "reversal": "PUT hybrid18 (5211a4ca) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid18 stays",
    "newSha256": "f6d3a932a849a660c718db4879b11460a2bca866721e9e7844bc375c50237e70",
    "status": "gate-PASS-succab-v116hyb19"
+  },
+  {
+   "id": "doc655-hybrid20-hidpatch",
+   "date": "2026-12-24",
+   "summary": "hybrid20 = hybrid19 (f6d3a932) + PATCHHID globals at block1 hid (post-SiLU pre-down-projection) in forwardAll + hidPatchRun driver (F=170); eval-only, flag-off bit-exact",
+   "claimed": "PATCHHID_ON/SP/DELTA/U[170] applied when l==1 after hid fill loop, before mlpout mvF (forwardAll first occurrence; G path untouched). hidPatchRun two-pass stores lc[1].hid rows at n16/n19, u16_hid centroid direction over 170 dims, donor by cOut5 vs recipient cOut6, patched readout flip/dlogitD.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid19 prepool (v117hyb20)",
+    "hidstage x1/x4/rand runs on 8 banked bins (doc656 loop51 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab both lanes 51564018425/51564027148 PASS; probe5 halt-only d1/d4/dr4 runs (doc655)",
+   "reversal": "PUT hybrid19 (f6d3a932) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid19 stays",
+   "newSha256": "9076ad34b3a0f1ffe228a77dbd9062b8cba6c66db264aace84b405e88e1afad7",
+   "status": "gate-PASS-succab-v117hyb20"
   }
  ]
 }

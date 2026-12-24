@@ -2623,6 +2623,21 @@
    "reversal": "PUT hybrid22 (e27f2ae7) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid22 stays",
    "newSha256": "929ca585189d4605df485c76b29eabc23c88ded44eb2751101e8b60c6476d5ca",
    "status": "gate-PASS-succab-v120hyb23"
+  },
+  {
+   "id": "doc663-hybrid24-winemit",
+   "date": "2026-12-24",
+   "summary": "hybrid24 = hybrid23 (929ca585) + winner emit in mlpPatchRun pass2 (win/drank/mWD fields); eval-only, no patchpoint change, flag-off bit-exact",
+   "claimed": "mlpPatchRun pass2 computes drank (descending rank of donor token) and mWD (winner minus donor logit), emits win/drank/mWD in patchprobe jsonl. Defaults identical to hybrid23.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid23 prepool (v121hyb24)",
+    "winner w1 runs on 8 banked bins (doc664 loop55 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab both lanes 51571775720/51571779816 PASSx2; probe5 halt-only w1 runs (doc663)",
+   "reversal": "PUT hybrid23 (929ca585) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid23 stays",
+   "newSha256": "6eefe85b7dfdb576b487051300111521074fcbc9cc2af59de564099909f8cf7b",
+   "status": "gate-PASS-succab-v121hyb24"
   }
  ]
 }

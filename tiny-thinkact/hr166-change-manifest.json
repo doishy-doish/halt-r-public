@@ -2518,6 +2518,21 @@
    "reversal": "PUT hybrid15 (1b44c14e) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid15 stays",
    "newSha256": "22d50b3fc68dd51df03db9401a4cb9dce63125c5d81e14fd222bcd8151dd59b2",
    "status": "gate-PASS-succab-v113hyb16"
+  },
+  {
+   "id": "doc649-hybrid17-st1patch",
+   "date": "2026-12-24",
+   "summary": "hybrid17 = hybrid16 (22d50b3f) + st1-stage patch inside forwardAll (post-block0 component injection, globals default off) + st1PatchRun eval driver; flag-off bit-exact",
+   "claimed": "PATCHST1 globals (ON/SP/DELTA/U) applied after block0 xOut in forwardAll; st1PatchRun two-pass: stores st1 n16/n19 rows, u16_st1 centroid direction, donor by cOut5 vs recipient cOut6, patched forward readout at n19 (flip/dlogitD). --patchscale/--patchrand as before. No other path change.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid16 prepool (v114hyb17)",
+    "st1 x1/x4/rand runs on 8 banked bins (doc650 loop48 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab both lanes 51545986176/51545997119 PASS; probe5 halt-only s1/s4/sr4 runs (doc649)",
+   "reversal": "PUT hybrid16 (22d50b3f) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid16 stays",
+   "newSha256": "3a7f5a55c2c98862310036ea7656f0e450682bc4b65af25d3599c7fb1acd032f",
+   "status": "gate-PASS-succab-v114hyb17"
   }
  ]
 }

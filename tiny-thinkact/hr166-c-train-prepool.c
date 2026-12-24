@@ -2154,6 +2154,68 @@ static void cpFitRun(const double*W,int argc,char**argv){ // doc401 phase-A: mea
   printf("{\"cpfit\":{\"path\":\"%s\",\"accepted\":%d,\"attempts\":%ld,\"nCarry0\":%ld,\"nCarry1\":%ld,\"unit\":%d}}\n",path,acc,att,c0,c1,nrm>0?1:0);
   free(s0); free(s1);
 }
+static void patchProbeRun(const double*W,int argc,char**argv){
+  const char*path=getArg(argc,argv,"--patchout","patchprobe.jsonl");
+  const char*arm=getArg(argc,argv,"--arm","T5");
+  int savedK=LOOPK; LOOPK=1; double savedA=LOOPA_CUR; LOOPA_CUR=1.0;
+  FILE*f=fopen(path,"w"); if(!f){ printf("patchprobe open FAIL\n"); return; }
+  int widths[2]={6,7};
+  int slots[4]={10,13,16,19};
+  const char*cellNames[5]={"W7n19","W7n16","W7n13","W6n16","SHAM10to19"};
+  int cellWd[5]={7,7,7,6,7};
+  int cellT[5]={3,2,1,2,3};
+  int cellS[5]={3,2,1,2,0};
+  int cellColT[5]={6,5,4,5,6};
+  int cellColS[5]={6,5,4,5,3};
+  static double rows[60][4][64];
+  static double lgrow[60][4][13];
+  static int cOutA[60][8];
+  double uhat[64];
+  for(int wi=0;wi<2;wi++){
+    int Wd=widths[wi];
+    Item *set=(Item*)malloc(sizeof(Item)*60); armSetBin(arm,Wd,60,2026,set);
+    for(int iti=0;iti<60;iti++){
+      for(int k=0;k<8;k++) cOutA[iti][k]=0;
+      int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&set[iti],ids,lp,lt,&S,&pl,&np);
+      int a=0,b=0; if(sscanf(set[iti].prompt,"%d+%d=",&a,&b)!=2) continue;
+      int c=0; for(int k=0;k<Wd;k++){ int p10=1; for(int t=0;t<k;t++)p10*=10; int sm=((a/p10)%10)+((b/p10)%10)+c; c=(sm>=10)?1:0; cOutA[iti][k]=c; }
+      int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;}
+      FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
+      int cntNL=0;
+      for(int sp=eq+1;sp<S;sp++){
+        int ni; if(ids[sp]==0){ ni=cntNL; } else { ni=cntNL; cntNL++; }
+        if(ids[sp]==0) continue;
+        for(int s2=0;s2<4;s2++) if(ni==slots[s2]){ memcpy(rows[iti][s2],fc.xFinal+sp*E,sizeof(double)*E); memcpy(lgrow[iti][s2],fc.logits+sp*V,sizeof(double)*V); }
+      }
+      freeFwd(&fc);
+    }
+    free(set);
+    for(int ci=0;ci<5;ci++){
+      if(cellWd[ci]!=Wd) continue;
+      int tS=cellT[ci], sS=cellS[ci], colT=cellColT[ci], colS=cellColS[ci];
+      double m0[64],m1[64]; int n0=0,n1=0;
+      for(int d=0;d<E;d++){ m0[d]=0; m1[d]=0; }
+      for(int iti=0;iti<60;iti++){ if(cOutA[iti][colS]==1){ n1++; for(int d=0;d<E;d++) m1[d]+=rows[iti][sS][d]; } else { n0++; for(int d=0;d<E;d++) m0[d]+=rows[iti][sS][d]; } }
+      double nrm=0; for(int d=0;d<E;d++){ m0[d]/=(n0?n0:1); m1[d]/=(n1?n1:1); uhat[d]=m1[d]-m0[d]; nrm+=uhat[d]*uhat[d]; } nrm=sqrt(nrm); if(nrm<1e-12) continue;
+      for(int d=0;d<E;d++) uhat[d]/=nrm;
+      for(int iti=0;iti<60;iti++){
+        int donor=-1; for(int j=0;j<60;j++){ if(j!=iti && cOutA[j][colT]!=cOutA[iti][colT]){ donor=j; break; } }
+        if(donor<0) continue;
+        double projR=0,projD=0; for(int d=0;d<E;d++){ projR+=rows[iti][tS][d]*uhat[d]; projD+=rows[donor][sS][d]*uhat[d]; }
+        double prow[64]; for(int d=0;d<E;d++) prow[d]=rows[iti][tS][d]+(projD-projR)*uhat[d];
+        double xn[64],lg[13],rr[1]; rmsF(W,OFFV[1],prow,0,xn,0,rr,0); mvF(W,OFFV[2],E,V,xn,0,lg,0);
+        int best=0; for(int t=1;t<V;t++) if(lg[t]>lg[best]) best=t;
+        int rtok=2+cOutA[iti][colT], dtok=2+cOutA[donor][colT];
+        int flip=(best==dtok)?1:0;
+        double dlogit=lg[rtok]-lgrow[iti][tS][rtok];
+        fprintf(f,"{\"patch\":1,\"Wd\":%d,\"cell\":\"%s\",\"iti\":%d,\"donor\":%d,\"flip\":%d,\"dlogit\":%.6f,\"rlab\":%d,\"dlab\":%d}\n",Wd,cellNames[ci],iti,donor,flip,dlogit,cOutA[iti][colT],cOutA[donor][colT]);
+      }
+    }
+  }
+  fclose(f);
+  printf("{\"patchprobe\":\"%s\",\"done\":1}\n",path);
+  LOOPK=savedK; LOOPA_CUR=savedA;
+}
 static void cpActDumpFA(const double*W,int argc,char**argv){
   const char*path=getArg(argc,argv,"--actdump","actdump.json");
   const char*arm=getArg(argc,argv,"--arm","T5");
@@ -2414,7 +2476,8 @@ static int eval_main(int argc,char**argv){
   if(hasArg(argc,argv,"--curdumpfree")){ curDumpFreeRun(W,argc,argv); free(W); return 0; } // doc606 PC4
   if(hasArg(argc,argv,"--curdump")){ curDumpRun(W,argc,argv); free(W); return 0; } // doc606 hybrid6
   if(hasArg(argc,argv,"--cpfit")){ cpFitRun(W,argc,argv); free(W); return 0; } // doc401
-  if(hasArg(argc,argv,"--actdump")){ if(HYBRID){ cpActDumpFA(W,argc,argv); } else { cpActDump(W,argc,argv); } free(W); return 0; } // doc401
+  if(hasArg(argc,argv,"--actdump")){ if(HYBRID){ cpActDumpFA(W,argc,argv); } else { cpActDump(W,argc,argv); } free(W); return 0; }
+  if(hasArg(argc,argv,"--patchprobe")){ patchProbeRun(W,argc,argv); free(W); return 0; } // doc401
   printf("{"); if(EMITLP){ LP_SUM=0; LP_CNT=0; } double pwPrevSum=0; long pwPrevCnt=0;
   { Item *set0=malloc(sizeof(Item)*30); armSetBin(arm,4,30,4242,set0);
     int c0=exactEval(W,set0,30); printf("\"own44\":%d",c0); free(set0); }

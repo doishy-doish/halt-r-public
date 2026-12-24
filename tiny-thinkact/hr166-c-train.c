@@ -296,7 +296,7 @@ static int PATCHMLP_ON=0; static int PATCHMLP_SP=-1; static double PATCHMLP_ROW[
 static double PATCHBETA=1.0;
 static int PATCHHID_CAPSP=-1; static double PATCHHID_CAP[170];
 static double PATCHMLP_SCALE=1.0;
-static int PATCHX1R_ON=0; static int PATCHX1R_SP=-1; static double PATCHX1R_ROW[64]; static int PATCHX1R_CAPSP=-1; static double PATCHX1R_CAP[64]; static int PATCHATTN_CAPSP=-1; static double PATCHATTN_CAP[64]; static int PATCHB0_CAPSP=-1; static double PATCHB0_CAP[64]; static int PATCHPA0_CAPSP=-1; static double PATCHPA0_CAP[64]; static int PATCHHID0_CAPSP=-1; static double PATCHHID0_CAP[170];
+static int PATCHX1R_ON=0; static int PATCHX1R_SP=-1; static double PATCHX1R_ROW[64]; static int PATCHX1R_CAPSP=-1; static double PATCHX1R_CAP[64]; static int PATCHATTN_CAPSP=-1; static double PATCHATTN_CAP[64]; static int PATCHB0_CAPSP=-1; static double PATCHB0_CAP[64]; static int PATCHPA0_CAPSP=-1; static double PATCHPA0_CAP[64]; static int PATCHHID0_CAPSP=-1; static double PATCHHID0_CAP[170]; static int PATCHYN0_CAPSP=-1; static double PATCHYN0_CAP[64];
 static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){ CURIDS=ids;
   fc->S=S;
   fc->tca=dalloc((size_t)S*16); fc->tsa=dalloc((size_t)S*16); // doc175: hoist cos/sin (fwd Hx + bwd Hx recomputation -> once per (p,j); same eff expression, bit-identical)
@@ -404,6 +404,7 @@ static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){ CURIDS=i
     if(PATCHX1_ON&&l==1&&PATCHX1_SP>=0&&PATCHX1_SP<S){ for(int i=0;i<E;i++) c->x1[PATCHX1_SP*E+i]+=PATCHX1_DELTA*PATCHX1_U[i]; }
     c->r2=dalloc(S); c->yn=dalloc((size_t)S*E);
     for(int p=0;p<S;p++) rmsF(W,OFFV[base+3],c->x1,p*E,c->yn,p*E,c->r2,p);
+    if(PATCHYN0_CAPSP>=0&&l==0&&PATCHYN0_CAPSP<S){ for(int i=0;i<E;i++) PATCHYN0_CAP[i]=c->yn[PATCHYN0_CAPSP*E+i]; }
     if(PATCHYN_ON&&l==1&&PATCHYN_SP>=0&&PATCHYN_SP<S){ for(int i=0;i<E;i++) c->yn[PATCHYN_SP*E+i]+=PATCHYN_DELTA*PATCHYN_U[i]; }
     c->gate=dalloc((size_t)S*F); c->up=dalloc((size_t)S*F); c->hid=dalloc((size_t)S*F);
     for(int p=0;p<S;p++){
@@ -2582,6 +2583,7 @@ static void mlpPatchRun(const double*W,int argc,char**argv){
   static double b0row19[60][64];
   static double parow19[60][64];
   static double hid0row19[60][170];
+  static double yn0row19[60][64];
   static double hidrow16[60][170];
   static double base19[60][13];
   static int sp19A[60];
@@ -2606,9 +2608,9 @@ static void mlpPatchRun(const double*W,int argc,char**argv){
     if(sp16<0||sp19<0) continue;
     PATCHMLP_CAPSP=sp16; PATCHHID_CAPSP=sp16;
     { FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc); memcpy(row16[iti],PATCHMLP_CAP,sizeof(double)*E); memcpy(hidrow16[iti],PATCHHID_CAP,sizeof(double)*F); freeFwd(&fc); }
-    PATCHMLP_CAPSP=sp19; PATCHX1R_CAPSP=sp19; PATCHATTN_CAPSP=sp19; PATCHB0_CAPSP=sp19; PATCHPA0_CAPSP=sp19; PATCHHID0_CAPSP=sp19;
-    { FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc); memcpy(row19[iti],PATCHMLP_CAP,sizeof(double)*E); memcpy(xrow19[iti],PATCHX1R_CAP,sizeof(double)*E); memcpy(attnrow19[iti],PATCHATTN_CAP,sizeof(double)*E); memcpy(b0row19[iti],PATCHB0_CAP,sizeof(double)*E); memcpy(parow19[iti],PATCHPA0_CAP,sizeof(double)*E); memcpy(hid0row19[iti],PATCHHID0_CAP,sizeof(double)*F); memcpy(base19[iti],fc.logits+sp19*V,sizeof(double)*V); freeFwd(&fc); }
-    PATCHMLP_CAPSP=-1; PATCHX1R_CAPSP=-1; PATCHATTN_CAPSP=-1; PATCHB0_CAPSP=-1; PATCHPA0_CAPSP=-1; PATCHHID0_CAPSP=-1; PATCHHID_CAPSP=-1;
+    PATCHMLP_CAPSP=sp19; PATCHX1R_CAPSP=sp19; PATCHATTN_CAPSP=sp19; PATCHB0_CAPSP=sp19; PATCHPA0_CAPSP=sp19; PATCHHID0_CAPSP=sp19; PATCHYN0_CAPSP=sp19;
+    { FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc); memcpy(row19[iti],PATCHMLP_CAP,sizeof(double)*E); memcpy(xrow19[iti],PATCHX1R_CAP,sizeof(double)*E); memcpy(attnrow19[iti],PATCHATTN_CAP,sizeof(double)*E); memcpy(b0row19[iti],PATCHB0_CAP,sizeof(double)*E); memcpy(parow19[iti],PATCHPA0_CAP,sizeof(double)*E); memcpy(hid0row19[iti],PATCHHID0_CAP,sizeof(double)*F); memcpy(yn0row19[iti],PATCHYN0_CAP,sizeof(double)*E); memcpy(base19[iti],fc.logits+sp19*V,sizeof(double)*V); freeFwd(&fc); }
+    PATCHMLP_CAPSP=-1; PATCHX1R_CAPSP=-1; PATCHATTN_CAPSP=-1; PATCHB0_CAPSP=-1; PATCHPA0_CAPSP=-1; PATCHHID0_CAPSP=-1; PATCHYN0_CAPSP=-1; PATCHHID_CAPSP=-1;
   }
   free(set);
   for(int iti=0;iti<60;iti++){
@@ -2635,7 +2637,7 @@ static void mlpPatchRun(const double*W,int argc,char**argv){
     double dlogitD=lg[dtok]-base19[iti][dtok];
     fprintf(f,"{\"patch\":1,\"Wd\":7,\"cell\":\"MLPX16to19\",\"iti\":%d,\"donor\":%d,\"flip\":%d,\"dlogit\":%.6f,\"dlogitD\":%.6f,\"rlab\":%d,\"dlab\":%d,\"scale\":1,\"rand\":0,\"beta\":%g,\win\:%d,\drank\:%d,\mWD\:%.6f,\"alpha\":%g,\"dropk\":%d,\"top1\":%d,\"dsign\":%d",iti,donor,flip,dlogit,dlogitD,cOutA[iti][6],cOutA[donor][5],pbeta,best,drank,mWD,pmscale,droptk,top1n,dsign);
     if(droptk>0||droprank>=0||droprank2>=0||droprank3>=0||droprank4>=0){ if(droprank>=0) fprintf(f,",\"droprank\":%d",droprank); if(droprank2>=0) fprintf(f,",\"droprank2\":%d",droprank2); if(hasdscale) fprintf(f,",\"dscale\":%g,\"dscale2\":%g",dscale,dscale2); if(hasrank3) fprintf(f,",\"droprank3\":%d,\"dscale3\":%g",droprank3,dscale3); if(hasrank4) fprintf(f,",\"droprank4\":%d,\"dscale4\":%g",droprank4,dscale4); fprintf(f,",\"dropped\":[%d",dropids[0]); for(int kk=1;kk<ndrop;kk++) fprintf(f,",%d",dropids[kk]); fprintf(f,"]"); } fprintf(f,"}\n");
-    if(rowdump){ fprintf(f,"{\"rowdump\":1,\"iti\":%d,\"xn2\":[",iti); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",fc.xFinal[sp19A[iti]*E+i2]); fprintf(f,"],\"x1r\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",xrow19[iti][i2]); fprintf(f,"],\"mD\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",PATCHMLP_ROW[i2]); fprintf(f,"],\"mR\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",row19[iti][i2]); fprintf(f,"],\"attn1\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",attnrow19[iti][i2]); fprintf(f,"],\"b0out\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",b0row19[iti][i2]); fprintf(f,"],\"pa0\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",parow19[iti][i2]); fprintf(f,"],\"hid0\":["); for(int i2=0;i2<F;i2++) fprintf(f,"%s%.8g",i2?",":"",hid0row19[iti][i2]); fprintf(f,"],\"hidD\":["); for(int i2=0;i2<F;i2++) fprintf(f,"%s%.8g",i2?",":"",hidrow16[iti][i2]); fprintf(f,"]}\n"); }
+    if(rowdump){ fprintf(f,"{\"rowdump\":1,\"iti\":%d,\"xn2\":[",iti); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",fc.xFinal[sp19A[iti]*E+i2]); fprintf(f,"],\"x1r\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",xrow19[iti][i2]); fprintf(f,"],\"mD\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",PATCHMLP_ROW[i2]); fprintf(f,"],\"mR\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",row19[iti][i2]); fprintf(f,"],\"attn1\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",attnrow19[iti][i2]); fprintf(f,"],\"b0out\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",b0row19[iti][i2]); fprintf(f,"],\"pa0\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",parow19[iti][i2]); fprintf(f,"],\"hid0\":["); for(int i2=0;i2<F;i2++) fprintf(f,"%s%.8g",i2?",":"",hid0row19[iti][i2]); fprintf(f,"],\"yn0\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",yn0row19[iti][i2]); fprintf(f,"],\"hidD\":["); for(int i2=0;i2<F;i2++) fprintf(f,"%s%.8g",i2?",":"",hidrow16[iti][i2]); fprintf(f,"]}\n"); }
     freeFwd(&fc);
   }
   fclose(f);

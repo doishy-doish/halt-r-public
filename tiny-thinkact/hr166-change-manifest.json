@@ -2458,6 +2458,21 @@
    "reversal": "PUT hybrid11 (428ebc98) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid11 stays",
    "newSha256": "d403ad191da7583016dd92d789327ab8ea182d4b60e5e7e3050454f8c0b3d13a",
    "status": "gate-PASS-succab-v109hyb12"
+  },
+  {
+   "id": "doc634-hybrid13-allposactdump",
+   "date": "2026-12-24",
+   "summary": "hybrid13 = hybrid12 (d403ad19) + all-position FA actdump emit (every target position, nidx schema); eval-only",
+   "claimed": "--actdump on hybrid bins emits forwardAll rows at every position sp=eq+1..S-1 (nidx by non-newline char index; pEnc=stage+4*slotIdx; lab=cOut[min(col,Wd-1)]). Stride-3 sampling replaced. Training math unchanged; plain G path untouched.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid12 prepool (v110hyb13)",
+    "all-position actdump on 8 banked bins (doc634 loop40 digit-slot localization)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab both lanes; PASS -> probe4 halt-only actdump ap* (doc634)",
+   "reversal": "PUT hybrid12 (d403ad19) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid12 stays",
+   "newSha256": "0c9b2baba660ee2c578776f6ef54264ca7400fdb6a69978b23bf44190dfa6152",
+   "status": "gate-PASS-succab-v110hyb13"
   }
  ]
 }

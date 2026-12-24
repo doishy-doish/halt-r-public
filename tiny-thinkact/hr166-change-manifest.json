@@ -2728,6 +2728,21 @@
    "reversal": "PUT hybrid29 (7db22558) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid29 stays",
    "newSha256": "637905c91a7ed65b56fb496be590ed232211369c21b9057183977a65fe749b3b",
    "status": "gate-PASS-succab-v127hyb30"
+  },
+  {
+   "id": "doc687-hybrid31-droplist",
+   "date": "2026-12-24",
+   "summary": "hybrid31 = hybrid30 (637905c9) + dropped-set emit in droptk (\"dropped\":[ids] per row); eval-only, flag-off bit-exact",
+   "claimed": "droptk block records perm[0..K) into dropids; emit appends dropped array before closing brace. Selection unchanged from hybrid30.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid30 prepool (v128hyb31)",
+    "setemit s2/sn/sp runs on 8 banked bins (doc688 loop67 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab v128hyb31 halt 51587837273/duck 51587841096 PASSx2; probe5 halt-only s2/sn/sp runs (doc687)",
+   "reversal": "PUT hybrid30 (637905c9) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid30 stays",
+   "newSha256": "30271418856ec6fd60c314bfbd90c5c0727f08ac357908abb86a00f4b69f5159",
+   "status": "gate-PASS-succab-v128hyb31"
   }
  ]
 }

@@ -2533,6 +2533,21 @@
    "reversal": "PUT hybrid16 (22d50b3f) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid16 stays",
    "newSha256": "3a7f5a55c2c98862310036ea7656f0e450682bc4b65af25d3599c7fb1acd032f",
    "status": "gate-PASS-succab-v114hyb17"
+  },
+  {
+   "id": "doc651-hybrid18-x1patch",
+   "date": "2026-12-24",
+   "summary": "hybrid18 = hybrid17 (3a7f5a55) + PATCHX1 globals applied at block1 x1 (post-attention residual, pre-MLP) in forwardAll + x1PatchRun driver; eval-only, flag-off bit-exact",
+   "claimed": "PATCHX1_ON/SP/DELTA/U applied when l==1 after c->x1 fill, before yn rms (forwardAll only, first occurrence; G path untouched). x1PatchRun two-pass stores lc[1].x1 rows at n16/n19, u16_x1 centroid direction, donor by cOut5 vs recipient cOut6, patched readout flip/dlogitD. Note: an earlier local splice (639af338) dropped r2/yn alloc lines and was never staged; staged file is 5211a4ca with allocations intact (r2count=2 verified).",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid17 prepool (v115hyb18)",
+    "x1stage x1/x4/rand runs on 8 banked bins (doc652 loop49 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab both lanes 51548165085/51548174455 PASS; probe5 halt-only t1/t4/tr4 runs (doc651)",
+   "reversal": "PUT hybrid17 (3a7f5a55) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid17 stays",
+   "newSha256": "5211a4cad6d801435bdfaa2d0786dc50ce01e7cc4c5f42732feb1146ced2d933",
+   "status": "gate-PASS-succab-v115hyb18"
   }
  ]
 }

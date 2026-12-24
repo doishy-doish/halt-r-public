@@ -2389,6 +2389,26 @@
    "reversal": "PUT hybrid7 (1ab397bc) back to tiny-thinkact/hr166-c-train.c both lanes",
    "newSha256": "ecc8cd869fbc56303bbe9145425b658f1a520086161f5452e371de24b56a87f4",
    "status": "gate-PASS-succab-v105hyb8r2"
+  },
+  {
+   "id": "doc614-hybrid9",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "frcolbits free-run per-column (forwardAll greedy)",
+    "wideexact W4-W14 base loop (flag-gated)"
+   ],
+   "claimed": "--frcolbits eval-only mode (greedy FR generation, frColExact/frBits/genBits/exactFull per column W4-W14); --wideexact extends eval_main exact loop to W14 only when present (absent = identical output). Training math vs hybrid8 (ecc8cd86): unchanged. Zero-pair/pcfake/zerocursor paths untouched.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid8 prepool (v106hyb9)",
+    "frcolbits on h11/f14 (luna PRED1 + brave falsifier); cb14 e11/e13/e14 (loop32)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab both lanes; PASS -> probe3 halt-only cb14 e11/e13/e14, fr h11/f14/e11/e13/e14, wideexact h11/f14 (doc614)",
+   "reversal": "PUT hybrid8 (ecc8cd86) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid8 stays",
+   "newSha256": "72c94c04786d94bd79b8e32572fdcc088375ca46c56f42c8c98c5ca3494b0389",
+   "status": "gate-PASS-succab-v106hyb9"
   }
  ]
 }

@@ -291,6 +291,7 @@ static int PATCHST1_ON=0; static int PATCHST1_SP=-1; static double PATCHST1_DELT
 static int PATCHX1_ON=0; static int PATCHX1_SP=-1; static double PATCHX1_DELTA=0; static double PATCHX1_U[64];
 static int PATCHYN_ON=0; static int PATCHYN_SP=-1; static double PATCHYN_DELTA=0; static double PATCHYN_U[64];
 static int PATCHHID_ON=0; static int PATCHHID_SP=-1; static double PATCHHID_DELTA=0; static double PATCHHID_U[170];
+static int PATCHHID_FULL=0; static double PATCHHID_ROW[170];
 static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){ CURIDS=ids;
   fc->S=S;
   fc->tca=dalloc((size_t)S*16); fc->tsa=dalloc((size_t)S*16); // doc175: hoist cos/sin (fwd Hx + bwd Hx recomputation -> once per (p,j); same eff expression, bit-identical)
@@ -404,7 +405,7 @@ static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){ CURIDS=i
         c->gate[p*F+o]=sg; c->up[p*F+o]=su; c->hid[p*F+o]=silu(sg)*su; }
     }
     if(CLAMPB==l){ for(int p=0;p<S;p++){ double mn=0; for(int o=0;o<F;o++) mn+=c->hid[p*F+o]; c->hid[p*F+CLAMPU]=mn/F; } } // doc294 clampunit mean-set (default off: bit-exact)
-        if(PATCHHID_ON&&l==1&&PATCHHID_SP>=0&&PATCHHID_SP<S){ for(int i=0;i<F;i++) c->hid[PATCHHID_SP*F+i]+=PATCHHID_DELTA*PATCHHID_U[i]; }
+        if(PATCHHID_ON&&l==1&&PATCHHID_SP>=0&&PATCHHID_SP<S){ if(PATCHHID_FULL){ for(int i=0;i<F;i++) c->hid[PATCHHID_SP*F+i]=PATCHHID_ROW[i]; } else { for(int i=0;i<F;i++) c->hid[PATCHHID_SP*F+i]+=PATCHHID_DELTA*PATCHHID_U[i]; } }
     double *mlpout=dalloc((size_t)S*E);
     for(int p=0;p<S;p++) mvF(W,OFFV[base+6],F,E,c->hid,p*F,mlpout,p*E);
     double *xn2=dalloc((size_t)S*E);
@@ -2420,6 +2421,7 @@ static void ynPatchRun(const double*W,int argc,char**argv){
 }
 static void hidPatchRun(const double*W,int argc,char**argv){
   const char*path=getArg(argc,argv,"--patchout","patchprobe.jsonl");
+  int pfull=atoi(getArg(argc,argv,"--patchfull","0"));
   double pscale=atof(getArg(argc,argv,"--patchscale","1"));
   int prand=atoi(getArg(argc,argv,"--patchrand","0"));
   const char*arm=getArg(argc,argv,"--arm","T5");
@@ -2465,9 +2467,9 @@ static void hidPatchRun(const double*W,int argc,char**argv){
     int donor=-1; for(int j=0;j<60;j++){ if(j!=iti && cOutA[j][5]!=cOutA[iti][6]){ donor=j; break; } }
     if(donor<0) continue;
     double projR=0,projD=0; for(int d=0;d<F;d++){ projR+=row19[iti][d]*uhat[d]; projD+=row16[donor][d]*uhat[d]; }
-    PATCHHID_ON=1; PATCHHID_SP=sp19A[iti]; PATCHHID_DELTA=(projD-projR)*pscale; for(int d=0;d<F;d++) PATCHHID_U[d]=uhat[d];
+    PATCHHID_ON=1; PATCHHID_SP=sp19A[iti]; PATCHHID_DELTA=(projD-projR)*pscale; PATCHHID_FULL=pfull; if(pfull){ for(int d=0;d<F;d++) PATCHHID_ROW[d]=row16[donor][d]; } for(int d=0;d<F;d++) PATCHHID_U[d]=uhat[d];
     FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,idsAll[iti],sAll[iti],&fc);
-    PATCHHID_ON=0;
+    PATCHHID_ON=0; PATCHHID_FULL=0;
     const double*lg=fc.logits+sp19A[iti]*V;
     int best=0; for(int t=1;t<V;t++) if(lg[t]>lg[best]) best=t;
     int rtok=2+cOutA[iti][6], dtok=2+cOutA[donor][5];

@@ -2878,6 +2878,21 @@
    "reversal": "PUT hybrid39 (68c77732) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid39 stays",
    "newSha256": "e1589ac4d0b91efc5d892501a771c4b4cf70aaf7675acb1f197c82a8b2b84315",
    "status": "gate-PASS-succab-v137hyb40"
+  },
+  {
+   "id": "doc866-hybrid42-pa0",
+   "date": "2026-12-24",
+   "summary": "hybrid42 = hybrid40 (e1589ac4) + rowdump pa0 emit (post-attention block0 residual emb+attn0, per dump row); eval-only, flag-off bit-exact; hybrid41 (a0out variant) discarded pre-succab",
+   "claimed": "mlpPatchRun rowdump rows gain pa0 field = post-attention block0 residual (emb+attn0out, c->x1 captured at l==0 in forwardAll via PATCHPA0_CAP at sp19 target row); emitted alongside b0out; no forward/training numerics touched.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid40 prepool (v138hyb42)",
+    "pa0 dump runs 8 bins (doc866 loop156 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab v138hyb42 halt 51630577764/duck 51630580960 PASSx2; probe5 halt-only pa0 runs (doc866)",
+   "reversal": "PUT hybrid40 (e1589ac4) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid40 stays",
+   "newSha256": "447526db37fa6580564d173f9caef516668ee532765aab8d8c051c073b7f9cf7",
+   "status": "gate-PASS-succab-v138hyb42"
   }
  ]
 }

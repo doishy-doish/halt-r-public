@@ -2578,6 +2578,21 @@
    "reversal": "PUT hybrid19 (f6d3a932) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid19 stays",
    "newSha256": "9076ad34b3a0f1ffe228a77dbd9062b8cba6c66db264aace84b405e88e1afad7",
    "status": "gate-PASS-succab-v117hyb20"
+  },
+  {
+   "id": "doc657-hybrid21-hidfull",
+   "date": "2026-12-24",
+   "summary": "hybrid21 = hybrid20 (9076ad34) + PATCHHID_FULL mode (--patchfull 1): whole donor hid row transplant at col6 in hidPatchRun pass2; eval-only, flag-off bit-exact",
+   "claimed": "PATCHHID_FULL/ROW globals; forwardAll hid patchpoint replaces row when FULL else component-adds. hidPatchRun reads --patchfull, sets ROW=donor hid n16 row in pass2. Default (patchfull 0) identical to hybrid20.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid20 prepool (v118hyb21)",
+    "full-row f1 runs on 8 banked bins (doc658 loop52 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab both lanes 51565931951/51565941498 PASS; probe5 halt-only f1 runs (doc657)",
+   "reversal": "PUT hybrid20 (9076ad34) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid20 stays",
+   "newSha256": "d81b28f3e90b4a7f7d5d2a7e70c3dae96f1d5067fa64104991f221eb4bbdc541",
+   "status": "gate-PASS-succab-v118hyb21"
   }
  ]
 }

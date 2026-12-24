@@ -2555,13 +2555,16 @@ static void mlpPatchRun(const double*W,int argc,char**argv){
   const char*path=getArg(argc,argv,"--patchout","patchprobe.jsonl");
   double pbeta=atof(getArg(argc,argv,"--patchbeta","1.0"));
   double pmscale=atof(getArg(argc,argv,"--patchmlpscale","1.0"));
+  int rowdump=hasArg(argc,argv,"--rowdump");
   const char*arm=getArg(argc,argv,"--arm","T5");
   int savedK=LOOPK; LOOPK=1; double savedA=LOOPA_CUR; LOOPA_CUR=1.0;
   FILE*f=fopen(path,"w"); if(!f){ printf("mlppatch open FAIL\n"); return; }
+  if(rowdump){ fprintf(f,"{\"headrows\":{"); for(int t=2;t<=4;t++){ fprintf(f,"\"%d\":[",t); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",W[OFFV[2]+t*E+i2]); fprintf(f,"]%s",t<4?",":""); } fprintf(f,"},\"gain\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",W[OFFV[1]+i2]); fprintf(f,"]}\n"); }
   int Wd=7;
   Item *set=(Item*)malloc(sizeof(Item)*60); armSetBin(arm,Wd,60,2026,set);
   static double row16[60][64];
   static double row19[60][64];
+  static double xrow19[60][64];
   static double base19[60][13];
   static int sp19A[60];
   static int cOutA[60][8];
@@ -2585,9 +2588,9 @@ static void mlpPatchRun(const double*W,int argc,char**argv){
     if(sp16<0||sp19<0) continue;
     PATCHMLP_CAPSP=sp16;
     { FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc); memcpy(row16[iti],PATCHMLP_CAP,sizeof(double)*E); freeFwd(&fc); }
-    PATCHMLP_CAPSP=sp19;
-    { FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc); memcpy(row19[iti],PATCHMLP_CAP,sizeof(double)*E); memcpy(base19[iti],fc.logits+sp19*V,sizeof(double)*V); freeFwd(&fc); }
-    PATCHMLP_CAPSP=-1;
+    PATCHMLP_CAPSP=sp19; PATCHX1R_CAPSP=sp19;
+    { FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc); memcpy(row19[iti],PATCHMLP_CAP,sizeof(double)*E); memcpy(xrow19[iti],PATCHX1R_CAP,sizeof(double)*E); memcpy(base19[iti],fc.logits+sp19*V,sizeof(double)*V); freeFwd(&fc); }
+    PATCHMLP_CAPSP=-1; PATCHX1R_CAPSP=-1;
   }
   free(set);
   for(int iti=0;iti<60;iti++){
@@ -2606,6 +2609,7 @@ static void mlpPatchRun(const double*W,int argc,char**argv){
     double dlogit=lg[rtok]-base19[iti][rtok];
     double dlogitD=lg[dtok]-base19[iti][dtok];
     fprintf(f,"{\"patch\":1,\"Wd\":7,\"cell\":\"MLPX16to19\",\"iti\":%d,\"donor\":%d,\"flip\":%d,\"dlogit\":%.6f,\"dlogitD\":%.6f,\"rlab\":%d,\"dlab\":%d,\"scale\":1,\"rand\":0,\"beta\":%g,\win\:%d,\drank\:%d,\mWD\:%.6f,\"alpha\":%g}\n",iti,donor,flip,dlogit,dlogitD,cOutA[iti][6],cOutA[donor][5],pbeta,best,drank,mWD,pmscale);
+    if(rowdump){ fprintf(f,"{\"rowdump\":1,\"iti\":%d,\"xn2\":[",iti); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",fc.xFinal[sp19A[iti]*E+i2]); fprintf(f,"],\"x1r\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",xrow19[iti][i2]); fprintf(f,"],\"mD\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",PATCHMLP_ROW[i2]); fprintf(f,"],\"mR\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",row19[iti][i2]); fprintf(f,"]}\n"); }
     freeFwd(&fc);
   }
   fclose(f);

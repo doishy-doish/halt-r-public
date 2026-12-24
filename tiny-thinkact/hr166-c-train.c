@@ -2154,6 +2154,38 @@ static void cpFitRun(const double*W,int argc,char**argv){ // doc401 phase-A: mea
   printf("{\"cpfit\":{\"path\":\"%s\",\"accepted\":%d,\"attempts\":%ld,\"nCarry0\":%ld,\"nCarry1\":%ld,\"unit\":%d}}\n",path,acc,att,c0,c1,nrm>0?1:0);
   free(s0); free(s1);
 }
+static void cpActDumpFA(const double*W,int argc,char**argv){
+  const char*path=getArg(argc,argv,"--actdump","actdump.json");
+  const char*arm=getArg(argc,argv,"--arm","T5");
+  int savedK=LOOPK; LOOPK=1; double savedA=LOOPA_CUR; LOOPA_CUR=1.0;
+  FILE*f=fopen(path,"w"); if(!f){ printf("actdumpFA open FAIL\n"); return; }
+  fprintf(f,"{\"meta\":{\"arm\":\"%s\",\"loopK\":1,\"cpOn\":%d,\"cpMode\":%d,\"cpAblate\":%d,\"cpMaskGe3\":%d,\"fa\":1},\"rows\":[",arm,CP_ON,CP_MODE,CP_ABLATE,CP_MASK_GE3);
+  int first=1;
+  for(int Wd=4;Wd<=7;Wd++){
+    Item *set=(Item*)malloc(sizeof(Item)*60); armSetBin(arm,Wd,60,2026,set);
+    for(int iti=0;iti<60;iti++){
+      int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&set[iti],ids,lp,lt,&S,&pl,&np);
+      int a=0,b=0; if(sscanf(set[iti].prompt,"%d+%d=",&a,&b)!=2) continue;
+      int cOut[16]; { int c=0; for(int k=0;k<Wd;k++){ int p10=1; for(int t=0;t<k;t++)p10*=10; int sm=((a/p10)%10)+((b/p10)%10)+c; c=(sm>=10)?1:0; cOut[k]=c; } }
+      int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;}
+      FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
+      for(int k=0;k<Wd;k++){
+        int sp=eq+1+3*k; if(sp<0||sp>=S) continue;
+        const double* srow[4]; srow[0]=fc.lc[0].xIn+sp*E; srow[1]=fc.lc[0].xOut+sp*E; srow[2]=fc.lc[1].xOut+sp*E; srow[3]=fc.xFinal+sp*E;
+        for(int st=0;st<=3;st++){
+          const double*row=srow[st];
+          fprintf(f,"%s[%d,%d,%d,%d,%d,%d,[",first?"":",",Wd,iti,st,k,sp,cOut[k]); first=0;
+          for(int i=0;i<E;i++) fprintf(f,"%s%.5f",i?",":"",row[i]); fprintf(f,"]]");
+        }
+      }
+      freeFwd(&fc);
+    }
+    free(set);
+  }
+  fprintf(f,"]}\n"); fclose(f);
+  printf("{\"actdumpFA\":\"%s\",\"done\":1}\n",path);
+  LOOPK=savedK; LOOPA_CUR=savedA;
+}
 static void cpActDump(const double*W,int argc,char**argv){ if(hasArg(argc,argv,"--locdump")) LOCDUMP=1; // doc424 locbuild // doc401: block0 outputs at trace-digit positions per pass (teacher-forced, patch-aware chaining) for R2 signatures
   const char*path=getArg(argc,argv,"--actdump","actdump.json");
   const char*arm=getArg(argc,argv,"--arm","T5");
@@ -2377,7 +2409,7 @@ static int eval_main(int argc,char**argv){
   if(hasArg(argc,argv,"--curdumpfree")){ curDumpFreeRun(W,argc,argv); free(W); return 0; } // doc606 PC4
   if(hasArg(argc,argv,"--curdump")){ curDumpRun(W,argc,argv); free(W); return 0; } // doc606 hybrid6
   if(hasArg(argc,argv,"--cpfit")){ cpFitRun(W,argc,argv); free(W); return 0; } // doc401
-  if(hasArg(argc,argv,"--actdump")){ cpActDump(W,argc,argv); free(W); return 0; } // doc401
+  if(hasArg(argc,argv,"--actdump")){ if(HYBRID){ cpActDumpFA(W,argc,argv); } else { cpActDump(W,argc,argv); } free(W); return 0; } // doc401
   printf("{"); if(EMITLP){ LP_SUM=0; LP_CNT=0; } double pwPrevSum=0; long pwPrevCnt=0;
   { Item *set0=malloc(sizeof(Item)*30); armSetBin(arm,4,30,4242,set0);
     int c0=exactEval(W,set0,30); printf("\"own44\":%d",c0); free(set0); }

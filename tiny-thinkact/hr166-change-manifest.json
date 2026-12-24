@@ -2409,6 +2409,25 @@
    "reversal": "PUT hybrid8 (ecc8cd86) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid8 stays",
    "newSha256": "72c94c04786d94bd79b8e32572fdcc088375ca46c56f42c8c98c5ca3494b0389",
    "status": "gate-PASS-succab-v106hyb9"
+  },
+  {
+   "id": "doc620-hybrid10",
+   "files": [
+    "hr166-c-train.c"
+   ],
+   "subsystems": [
+    "rprobe perturbation robustness (forwardAll TF col0 under operand-swap / sig3-digit perturbations)"
+   ],
+   "claimed": "--rprobe eval-only mode (W7-W9; perturbations P1 swap, P2/P3 sig3 digit+1 preserving col0 gold; emits base/swap/pertA/pertB col0-exact counts + pooled R). Training math vs hybrid9 (72c94c04): unchanged. frcolbits/wideexact/zeropair paths untouched.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid9 prepool (v107hyb10)",
+    "rprobe on 8 banked bins (doc620 separation test)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab both lanes; PASS -> probe3 halt-only rprobe h11-h14/f14/e11/e13/e14 (doc620)",
+   "reversal": "PUT hybrid9 (72c94c04) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid9 stays",
+   "newSha256": "07969c45b582fbe2597851b948728f19fd58b514c1ff3b885553ad4ff1bb7764",
+   "status": "gate-PASS-succab-v107hyb10"
   }
  ]
 }

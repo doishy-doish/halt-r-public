@@ -2169,15 +2169,20 @@ static void cpActDumpFA(const double*W,int argc,char**argv){
       int cOut[16]; { int c=0; for(int k=0;k<Wd;k++){ int p10=1; for(int t=0;t<k;t++)p10*=10; int sm=((a/p10)%10)+((b/p10)%10)+c; c=(sm>=10)?1:0; cOut[k]=c; } }
       int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;}
       FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
-      for(int k=0;k<Wd;k++){
-        int sp=eq+1+3*k; if(sp<0||sp>=S) continue;
+      { int cntNL=0;
+      for(int sp=eq+1;sp<S;sp++){
+        int ni; if(ids[sp]==0){ ni=cntNL; } else { ni=cntNL; cntNL++; }
+        int kk,slotIdx,lab;
+        if(ni<3*Wd){ kk=ni/3; slotIdx=ni%3; lab=cOut[kk]; }
+        else { kk=Wd; slotIdx=(ni==3*Wd)?3:4; lab=cOut[Wd-1]; }
+        if(ni>3*Wd+1) continue;
         const double* srow[4]; srow[0]=fc.lc[0].xIn+sp*E; srow[1]=fc.lc[0].xOut+sp*E; srow[2]=fc.lc[1].xOut+sp*E; srow[3]=fc.xFinal+sp*E;
         for(int st=0;st<=3;st++){
           const double*row=srow[st];
-          fprintf(f,"%s[%d,%d,%d,%d,%d,%d,[",first?"":",",Wd,iti,st,k,sp,cOut[k]); first=0;
+          fprintf(f,"%s[%d,%d,%d,%d,%d,%d,[",first?"":",",Wd,iti,st+4*slotIdx,kk,sp,lab); first=0;
           for(int i=0;i<E;i++) fprintf(f,"%s%.5f",i?",":"",row[i]); fprintf(f,"]]");
         }
-      }
+      } }
       freeFwd(&fc);
     }
     free(set);

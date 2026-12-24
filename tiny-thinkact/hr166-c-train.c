@@ -67,7 +67,7 @@ static int GRADLOG=0; // doc252: --gradlog pre-clip grad-norm receipt trace (def
 static int LOCDUMP=0; static int EMITLP=0; static int LP_TF_ONLY=0; static double POSEFF_CLAMP=-1; static double POSEFF_FLOOR=0; static double ATTNTEMP=1.0; static int TEACH=0; static double BLK1BIAS=0; static double LP_SUM=0; static long LP_CNT=0; // doc424 locbuild: --locdump/--emit-target-logprob (default off bit-exact)
 static double REDOTAU=0.0; static int REDOEVERY=0; static int redoEvents=0; static int redoRecycled=0; // doc252 ReDo (--redo tau --redoevery N)
 static double redoAcc[2][170];
-static int HYBRID=0; static int ZEROCURSOR=0; static double AUXCURSOR=0; static double AUXTOT_LAST=0,AUXMSE_ACC=0; static long AUXMSE_N=0; static int PCFAKE=0; static double PCFAKESLOPE=0.415,PCFAKEINT=0.0; static double *GBUF=NULL,*GGRAD=NULL; static _Thread_local double *TLG=NULL; static inline double hybSigmoid(double x){ return x>=0?1.0/(1.0+exp(-x)):exp(x)/(1.0+exp(x)); } // doc606 hybrid6 instrument globals
+static int HYBRID=0; static int ZEROCURSOR=0; static double AUXCURSOR=0; static double AUXTOT_LAST=0,AUXMSE_ACC=0; static long AUXMSE_N=0; static int PCFAKE=0; static double PCFAKESLOPE=0.415,PCFAKEINT=0.0; static int ZEROPAIR1=0; // doc611 hybrid8: eval-only THETA[1]:=0 in head0 rotations static double *GBUF=NULL,*GGRAD=NULL; static _Thread_local double *TLG=NULL; static inline double hybSigmoid(double x){ return x>=0?1.0/(1.0+exp(-x)):exp(x)/(1.0+exp(x)); } // doc606 hybrid6 instrument globals
 static void hybridGateEnsure(void); static void hybridGateLoad(const char*path); static _Thread_local const double*TEACHLOGITS_CUR=NULL;
 static int RELADDR=0; static int RELADDRK=0; static int RELADDRGS=0; static int RPSIG=0; static int STOCHK=0; static double SIGA[512]; static int flagsOff187(){ return LOOPK==1 && MTPBETA==0 && IMTPBETA==0 && CARRYBETA==0 && AUXRAND==0 && TEACHMODE==0 && REDOEVERY==0 && RELADDR==0 && RELADDRK==0 && RELADDRGS==0 && RPSIG==0 && STOCHK==0 && ZEROCURSOR==0 && HYBRID==0; }
 
@@ -337,7 +337,7 @@ static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){ CURIDS=i
         c->hybK=dalloc((size_t)S*D); c->cursor=dalloc((size_t)S); c->alphaA=dalloc((size_t)S); c->betaA=dalloc((size_t)S); c->kHat=dalloc((size_t)S*D); c->hybInvn=dalloc((size_t)S); c->dMpre=dalloc((size_t)S*D*D); c->dMpost=dalloc((size_t)S*D*D);
         double INVh=1.0/sqrt((double)D)/ATTNTEMP;
         for(int p=0;p<S;p++) for(int jj=0;jj<D/2;jj++){
-          double ca=cos(p*THETA[jj]), sa=sin(p*THETA[jj]); int b=(p*H+0)*D+2*jj;
+          double thZ=(ZEROPAIR1&&jj==1)?0:THETA[jj]; double ca=cos(p*thZ), sa=sin(p*thZ); int b=(p*H+0)*D+2*jj;
           double e=c->kn[b], o=c->kn[b+1];
           c->hybK[p*D+2*jj]=e*ca-o*sa; c->hybK[p*D+2*jj+1]=e*sa+o*ca;
         }
@@ -345,7 +345,7 @@ static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){ CURIDS=i
         for(int t=0;t<S;t++){
           c->cursor[t]=pc;
           double qr[64];
-          for(int jj=0;jj<D/2;jj++){ double ca=cos(pc*THETA[jj]), sa=sin(pc*THETA[jj]); int b=(t*H+0)*D+2*jj; double e=c->qn[b],o=c->qn[b+1]; qr[2*jj]=e*ca-o*sa; qr[2*jj+1]=e*sa+o*ca; }
+          for(int jj=0;jj<D/2;jj++){ double thZ=(ZEROPAIR1&&jj==1)?0:THETA[jj]; double ca=cos(pc*thZ), sa=sin(pc*thZ); int b=(t*H+0)*D+2*jj; double e=c->qn[b],o=c->qn[b+1]; qr[2*jj]=e*ca-o*sa; qr[2*jj+1]=e*sa+o*ca; }
           double mx=-1e300;
           for(int j=0;j<=t;j++){ double s=0; for(int d=0;d<D;d++) s+=qr[d]*c->hybK[j*D+d]; s*=INVh; hscores[j]=s; if(s>mx)mx=s; }
           double sum=0; for(int j=0;j<=t;j++){ hscores[j]=exp(hscores[j]-mx); sum+=hscores[j]; }
@@ -2188,7 +2188,7 @@ static void colBitsRun(const double*W,int argc,char**argv){ // doc607 hybrid7: T
   const char*path=getArg(argc,argv,"--colbits","colbits.jsonl");
   int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0;
   FILE*f=fopen(path,"w"); if(!f){printf("colbits open FAIL\n");return;}
-  for(int Wd=4;Wd<=10;Wd++){
+  for(int Wd=4;Wd<=14;Wd++){ // doc611 hybrid8: extended 10->14 for PLCR rebound falsifier (eval-only mode)
     Item*set=(Item*)malloc(sizeof(Item)*60); armSetBin("T5",Wd,60,2026,set);
     double bitsSum[16]={0}; long bitsN[16]={0},tfOk[16]={0},colExact[16]={0},colItems[16]={0};
     for(int iti=0;iti<60;iti++){
@@ -2290,6 +2290,7 @@ static int eval_main(int argc,char**argv){
   { const char*cl=getArg(argc,argv,"--clamp",""); if(cl[0]){ int cb=-1,cu=-1; if(sscanf(cl,"%d:%d",&cb,&cu)!=2||cb<0||cb>1||cu<0||cu>=170){ printf("bad --clamp B:U\n"); return 1; } CLAMPB=cb; CLAMPU=cu; } } // doc294
   double *W=dalloc(NPARAM);
   if(loadWarm(binPath,W)!=0){ printf("eval load FAIL %s\n",binPath); return 1; }
+  if(hasArg(argc,argv,"--zeropair1")) ZEROPAIR1=1; // doc611 hybrid8 eval-only (train main never parses this; flag stays 0 in training)
   if(hasArg(argc,argv,"--colbits")){ colBitsRun(W,argc,argv); free(W); return 0; } // doc607 hybrid7
   if(hasArg(argc,argv,"--curdumpfree")){ curDumpFreeRun(W,argc,argv); free(W); return 0; } // doc606 PC4
   if(hasArg(argc,argv,"--curdump")){ curDumpRun(W,argc,argv); free(W); return 0; } // doc606 hybrid6

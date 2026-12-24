@@ -2548,6 +2548,21 @@
    "reversal": "PUT hybrid17 (3a7f5a55) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid17 stays",
    "newSha256": "5211a4cad6d801435bdfaa2d0786dc50ce01e7cc4c5f42732feb1146ced2d933",
    "status": "gate-PASS-succab-v115hyb18"
+  },
+  {
+   "id": "doc653-hybrid19-ynpatch",
+   "date": "2026-12-24",
+   "summary": "hybrid19 = hybrid18 (5211a4ca) + PATCHYN globals at block1 yn (post-rms pre-MLP) in forwardAll + ynPatchRun driver; eval-only, flag-off bit-exact",
+   "claimed": "PATCHYN_ON/SP/DELTA/U applied when l==1 after yn rmsF loop, before gate/up (forwardAll first occurrence; G path untouched). ynPatchRun two-pass stores lc[1].yn rows at n16/n19, u16_yn centroid direction, donor by cOut5 vs recipient cOut6, patched readout flip/dlogitD.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid18 prepool (v116hyb19)",
+    "ynstage x1/x4/rand runs on 8 banked bins (doc654 loop50 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab both lanes 51561812381/51561826638 PASS; probe5 halt-only y1/y4/yr4 runs (doc653)",
+   "reversal": "PUT hybrid18 (5211a4ca) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid18 stays",
+   "newSha256": "f6d3a932a849a660c718db4879b11460a2bca866721e9e7844bc375c50237e70",
+   "status": "gate-PASS-succab-v116hyb19"
   }
  ]
 }

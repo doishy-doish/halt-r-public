@@ -2156,6 +2156,8 @@ static void cpFitRun(const double*W,int argc,char**argv){ // doc401 phase-A: mea
 }
 static void patchProbeRun(const double*W,int argc,char**argv){
   const char*path=getArg(argc,argv,"--patchout","patchprobe.jsonl");
+  double pscale=atof(getArg(argc,argv,"--patchscale","1"));
+  int prand=atoi(getArg(argc,argv,"--patchrand","0"));
   const char*arm=getArg(argc,argv,"--arm","T5");
   int savedK=LOOPK; LOOPK=1; double savedA=LOOPA_CUR; LOOPA_CUR=1.0;
   FILE*f=fopen(path,"w"); if(!f){ printf("patchprobe open FAIL\n"); return; }
@@ -2198,17 +2200,18 @@ static void patchProbeRun(const double*W,int argc,char**argv){
       for(int iti=0;iti<60;iti++){ if(cOutA[iti][colS]==1){ n1++; for(int d=0;d<E;d++) m1[d]+=rows[iti][sS][d]; } else { n0++; for(int d=0;d<E;d++) m0[d]+=rows[iti][sS][d]; } }
       double nrm=0; for(int d=0;d<E;d++){ m0[d]/=(n0?n0:1); m1[d]/=(n1?n1:1); uhat[d]=m1[d]-m0[d]; nrm+=uhat[d]*uhat[d]; } nrm=sqrt(nrm); if(nrm<1e-12) continue;
       for(int d=0;d<E;d++) uhat[d]/=nrm;
+      if(prand>0 && ci==0){ uint32_t rs=(uint32_t)(prand*2654435761u+12345u); double rn=0; for(int d=0;d<E;d++){ rs=rs*1664525u+1013904223u; uhat[d]=((double)(rs>>8)/16777216.0)*2.0-1.0; rn+=uhat[d]*uhat[d]; } rn=sqrt(rn); if(rn>1e-12) for(int d=0;d<E;d++) uhat[d]/=rn; }
       for(int iti=0;iti<60;iti++){
         int donor=-1; for(int j=0;j<60;j++){ if(j!=iti && cOutA[j][colT]!=cOutA[iti][colT]){ donor=j; break; } }
         if(donor<0) continue;
         double projR=0,projD=0; for(int d=0;d<E;d++){ projR+=rows[iti][tS][d]*uhat[d]; projD+=rows[donor][sS][d]*uhat[d]; }
-        double prow[64]; for(int d=0;d<E;d++) prow[d]=rows[iti][tS][d]+(projD-projR)*uhat[d];
+        double prow[64]; for(int d=0;d<E;d++) prow[d]=rows[iti][tS][d]+(projD-projR)*pscale*uhat[d];
         double xn[64],lg[13],rr[1]; rmsF(W,OFFV[1],prow,0,xn,0,rr,0); mvF(W,OFFV[2],E,V,xn,0,lg,0);
         int best=0; for(int t=1;t<V;t++) if(lg[t]>lg[best]) best=t;
         int rtok=2+cOutA[iti][colT], dtok=2+cOutA[donor][colT];
         int flip=(best==dtok)?1:0;
         double dlogit=lg[rtok]-lgrow[iti][tS][rtok];
-        fprintf(f,"{\"patch\":1,\"Wd\":%d,\"cell\":\"%s\",\"iti\":%d,\"donor\":%d,\"flip\":%d,\"dlogit\":%.6f,\"rlab\":%d,\"dlab\":%d}\n",Wd,cellNames[ci],iti,donor,flip,dlogit,cOutA[iti][colT],cOutA[donor][colT]);
+        fprintf(f,"{\"patch\":1,\"Wd\":%d,\"cell\":\"%s\",\"iti\":%d,\"donor\":%d,\"flip\":%d,\"dlogit\":%.6f,\"rlab\":%d,\"dlab\":%d,\"scale\":%g,\"rand\":%d}\n",Wd,cellNames[ci],iti,donor,flip,dlogit,cOutA[iti][colT],cOutA[donor][colT],pscale,prand);
       }
     }
   }

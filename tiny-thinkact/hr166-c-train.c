@@ -67,7 +67,7 @@ static int GRADLOG=0; // doc252: --gradlog pre-clip grad-norm receipt trace (def
 static int LOCDUMP=0; static int EMITLP=0; static int LP_TF_ONLY=0; static double POSEFF_CLAMP=-1; static double POSEFF_FLOOR=0; static double ATTNTEMP=1.0; static int TEACH=0; static double BLK1BIAS=0; static double LP_SUM=0; static long LP_CNT=0; // doc424 locbuild: --locdump/--emit-target-logprob (default off bit-exact)
 static double REDOTAU=0.0; static int REDOEVERY=0; static int redoEvents=0; static int redoRecycled=0; // doc252 ReDo (--redo tau --redoevery N)
 static double redoAcc[2][170];
-static int HYBRID=0; static int ZEROCURSOR=0; static double AUXCURSOR=0; static double AUXTOT_LAST=0,AUXMSE_ACC=0; static long AUXMSE_N=0; // doc606 hybrid6 instrument static double *GBUF=NULL,*GGRAD=NULL; static _Thread_local double *TLG=NULL; static inline double hybSigmoid(double x){ return x>=0?1.0/(1.0+exp(-x)):exp(x)/(1.0+exp(x)); }
+static int HYBRID=0; static int ZEROCURSOR=0; static double AUXCURSOR=0; static double AUXTOT_LAST=0,AUXMSE_ACC=0; static long AUXMSE_N=0; static double *GBUF=NULL,*GGRAD=NULL; static _Thread_local double *TLG=NULL; static inline double hybSigmoid(double x){ return x>=0?1.0/(1.0+exp(-x)):exp(x)/(1.0+exp(x)); } // doc606 hybrid6 instrument globals
 static void hybridGateEnsure(void); static void hybridGateLoad(const char*path); static _Thread_local const double*TEACHLOGITS_CUR=NULL;
 static int RELADDR=0; static int RELADDRK=0; static int RELADDRGS=0; static int RPSIG=0; static int STOCHK=0; static double SIGA[512]; static int flagsOff187(){ return LOOPK==1 && MTPBETA==0 && IMTPBETA==0 && CARRYBETA==0 && AUXRAND==0 && TEACHMODE==0 && REDOEVERY==0 && RELADDR==0 && RELADDRK==0 && RELADDRGS==0 && RPSIG==0 && STOCHK==0 && ZEROCURSOR==0 && HYBRID==0; }
 
@@ -508,7 +508,7 @@ static double lossGrad(const double*W,const int*ids,int S,const int*lossPos,cons
           dpc+=THETA[jj]*( dqrot[2*jj]*(-e*sa-o*ca) + dqrot[2*jj+1]*(e*ca-o*sa) );
           dqn[qb+2*jj]=dqrot[2*jj]*ca+dqrot[2*jj+1]*sa; dqn[qb+2*jj+1]=-dqrot[2*jj]*sa+dqrot[2*jj+1]*ca;
         }
-        if(AUXCURSOR>0&&auxNsup>0&&t>=auxEq&&t<auxNl){ int cc=(t-auxEq)/3; if(cc>auxWid-1)cc=auxWid-1; double tg=(double)(auxWid-1-cc); double err=pc-tg; dpc+=2.0*AUXCURSOR*err/(double)auxNsup; auxTot+=AUXCURSOR*err*err/(double)auxNsup; AUXMSE_ACC+=err*err; AUXMSE_N++; // doc606 } dpNext=dpc;
+        if(AUXCURSOR>0&&auxNsup>0&&t>=auxEq&&t<auxNl){ int cc=(t-auxEq)/3; if(cc>auxWid-1)cc=auxWid-1; double tg=(double)(auxWid-1-cc); double err=pc-tg; dpc+=2.0*AUXCURSOR*err/(double)auxNsup; auxTot+=AUXCURSOR*err*err/(double)auxNsup; AUXMSE_ACC+=err*err; AUXMSE_N++; } dpNext=dpc; // doc606
       }
       for(int j=0;j<S;j++){ int kb=(j*H+0)*D; for(int jj=0;jj<D/2;jj++){ double ca=cos(j*THETA[jj]),sa=sin(j*THETA[jj]); double da=dkRoH[j*D+2*jj],db=dkRoH[j*D+2*jj+1]; dkn[kb+2*jj]=da*ca+db*sa; dkn[kb+2*jj+1]=-da*sa+db*ca; } }
       free(dkRoH); free(dAh);

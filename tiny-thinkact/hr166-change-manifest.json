@@ -2473,6 +2473,21 @@
    "reversal": "PUT hybrid12 (d403ad19) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid12 stays",
    "newSha256": "0c9b2baba660ee2c578776f6ef54264ca7400fdb6a69978b23bf44190dfa6152",
    "status": "gate-PASS-succab-v110hyb13"
+  },
+  {
+   "id": "doc641-hybrid14-patchprobe",
+   "date": "2026-12-24",
+   "summary": "hybrid14 = hybrid13 (0c9b2bab) + eval-only --patchprobe direction-component swap at digit-slot rows (pre-head, forwardAll untouched); flag-off bit-exact by construction",
+   "claimed": "New patchProbeRun eval mode: component-swap patch (recipient projection on per-slot centroid direction u replaced by opposite-label donor projection, same bin/width) at W7 nidx19/nidx16/nidx13, W6 nidx16 control, nidx10->nidx19 sham; emits flip/dlogit JSONL. No train-path change; forwardAll unmodified.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid13 prepool (v111hyb14)",
+    "patchprobe pp* on 8 banked bins (doc642 loop44 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab both lanes 51539079698/51539084583 PASS; probe5 halt-only patchprobe pp* on h11-h14/f14/e11/e13/e14 (doc641)",
+   "reversal": "PUT hybrid13 (0c9b2bab) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid13 stays",
+   "newSha256": "a1d501b3c496b66310a9919ee8d287859f6876afa4a4f1a61f0f21f0a50c74a2",
+   "status": "gate-PASS-succab-v111hyb14"
   }
  ]
 }

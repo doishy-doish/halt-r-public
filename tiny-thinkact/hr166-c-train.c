@@ -294,6 +294,7 @@ static int PATCHHID_ON=0; static int PATCHHID_SP=-1; static double PATCHHID_DELT
 static int PATCHHID_FULL=0; static double PATCHHID_ROW[170];
 static int PATCHMLP_ON=0; static int PATCHMLP_SP=-1; static double PATCHMLP_ROW[64]; static int PATCHMLP_CAPSP=-1; static double PATCHMLP_CAP[64];
 static double PATCHBETA=1.0;
+static double PATCHMLP_SCALE=1.0;
 static int PATCHX1R_ON=0; static int PATCHX1R_SP=-1; static double PATCHX1R_ROW[64]; static int PATCHX1R_CAPSP=-1; static double PATCHX1R_CAP[64];
 static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){ CURIDS=ids;
   fc->S=S;
@@ -412,7 +413,7 @@ static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){ CURIDS=i
     double *mlpout=dalloc((size_t)S*E);
     for(int p=0;p<S;p++) mvF(W,OFFV[base+6],F,E,c->hid,p*F,mlpout,p*E);
     if(PATCHMLP_CAPSP>=0&&l==1&&PATCHMLP_CAPSP<S){ for(int i=0;i<E;i++) PATCHMLP_CAP[i]=mlpout[PATCHMLP_CAPSP*E+i]; }
-    if(PATCHMLP_ON&&l==1&&PATCHMLP_SP>=0&&PATCHMLP_SP<S){ for(int i=0;i<E;i++) mlpout[PATCHMLP_SP*E+i]=PATCHMLP_ROW[i]; }
+    if(PATCHMLP_ON&&l==1&&PATCHMLP_SP>=0&&PATCHMLP_SP<S){ for(int i=0;i<E;i++) mlpout[PATCHMLP_SP*E+i]+=PATCHMLP_SCALE*(PATCHMLP_ROW[i]-mlpout[PATCHMLP_SP*E+i]); }
     if(PATCHX1R_CAPSP>=0&&l==1&&PATCHX1R_CAPSP<S){ for(int i=0;i<E;i++) PATCHX1R_CAP[i]=c->x1[PATCHX1R_CAPSP*E+i]; }
     if(PATCHX1R_ON&&l==1&&PATCHX1R_SP>=0&&PATCHX1R_SP<S){ for(int i=0;i<E;i++) c->x1[PATCHX1R_SP*E+i]=PATCHX1R_ROW[i]; }
     double *xn2=dalloc((size_t)S*E);
@@ -2553,6 +2554,7 @@ static void x1CrossRun(const double*W,int argc,char**argv){
 static void mlpPatchRun(const double*W,int argc,char**argv){
   const char*path=getArg(argc,argv,"--patchout","patchprobe.jsonl");
   double pbeta=atof(getArg(argc,argv,"--patchbeta","1.0"));
+  double pmscale=atof(getArg(argc,argv,"--patchmlpscale","1.0"));
   const char*arm=getArg(argc,argv,"--arm","T5");
   int savedK=LOOPK; LOOPK=1; double savedA=LOOPA_CUR; LOOPA_CUR=1.0;
   FILE*f=fopen(path,"w"); if(!f){ printf("mlppatch open FAIL\n"); return; }
@@ -2592,9 +2594,9 @@ static void mlpPatchRun(const double*W,int argc,char**argv){
     if(sp19A[iti]<0) continue;
     int donor=-1; for(int j=0;j<60;j++){ if(j!=iti && cOutA[j][5]!=cOutA[iti][6]){ donor=j; break; } }
     if(donor<0) continue;
-    PATCHMLP_ON=1; PATCHBETA=pbeta; PATCHMLP_SP=sp19A[iti]; for(int d=0;d<E;d++) PATCHMLP_ROW[d]=row16[donor][d];
+    PATCHMLP_ON=1; PATCHBETA=pbeta; PATCHMLP_SCALE=pmscale; PATCHMLP_SP=sp19A[iti]; for(int d=0;d<E;d++) PATCHMLP_ROW[d]=row16[donor][d];
     FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,idsAll[iti],sAll[iti],&fc);
-    PATCHMLP_ON=0; PATCHBETA=1.0;
+    PATCHMLP_ON=0; PATCHBETA=1.0; PATCHMLP_SCALE=1.0;
     const double*lg=fc.logits+sp19A[iti]*V;
     int best=0; for(int t=1;t<V;t++) if(lg[t]>lg[best]) best=t;
     int rtok=2+cOutA[iti][6], dtok=2+cOutA[donor][5];
@@ -2603,7 +2605,7 @@ static void mlpPatchRun(const double*W,int argc,char**argv){
     double mWD=lg[best]-lg[dtok];
     double dlogit=lg[rtok]-base19[iti][rtok];
     double dlogitD=lg[dtok]-base19[iti][dtok];
-    fprintf(f,"{\"patch\":1,\"Wd\":7,\"cell\":\"MLPX16to19\",\"iti\":%d,\"donor\":%d,\"flip\":%d,\"dlogit\":%.6f,\"dlogitD\":%.6f,\"rlab\":%d,\"dlab\":%d,\"scale\":1,\"rand\":0,\"beta\":%g,\win\:%d,\drank\:%d,\mWD\:%.6f}\n",iti,donor,flip,dlogit,dlogitD,cOutA[iti][6],cOutA[donor][5],pbeta,best,drank,mWD);
+    fprintf(f,"{\"patch\":1,\"Wd\":7,\"cell\":\"MLPX16to19\",\"iti\":%d,\"donor\":%d,\"flip\":%d,\"dlogit\":%.6f,\"dlogitD\":%.6f,\"rlab\":%d,\"dlab\":%d,\"scale\":1,\"rand\":0,\"beta\":%g,\win\:%d,\drank\:%d,\mWD\:%.6f,\"alpha\":%g}\n",iti,donor,flip,dlogit,dlogitD,cOutA[iti][6],cOutA[donor][5],pbeta,best,drank,mWD,pmscale);
     freeFwd(&fc);
   }
   fclose(f);

@@ -2184,6 +2184,45 @@ static void cpActDump(const double*W,int argc,char**argv){ if(hasArg(argc,argv,"
   fprintf(f,"]}\n"); fclose(f);
   printf("{\"actdump\":\"%s\",\"done\":1}\n",path);
 }
+static void curDumpFreeRun(const double*W,int argc,char**argv){ // doc606 PC4: free-running greedy cursor per generated step
+  const char*path=getArg(argc,argv,"--curdumpfree","curdumpfree.jsonl");
+  int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0;
+  FILE*f=fopen(path,"w"); if(!f){ printf("curdumpfree open FAIL\n"); return; }
+  for(int Wd=4;Wd<=8;Wd++){
+    Item*set=(Item*)malloc(sizeof(Item)*60); armSetBin("T5",Wd,60,2026,set);
+    for(int iti=0;iti<60;iti++){
+      int ids[512]; int S=0;
+      for(int i2=0;set[iti].prompt[i2];i2++) ids[S++]=tok_of_char(set[iti].prompt[i2]);
+      int eq=-1; for(int i2=0;i2<S;i2++) if(ids[i2]==12){eq=i2;break;}
+      int tl=(int)strlen(set[iti].target);
+      double curFR[512]; int nFR=0;
+      char gen[512]; int ng=0;
+      { FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc); const double*cu=fc.lc[0].cursor; for(int t2=0;t2<S;t2++) curFR[nFR++]=cu?cu[t2]:-999.0; freeFwd(&fc); }
+      int firstErr=-1;
+      for(int s2=0;s2<tl;s2++){
+        FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
+        int row=(S-1)*V, best=0; double bv=fc.logits[row];
+        for(int t2=1;t2<V;t2++) if(fc.logits[row+t2]>bv){ bv=fc.logits[row+t2]; best=t2; }
+        const double*cu=fc.lc[0].cursor; double cnew=cu?cu[S-1]:-999.0;
+        freeFwd(&fc);
+        char gc=VOCAB_STR[best]; gen[ng++]=gc;
+        if(firstErr<0 && gc!=set[iti].target[s2]) firstErr=s2;
+        ids[S++]=best; curFR[nFR++]=cnew;
+      }
+      gen[ng]=0;
+      int exact = strcmp(gen,set[iti].target)==0;
+      fprintf(f,"{\"Wd\":%d,\"iti\":%d,\"eq\":%d,\"hyb\":%d,\"plen\":%d,\"exact\":%d,\"firstErr\":%d,\"gen\":\"",Wd,iti,eq,HYBRID?1:0,eq+1,exact,firstErr);
+      for(int i2=0;gen[i2];i2++){ if(gen[i2]=='\n') fprintf(f,"\\n"); else if(gen[i2]=='"') fprintf(f,"\\\""); else fputc(gen[i2],f); }
+      fprintf(f,"\",\"target\":\"");
+      for(int i2=0;set[iti].target[i2];i2++){ if(set[iti].target[i2]=='\n') fprintf(f,"\\n"); else if(set[iti].target[i2]=='"') fprintf(f,"\\\""); else fputc(set[iti].target[i2],f); }
+      fprintf(f,"\",\"curFR\":[");
+      for(int t2=0;t2<nFR;t2++) fprintf(f,"%s%.4f",t2?",":"",curFR[t2]);
+      fprintf(f,"]}\n");
+    }
+    free(set);
+  }
+  fclose(f); LOOPK=savedK; printf("{\"curdumpfree\":\"%s\",\"done\":1}\n",path);
+}
 static void curDumpRun(const double*W,int argc,char**argv){ // doc606 hybrid6: teacher-forced cursor[t] per block, W4..W8 n=60 seed2026 arm T5
   const char*path=getArg(argc,argv,"--curdump","curdump.jsonl");
   int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0;
@@ -2217,6 +2256,7 @@ static int eval_main(int argc,char**argv){
   { const char*cl=getArg(argc,argv,"--clamp",""); if(cl[0]){ int cb=-1,cu=-1; if(sscanf(cl,"%d:%d",&cb,&cu)!=2||cb<0||cb>1||cu<0||cu>=170){ printf("bad --clamp B:U\n"); return 1; } CLAMPB=cb; CLAMPU=cu; } } // doc294
   double *W=dalloc(NPARAM);
   if(loadWarm(binPath,W)!=0){ printf("eval load FAIL %s\n",binPath); return 1; }
+  if(hasArg(argc,argv,"--curdumpfree")){ curDumpFreeRun(W,argc,argv); free(W); return 0; } // doc606 PC4
   if(hasArg(argc,argv,"--curdump")){ curDumpRun(W,argc,argv); free(W); return 0; } // doc606 hybrid6
   if(hasArg(argc,argv,"--cpfit")){ cpFitRun(W,argc,argv); free(W); return 0; } // doc401
   if(hasArg(argc,argv,"--actdump")){ cpActDump(W,argc,argv); free(W); return 0; } // doc401

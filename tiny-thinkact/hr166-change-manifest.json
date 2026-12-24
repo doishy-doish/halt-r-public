@@ -2638,6 +2638,21 @@
    "reversal": "PUT hybrid23 (929ca585) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid23 stays",
    "newSha256": "6eefe85b7dfdb576b487051300111521074fcbc9cc2af59de564099909f8cf7b",
    "status": "gate-PASS-succab-v121hyb24"
+  },
+  {
+   "id": "doc665-hybrid25-x1cross",
+   "date": "2026-12-24",
+   "summary": "hybrid25 = hybrid24 (6eefe85b) + PATCHX1R donor x1-row capture/transplant + x1CrossRun (--x1cross: donor x1+mlpout rows col5->col6); eval-only, flag-off bit-exact",
+   "claimed": "PATCHX1R_CAPSP/CAP capture + PATCHX1R_ON/SP/ROW transplant on c->x1 at l==1 (renamed from doc665 PATCHX1 to avoid loop49 PATCHX1 collision). x1CrossRun clones mlpPatchRun with both donor rows patched; quoted win/drank/mWD emit. Defaults off = hybrid24.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid24 prepool (v122hyb25)",
+    "x1cross c1 runs on 8 banked bins (doc666 loop56 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab both lanes 51573872848/51573876193 PASSx2; probe5 halt-only c1 runs (doc665)",
+   "reversal": "PUT hybrid24 (6eefe85b) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid24 stays",
+   "newSha256": "458dba9faf656594d101c30aacbd618962185e7d8887b3ed2ad2cbe812d781bb",
+   "status": "gate-PASS-succab-v122hyb25"
   }
  ]
 }

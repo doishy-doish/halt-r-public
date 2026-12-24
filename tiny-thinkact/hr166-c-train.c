@@ -2260,6 +2260,43 @@ static void frColBitsRun(const double*W,int argc,char**argv){
   }
   fclose(f); LOOPK=savedK; printf("{\"frcolbits\":\"%s\",\"done\":1}\n",path);
 }
+static void rProbeRun(const double*W,int argc,char**argv){
+  const char*path=getArg(argc,argv,"--rprobe","rprobe.jsonl");
+  int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0;
+  FILE*f=fopen(path,"w"); if(!f){printf("rprobe open FAIL\n");return;}
+  for(int Wd=7;Wd<=9;Wd++){
+    Item*set=(Item*)malloc(sizeof(Item)*60); armSetBin("T5",Wd,60,2026,set);
+    long okP[4]={0,0,0,0};
+    for(int iti=0;iti<60;iti++){
+      int a=0,b=0; if(sscanf(set[iti].prompt,"%d+%d=",&a,&b)!=2) continue;
+      int dA=(a/1000)%10, dB=(b/1000)%10;
+      int pert[4][2]; pert[0][0]=a; pert[0][1]=b;
+      pert[1][0]=b; pert[1][1]=a;
+      pert[2][0]=a+(dA==9?-9000:1000); pert[2][1]=b;
+      pert[3][0]=a; pert[3][1]=b+(dB==9?-9000:1000);
+      int tl=(int)strlen(set[iti].target);
+      for(int p=0;p<4;p++){
+        char pr[64]; snprintf(pr,sizeof(pr),"%0*d+%0*d=",Wd,pert[p][0],Wd,pert[p][1]);
+        int ids[512]; int S=0;
+        for(int i2=0;pr[i2];i2++) ids[S++]=tok_of_char(pr[i2]);
+        int eq=S-1;
+        for(int i2=0;i2<tl;i2++) ids[S++]=tok_of_char(set[iti].target[i2]);
+        FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
+        int allok=1;
+        for(int c2=0;c2<3;c2++){
+          int row=(eq+c2)*V; int best=0; double bv=fc.logits[row];
+          for(int v2=1;v2<V;v2++) if(fc.logits[row+v2]>bv){bv=fc.logits[row+v2];best=v2;}
+          if(best!=tok_of_char(set[iti].target[c2])) allok=0;
+        }
+        freeFwd(&fc);
+        if(allok) okP[p]++;
+      }
+    }
+    fprintf(f,"{\"Wd\":%d,\"base\":%ld,\"swap\":%ld,\"pertA\":%ld,\"pertB\":%ld,\"R\":%.4f}\n",Wd,okP[0],okP[1],okP[2],okP[3],(okP[1]+okP[2]+okP[3])/180.0);
+    free(set);
+  }
+  fclose(f); LOOPK=savedK; printf("{\"rprobe\":\"%s\",\"done\":1}\n",path);
+}
 static void curDumpFreeRun(const double*W,int argc,char**argv){ // doc606 PC4: free-running greedy cursor per generated step
   const char*path=getArg(argc,argv,"--curdumpfree","curdumpfree.jsonl");
   int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0;
@@ -2335,7 +2372,8 @@ static int eval_main(int argc,char**argv){
   if(loadWarm(binPath,W)!=0){ printf("eval load FAIL %s\n",binPath); return 1; }
   if(hasArg(argc,argv,"--zeropair1")) ZEROPAIR1=1; // doc611 hybrid8 eval-only (train main never parses this; flag stays 0 in training)
   if(hasArg(argc,argv,"--colbits")){ colBitsRun(W,argc,argv); free(W); return 0; }
-  if(hasArg(argc,argv,"--frcolbits")){ frColBitsRun(W,argc,argv); free(W); return 0; } // doc607 hybrid7
+  if(hasArg(argc,argv,"--frcolbits")){ frColBitsRun(W,argc,argv); free(W); return 0; }
+  if(hasArg(argc,argv,"--rprobe")){ rProbeRun(W,argc,argv); free(W); return 0; } // doc607 hybrid7
   if(hasArg(argc,argv,"--curdumpfree")){ curDumpFreeRun(W,argc,argv); free(W); return 0; } // doc606 PC4
   if(hasArg(argc,argv,"--curdump")){ curDumpRun(W,argc,argv); free(W); return 0; } // doc606 hybrid6
   if(hasArg(argc,argv,"--cpfit")){ cpFitRun(W,argc,argv); free(W); return 0; } // doc401

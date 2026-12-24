@@ -2713,6 +2713,21 @@
    "reversal": "PUT hybrid28 (d2ff666b) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid28 stays",
    "newSha256": "7db225587323a8b925424aa2fdfe7f4835f58499c5cd72039e41053fa4e98fff",
    "status": "gate-PASS-succab-v126hyb29"
+  },
+  {
+   "id": "doc683-hybrid30-dropsign",
+   "date": "2026-12-24",
+   "summary": "hybrid30 = hybrid29 (7db22558) + --dropsign filter in droptk selection (neg/pos hid only); eval-only, sign=0 default = hybrid29, flag-off bit-exact",
+   "claimed": "dsign arg filters droptk candidates by donor hid sign (cval=-1e18 excluded); emits dsign field. Default 0 = hybrid29 droptopk.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid29 prepool (v127hyb30)",
+    "signdrop n2/p2 runs on 8 banked bins (doc684 loop65 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab both lanes 51585378846/51585382876 PASSx2; probe5 halt-only n2/p2 runs (doc683)",
+   "reversal": "PUT hybrid29 (7db22558) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid29 stays",
+   "newSha256": "637905c91a7ed65b56fb496be590ed232211369c21b9057183977a65fe749b3b",
+   "status": "gate-PASS-succab-v127hyb30"
   }
  ]
 }

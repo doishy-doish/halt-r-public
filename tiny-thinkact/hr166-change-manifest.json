@@ -2968,6 +2968,21 @@
    "reversal": "PUT hybrid46 (aa3aaf3d) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid46 stays",
    "newSha256": "2e3325cc782496cf9c9b57e3f95e83f21559ff97bc9c0aa5b08376dcf2597e68",
    "status": "gate-PASS-succab-v143hyb47"
+  },
+  {
+   "id": "doc918-hybrid48-ln",
+   "date": "2026-12-24",
+   "summary": "hybrid48 = hybrid47 (2e3325cc) + hdr ln emits ln10/ln20/ln11/ln21 (OFFV[3]/[6]/[10]/[13], 64 flat each); eval-only, flag-off bit-exact",
+   "claimed": "patchprobe hdr line gains ln10[64], ln20[64], ln11[64], ln21[64] = ln1.w/ln2.w both blocks; no forward/training numerics touched.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid47 prepool (v144hyb48)",
+    "ln dump runs 8 bins (doc918 loop182 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab v144hyb48 halt 51642044489/duck 51642047611 PASSx2; probe5 halt-only n9 ln runs (doc918)",
+   "reversal": "PUT hybrid47 (2e3325cc) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid47 stays",
+   "newSha256": "d9f3e635f0f87a7add6c0e08a3744d820f20e74bb81578e1f1657c649bc44956",
+   "status": "gate-PASS-succab-v144hyb48"
   }
  ]
 }

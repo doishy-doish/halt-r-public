@@ -2193,12 +2193,11 @@ static void curDumpRun(const double*W,int argc,char**argv){ // doc606 hybrid6: t
     for(int iti=0;iti<60;iti++){
       int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&set[iti],ids,lp,lt,&S,&pl,&np);
       int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;}
-      double*tca,*tsa; trigBuildG(ids,S,&tca,&tsa); double*x0=embedG(W,ids,S);
-      PassCache pcc; memset(&pcc,0,sizeof(pcc)); forwardPassG(W,x0,&pcc,tca,tsa,S);
-      fprintf(f,"{\"Wd\":%d,\"iti\":%d,\"S\":%d,\"eq\":%d,\"cur0\":[",Wd,iti,S,eq);
-      for(int b=0;b<2;b++){ if(b) fprintf(f,"],\"cur1\":["); const double*cu=HYBRID?pcc.lc[b].cursor:NULL; for(int t=0;t<S;t++) fprintf(f,"%s%.4f",t?",":"",cu?cu[t]:0.0); }
+      FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc); // doc606: forwardAll is hybrid-aware; blocksForwardG (forwardPassG) has NO hybrid branch
+      fprintf(f,"{\"Wd\":%d,\"iti\":%d,\"S\":%d,\"eq\":%d,\"hyb\":%d,\"cur0\":[",Wd,iti,S,eq,HYBRID?1:0);
+      for(int b=0;b<2;b++){ if(b) fprintf(f,"],\"cur1\":["); const double*cu=fc.lc[b].cursor; for(int t=0;t<S;t++) fprintf(f,"%s%.4f",t?",":"",cu?cu[t]:-999.0); }
       fprintf(f,"]}\n");
-      freePassG(&pcc); free(x0); free(tca); free(tsa);
+      freeFwd(&fc);
     }
     free(set);
   }

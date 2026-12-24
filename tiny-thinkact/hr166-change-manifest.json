@@ -2698,6 +2698,21 @@
    "reversal": "PUT hybrid27 (061a57d4) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid27 stays",
    "newSha256": "d2ff666b1f1a3f5e787166cffe00bc543b2d4f33fabe8d7c224e00274ec3c5c2",
    "status": "gate-PASS-succab-v125hyb28"
+  },
+  {
+   "id": "doc675-hybrid29-droptopk",
+   "date": "2026-12-24",
+   "summary": "hybrid29 = hybrid28 (d2ff666b) + --droptopk causal drop in mlpPatchRun (subtract topK donor hid contributions from PATCHMLP_ROW); eval-only, K=0 default, flag-off bit-exact",
+   "claimed": "droptk arg; pass2 computes per-neuron contrib (donor hid x Wdown1 x head dir at approx-xn2 rms), sorts desc, subtracts topK contributions from transplanted row; emits dropk/top1. K=0 = hybrid28.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid28 prepool (v126hyb29)",
+    "droptopk k1/k10 runs on 8 banked bins (doc676 loop61 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab both lanes 51582312778/51582317000 PASSx2; probe5 halt-only k1/k10 runs (doc675)",
+   "reversal": "PUT hybrid28 (d2ff666b) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid28 stays",
+   "newSha256": "7db225587323a8b925424aa2fdfe7f4835f58499c5cd72039e41053fa4e98fff",
+   "status": "gate-PASS-succab-v126hyb29"
   }
  ]
 }

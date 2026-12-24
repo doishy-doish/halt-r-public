@@ -2558,6 +2558,7 @@ static void mlpPatchRun(const double*W,int argc,char**argv){
   double pbeta=atof(getArg(argc,argv,"--patchbeta","1.0"));
   double pmscale=atof(getArg(argc,argv,"--patchmlpscale","1.0"));
   int rowdump=hasArg(argc,argv,"--rowdump");
+  int droptk=atoi(getArg(argc,argv,"--droptopk","0"));
   const char*arm=getArg(argc,argv,"--arm","T5");
   int savedK=LOOPK; LOOPK=1; double savedA=LOOPA_CUR; LOOPA_CUR=1.0;
   FILE*f=fopen(path,"w"); if(!f){ printf("mlppatch open FAIL\n"); return; }
@@ -2601,6 +2602,13 @@ static void mlpPatchRun(const double*W,int argc,char**argv){
     int donor=-1; for(int j=0;j<60;j++){ if(j!=iti && cOutA[j][5]!=cOutA[iti][6]){ donor=j; break; } }
     if(donor<0) continue;
     PATCHMLP_ON=1; PATCHBETA=pbeta; PATCHMLP_SCALE=pmscale; PATCHMLP_SP=sp19A[iti]; for(int d=0;d<E;d++) PATCHMLP_ROW[d]=row16[donor][d];
+    int top1n=-1;
+    if(droptk>0){ double dirv[64]; double ssx=0; for(int d=0;d<E;d++){ double xv=xrow19[iti][d]+row16[donor][d]; ssx+=xv*xv; } double rX=1.0/sqrt(ssx/E+1e-6); int dtok2=2+cOutA[donor][5];
+      for(int o=0;o<E;o++) dirv[o]=(W[OFFV[2]+4*E+o]-W[OFFV[2]+dtok2*E+o])*W[OFFV[1]+o]*rX;
+      double cval[170]; int perm[170]; for(int j=0;j<F;j++){ double u=0; for(int o=0;o<E;o++) u+=dirv[o]*W[OFFV[16]+o*F+j]; cval[j]=hidrow16[donor][j]*u; perm[j]=j; }
+      for(int a=0;a<F;a++) for(int b=a+1;b<F;b++) if(cval[perm[b]]>cval[perm[a]]){ int tmp=perm[a]; perm[a]=perm[b]; perm[b]=tmp; }
+      top1n=perm[0];
+      for(int kk=0;kk<droptk&&kk<F;kk++){ int j=perm[kk]; for(int d=0;d<E;d++) PATCHMLP_ROW[d]-=hidrow16[donor][j]*W[OFFV[16]+d*F+j]; } }
     FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,idsAll[iti],sAll[iti],&fc);
     PATCHMLP_ON=0; PATCHBETA=1.0; PATCHMLP_SCALE=1.0;
     const double*lg=fc.logits+sp19A[iti]*V;
@@ -2611,7 +2619,7 @@ static void mlpPatchRun(const double*W,int argc,char**argv){
     double mWD=lg[best]-lg[dtok];
     double dlogit=lg[rtok]-base19[iti][rtok];
     double dlogitD=lg[dtok]-base19[iti][dtok];
-    fprintf(f,"{\"patch\":1,\"Wd\":7,\"cell\":\"MLPX16to19\",\"iti\":%d,\"donor\":%d,\"flip\":%d,\"dlogit\":%.6f,\"dlogitD\":%.6f,\"rlab\":%d,\"dlab\":%d,\"scale\":1,\"rand\":0,\"beta\":%g,\win\:%d,\drank\:%d,\mWD\:%.6f,\"alpha\":%g}\n",iti,donor,flip,dlogit,dlogitD,cOutA[iti][6],cOutA[donor][5],pbeta,best,drank,mWD,pmscale);
+    fprintf(f,"{\"patch\":1,\"Wd\":7,\"cell\":\"MLPX16to19\",\"iti\":%d,\"donor\":%d,\"flip\":%d,\"dlogit\":%.6f,\"dlogitD\":%.6f,\"rlab\":%d,\"dlab\":%d,\"scale\":1,\"rand\":0,\"beta\":%g,\win\:%d,\drank\:%d,\mWD\:%.6f,\"alpha\":%g,\"dropk\":%d,\"top1\":%d}\n",iti,donor,flip,dlogit,dlogitD,cOutA[iti][6],cOutA[donor][5],pbeta,best,drank,mWD,pmscale,droptk,top1n);
     if(rowdump){ fprintf(f,"{\"rowdump\":1,\"iti\":%d,\"xn2\":[",iti); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",fc.xFinal[sp19A[iti]*E+i2]); fprintf(f,"],\"x1r\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",xrow19[iti][i2]); fprintf(f,"],\"mD\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",PATCHMLP_ROW[i2]); fprintf(f,"],\"mR\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",row19[iti][i2]); fprintf(f,"],\"hidD\":["); for(int i2=0;i2<F;i2++) fprintf(f,"%s%.8g",i2?",":"",hidrow16[iti][i2]); fprintf(f,"]}\n"); }
     freeFwd(&fc);
   }

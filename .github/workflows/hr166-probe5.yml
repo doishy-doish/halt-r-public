@@ -1,0 +1,58 @@
+name: "HR166 eval probe5 doc641 (patchprobe passthrough; triples always)"
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "p1"
+        required: true
+      runid:
+        default: "0"
+        required: true
+      srcartifact:
+        default: "hr166-ladder-v97hyb3-h11-ign"
+        required: true
+      attnq:
+        default: ""
+        required: false
+      extra:
+        default: "--hybrid"
+        required: false
+      pos:
+        default: "stag"
+        required: true
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: "Stage + compile"
+        run: |
+          cp tiny-thinkact/hr166-c-train.c hr166-c-train.c
+          cp tiny-thinkact/hr166-warm-mega9201.bin .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -fopenmp -o hr166c hr166-c-train.c -lm && echo COMPILE-OK
+      - name: "Download banked checkpoint"
+        run: |
+          gh run download ${{ inputs.runid }} -n ${{ inputs.srcartifact }} --dir dl
+          cp dl/ign.bin probe.bin && ls -l probe.bin
+      - name: "Eval probe3 (flags via extra/attnq inputs)"
+        run: |
+          ./hr166c eval probe.bin --loop 1 --arm T5 --pos ${{ inputs.pos }} ${{ inputs.extra }} ${{ inputs.attnq }} --evalcarry --emit-target-logprob --triples --triples-out probe-triples.jsonl > probe-base.json || echo FAIL-probe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr166-probe3-${{ inputs.tag }}-out
+          path: |
+            probe-base.json
+            probe-triples.jsonl
+            curdump.jsonl
+            actdump.json
+            patchprobe.jsonl
+            attnq.jsonl
+          if-no-files-found: warn

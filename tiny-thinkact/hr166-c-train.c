@@ -2536,9 +2536,11 @@ static void mlpPatchRun(const double*W,int argc,char**argv){
     int best=0; for(int t=1;t<V;t++) if(lg[t]>lg[best]) best=t;
     int rtok=2+cOutA[iti][6], dtok=2+cOutA[donor][5];
     int flip=(best==dtok)?1:0;
+    int drank=1; for(int t=0;t<V;t++) if(lg[t]>lg[dtok]) drank++;
+    double mWD=lg[best]-lg[dtok];
     double dlogit=lg[rtok]-base19[iti][rtok];
     double dlogitD=lg[dtok]-base19[iti][dtok];
-    fprintf(f,"{\"patch\":1,\"Wd\":7,\"cell\":\"MLPX16to19\",\"iti\":%d,\"donor\":%d,\"flip\":%d,\"dlogit\":%.6f,\"dlogitD\":%.6f,\"rlab\":%d,\"dlab\":%d,\"scale\":1,\"rand\":0,\"beta\":%g}\n",iti,donor,flip,dlogit,dlogitD,cOutA[iti][6],cOutA[donor][5],pbeta);
+    fprintf(f,"{\"patch\":1,\"Wd\":7,\"cell\":\"MLPX16to19\",\"iti\":%d,\"donor\":%d,\"flip\":%d,\"dlogit\":%.6f,\"dlogitD\":%.6f,\"rlab\":%d,\"dlab\":%d,\"scale\":1,\"rand\":0,\"beta\":%g,\win\:%d,\drank\:%d,\mWD\:%.6f}\n",iti,donor,flip,dlogit,dlogitD,cOutA[iti][6],cOutA[donor][5],pbeta,best,drank,mWD);
     freeFwd(&fc);
   }
   fclose(f);

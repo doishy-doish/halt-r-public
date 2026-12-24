@@ -2217,6 +2217,49 @@ static void colBitsRun(const double*W,int argc,char**argv){ // doc607 hybrid7: T
   }
   fclose(f); LOOPK=savedK; printf("{\"colbits\":\"%s\",\"done\":1}\n",path);
 }
+static void frColBitsRun(const double*W,int argc,char**argv){
+  const char*path=getArg(argc,argv,"--frcolbits","frcolbits.jsonl");
+  int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0;
+  FILE*f=fopen(path,"w"); if(!f){printf("frcolbits open FAIL\n");return;}
+  for(int Wd=4;Wd<=14;Wd++){
+    Item*set=(Item*)malloc(sizeof(Item)*60); armSetBin("T5",Wd,60,2026,set);
+    long exactFull=0;
+    double frBitsSum[16]={0},genBitsSum[16]={0}; long bitsN[16]={0},frColExactA[16]={0};
+    for(int iti=0;iti<60;iti++){
+      int ids[512]; int S=0;
+      for(int i2=0;set[iti].prompt[i2];i2++) ids[S++]=tok_of_char(set[iti].prompt[i2]);
+      int tl=(int)strlen(set[iti].target);
+      int goldIds[512]; for(int i2=0;i2<tl;i2++) goldIds[i2]=tok_of_char(set[iti].target[i2]);
+      int colAll[16]; for(int c2=0;c2<16;c2++) colAll[c2]=1;
+      char gen[512]; int ng=0;
+      for(int s2=0;s2<tl;s2++){
+        FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
+        int row=(S-1)*V; double mx=fc.logits[row]; for(int v2=1;v2<V;v2++) if(fc.logits[row+v2]>mx) mx=fc.logits[row+v2];
+        double sm=0; for(int v2=0;v2<V;v2++) sm+=exp(fc.logits[row+v2]-mx);
+        double lse=mx+log(sm);
+        int best=0; double bv=fc.logits[row]; for(int v2=1;v2<V;v2++) if(fc.logits[row+v2]>bv){bv=fc.logits[row+v2];best=v2;}
+        int gtok=goldIds[s2];
+        double frBits=-(fc.logits[row+gtok]-lse)/0.6931471805599453;
+        double genBits=-(fc.logits[row+best]-lse)/0.6931471805599453;
+        freeFwd(&fc);
+        char gc=VOCAB_STR[best]; gen[ng++]=gc; ids[S++]=best;
+        if(set[iti].target[s2]=='\n') continue;
+        int col=0; for(int u2=0;u2<s2;u2++) if(set[iti].target[u2]=='\n') col++;
+        if(col>=Wd||col>=16) continue;
+        frBitsSum[col]+=frBits; genBitsSum[col]+=genBits; bitsN[col]++;
+        if(gc!=set[iti].target[s2]) colAll[col]=0;
+      }
+      gen[ng]=0;
+      if(strcmp(gen,set[iti].target)==0) exactFull++;
+      for(int c2=0;c2<Wd;c2++) if(colAll[c2]) frColExactA[c2]++;
+    }
+    fprintf(f,"{\"Wd\":%d,\"exactFull\":%ld,\"cols\":[",Wd,exactFull);
+    for(int c=0;c<Wd;c++) fprintf(f,"%s{\"col\":%d,\"frBits\":%.4f,\"genBits\":%.4f,\"frColExact\":%ld,\"n\":%ld}",c?",":"",c,bitsN[c]?frBitsSum[c]/bitsN[c]:0.0,bitsN[c]?genBitsSum[c]/bitsN[c]:0.0,frColExactA[c],bitsN[c]);
+    fprintf(f,"]}\n");
+    free(set);
+  }
+  fclose(f); LOOPK=savedK; printf("{\"frcolbits\":\"%s\",\"done\":1}\n",path);
+}
 static void curDumpFreeRun(const double*W,int argc,char**argv){ // doc606 PC4: free-running greedy cursor per generated step
   const char*path=getArg(argc,argv,"--curdumpfree","curdumpfree.jsonl");
   int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0;
@@ -2291,7 +2334,8 @@ static int eval_main(int argc,char**argv){
   double *W=dalloc(NPARAM);
   if(loadWarm(binPath,W)!=0){ printf("eval load FAIL %s\n",binPath); return 1; }
   if(hasArg(argc,argv,"--zeropair1")) ZEROPAIR1=1; // doc611 hybrid8 eval-only (train main never parses this; flag stays 0 in training)
-  if(hasArg(argc,argv,"--colbits")){ colBitsRun(W,argc,argv); free(W); return 0; } // doc607 hybrid7
+  if(hasArg(argc,argv,"--colbits")){ colBitsRun(W,argc,argv); free(W); return 0; }
+  if(hasArg(argc,argv,"--frcolbits")){ frColBitsRun(W,argc,argv); free(W); return 0; } // doc607 hybrid7
   if(hasArg(argc,argv,"--curdumpfree")){ curDumpFreeRun(W,argc,argv); free(W); return 0; } // doc606 PC4
   if(hasArg(argc,argv,"--curdump")){ curDumpRun(W,argc,argv); free(W); return 0; } // doc606 hybrid6
   if(hasArg(argc,argv,"--cpfit")){ cpFitRun(W,argc,argv); free(W); return 0; } // doc401
@@ -2299,7 +2343,7 @@ static int eval_main(int argc,char**argv){
   printf("{"); if(EMITLP){ LP_SUM=0; LP_CNT=0; } double pwPrevSum=0; long pwPrevCnt=0;
   { Item *set0=malloc(sizeof(Item)*30); armSetBin(arm,4,30,4242,set0);
     int c0=exactEval(W,set0,30); printf("\"own44\":%d",c0); free(set0); }
-  for(int Wd=4;Wd<=10;Wd++){
+  for(int Wd=4;Wd<=(hasArg(argc,argv,"--wideexact")?14:10);Wd++){
     Item *set=malloc(sizeof(Item)*60); armSetBin(arm,Wd,60,2026,set);
     int c=exactEval(W,set,60); if(EMITLP) tfBitsAccum(W,set,60);
     printf(",\"W%d\":%d", Wd, c); if(EMITLP && LP_CNT>pwPrevCnt){ printf(",\"bitsW%d\":%g,\"ntokW%d\":%ld", Wd, (LP_SUM-pwPrevSum)/(double)(LP_CNT-pwPrevCnt), Wd, LP_CNT-pwPrevCnt); pwPrevSum=LP_SUM; pwPrevCnt=LP_CNT; }

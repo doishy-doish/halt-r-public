@@ -2668,6 +2668,21 @@
    "reversal": "PUT hybrid25 (458dba9f) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid25 stays",
    "newSha256": "b1a3a2e8f0b63941048db43f7d6d7fb5f7d9e7e3101f520fcb209bc15a20bbb1",
    "status": "gate-PASS-succab-v123hyb26"
+  },
+  {
+   "id": "doc671-hybrid27-rowdump",
+   "date": "2026-12-24",
+   "summary": "hybrid27 = hybrid26 (b1a3a2e8) + --rowdump emit in mlpPatchRun (xn2/x1r/mD/mR rows + head rows tok2/3/4 + gain header); eval-only, flag-off bit-exact",
+   "claimed": "rowdump gated emit only; pass1 captures recipient x1 row via PATCHX1R_CAP at sp19; header dumps W head rows OFFV[2] tok2-4 and gain OFFV[1]. Defaults off = hybrid26.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid26 prepool (v124hyb27)",
+    "rowdump d1 runs on 8 banked bins (doc672 loop59 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab both lanes 51578182253/51578186139 PASSx2; probe5 halt-only d1 runs (doc671)",
+   "reversal": "PUT hybrid26 (b1a3a2e8) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid26 stays",
+   "newSha256": "061a57d461fc41473a860f16075539c6c7ee32edf9fc763de89d29e9a7d08435",
+   "status": "gate-PASS-succab-v124hyb27"
   }
  ]
 }

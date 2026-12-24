@@ -2788,6 +2788,21 @@
    "reversal": "PUT hybrid33 (123df48f) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid33 stays",
    "newSha256": "2ef07a93859150c1b2626854f4a0c5578f4fa281aa02e861163d0b794e697a68",
    "status": "gate-PASS-succab-v131hyb34"
+  },
+  {
+   "id": "doc703-hybrid35-headrows13",
+   "date": "2026-12-24",
+   "summary": "hybrid35 = hybrid34 (2ef07a93) + rowdump header emits all 13 head rows (t=0..V-1); eval-only, flag-off bit-exact",
+   "claimed": "rowdump header headrows loop extended from t=2..4 to t=0..V-1 with separator t<V-1. No computation change.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid34 prepool (v132hyb35)",
+    "rowdump hd h12/f14/e14 runs (doc704 loop75 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab v132hyb35 halt 51597643271/duck 51597646921 PASSx2; probe5 halt-only hd runs (doc703)",
+   "reversal": "PUT hybrid34 (2ef07a93) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid34 stays",
+   "newSha256": "a32878f9973af77b9b31b62a7f2876a8e05198a548e87742a3e7739b57f2d900",
+   "status": "gate-PASS-succab-v132hyb35"
   }
  ]
 }

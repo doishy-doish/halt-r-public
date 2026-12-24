@@ -2428,6 +2428,21 @@
    "reversal": "PUT hybrid9 (72c94c04) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid9 stays",
    "newSha256": "07969c45b582fbe2597851b948728f19fd58b514c1ff3b885553ad4ff1bb7764",
    "status": "gate-PASS-succab-v107hyb10"
+  },
+  {
+   "id": "doc626-hybrid11-cust2",
+   "date": "2026-12-24",
+   "summary": "hybrid11 = hybrid10 (07969c45) + 8 appended rawans cust cases (idx16-23: W7 carry-depth family + 2 W8 probes); eval-only, training math unchanged",
+   "claimed": "--rawans cust list extended 16 -> 24 cases (W7: 9999999+9999999, 1234567+7654321, 5000000+5000000, 1000000+1, 2222222+8888888, 8999999+1; W8: 99999999+1, 12345678+87654321). No train-path change; all prior eval paths untouched.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid10 prepool (v108hyb11)",
+    "cust2 rawans on 8 banked bins (doc627 loop37 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab both lanes; PASS -> probe3 halt-only rawans cw* on h11-h14/f14/e11/e13/e14 (doc627)",
+   "reversal": "PUT hybrid10 (07969c45) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid10 stays",
+   "newSha256": "428ebc985d435d2a7cd5a04a9547a55fb68bb572da061efbf60c4a4966dd6a36",
+   "status": "gate-PASS-succab-v108hyb11"
   }
  ]
 }

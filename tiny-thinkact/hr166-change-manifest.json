@@ -2653,6 +2653,21 @@
    "reversal": "PUT hybrid24 (6eefe85b) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid24 stays",
    "newSha256": "458dba9faf656594d101c30aacbd618962185e7d8887b3ed2ad2cbe812d781bb",
    "status": "gate-PASS-succab-v122hyb25"
+  },
+  {
+   "id": "doc667-hybrid26-mlpscale",
+   "date": "2026-12-24",
+   "summary": "hybrid26 = hybrid25 (458dba9f) + PATCHMLP_SCALE blend (--patchmlpscale): mlpout row = recip + alpha*(donor-recip) at transplant; eval-only, alpha=1 default, flag-off bit-exact",
+   "claimed": "PATCHMLP_SCALE global default 1.0; forwardAll mlpout patchpoint blends toward PATCHMLP_ROW by SCALE. mlpPatchRun reads --patchmlpscale, emits alpha field. x1CrossRun never sets SCALE (alpha1 blend). Defaults = hybrid25.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid25 prepool (v123hyb26)",
+    "alpha2 a2 runs on 8 banked bins (doc668 loop57 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab both lanes 51575740934/51575745173 PASSx2; probe5 halt-only a2 runs (doc667)",
+   "reversal": "PUT hybrid25 (458dba9f) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid25 stays",
+   "newSha256": "b1a3a2e8f0b63941048db43f7d6d7fb5f7d9e7e3101f520fcb209bc15a20bbb1",
+   "status": "gate-PASS-succab-v123hyb26"
   }
  ]
 }

@@ -2163,12 +2163,13 @@ static void patchProbeRun(const double*W,int argc,char**argv){
   FILE*f=fopen(path,"w"); if(!f){ printf("patchprobe open FAIL\n"); return; }
   int widths[2]={6,7};
   int slots[4]={10,13,16,19};
-  const char*cellNames[5]={"W7n19","W7n16","W7n13","W6n16","SHAM10to19"};
-  int cellWd[5]={7,7,7,6,7};
-  int cellT[5]={3,2,1,2,3};
-  int cellS[5]={3,2,1,2,0};
-  int cellColT[5]={6,5,4,5,6};
-  int cellColS[5]={6,5,4,5,3};
+  const char*cellNames[6]={"W7n19","W7n16","W7n13","W6n16","SHAM10to19","X16to19"};
+  int cellWd[6]={7,7,7,6,7,7};
+  int cellT[6]={3,2,1,2,3,3};
+  int cellS[6]={3,2,1,2,0,2};
+  int cellColT[6]={6,5,4,5,6,6};
+  int cellColS[6]={6,5,4,5,3,5};
+  int cellColD[6]={6,5,4,5,3,5};
   static double rows[60][4][64];
   static double lgrow[60][4][13];
   static int cOutA[60][8];
@@ -2192,26 +2193,27 @@ static void patchProbeRun(const double*W,int argc,char**argv){
       freeFwd(&fc);
     }
     free(set);
-    for(int ci=0;ci<5;ci++){
+    for(int ci=0;ci<6;ci++){
       if(cellWd[ci]!=Wd) continue;
-      int tS=cellT[ci], sS=cellS[ci], colT=cellColT[ci], colS=cellColS[ci];
+      int tS=cellT[ci], sS=cellS[ci], colT=cellColT[ci], colS=cellColS[ci], colD=cellColD[ci];
       double m0[64],m1[64]; int n0=0,n1=0;
       for(int d=0;d<E;d++){ m0[d]=0; m1[d]=0; }
       for(int iti=0;iti<60;iti++){ if(cOutA[iti][colS]==1){ n1++; for(int d=0;d<E;d++) m1[d]+=rows[iti][sS][d]; } else { n0++; for(int d=0;d<E;d++) m0[d]+=rows[iti][sS][d]; } }
       double nrm=0; for(int d=0;d<E;d++){ m0[d]/=(n0?n0:1); m1[d]/=(n1?n1:1); uhat[d]=m1[d]-m0[d]; nrm+=uhat[d]*uhat[d]; } nrm=sqrt(nrm); if(nrm<1e-12) continue;
       for(int d=0;d<E;d++) uhat[d]/=nrm;
-      if(prand>0 && ci==0){ uint32_t rs=(uint32_t)(prand*2654435761u+12345u); double rn=0; for(int d=0;d<E;d++){ rs=rs*1664525u+1013904223u; uhat[d]=((double)(rs>>8)/16777216.0)*2.0-1.0; rn+=uhat[d]*uhat[d]; } rn=sqrt(rn); if(rn>1e-12) for(int d=0;d<E;d++) uhat[d]/=rn; }
+      if(prand>0 && (ci==0||ci==5)){ uint32_t rs=(uint32_t)(prand*2654435761u+12345u); double rn=0; for(int d=0;d<E;d++){ rs=rs*1664525u+1013904223u; uhat[d]=((double)(rs>>8)/16777216.0)*2.0-1.0; rn+=uhat[d]*uhat[d]; } rn=sqrt(rn); if(rn>1e-12) for(int d=0;d<E;d++) uhat[d]/=rn; }
       for(int iti=0;iti<60;iti++){
-        int donor=-1; for(int j=0;j<60;j++){ if(j!=iti && cOutA[j][colT]!=cOutA[iti][colT]){ donor=j; break; } }
+        int donor=-1; for(int j=0;j<60;j++){ if(j!=iti && cOutA[j][colD]!=cOutA[iti][colT]){ donor=j; break; } }
         if(donor<0) continue;
         double projR=0,projD=0; for(int d=0;d<E;d++){ projR+=rows[iti][tS][d]*uhat[d]; projD+=rows[donor][sS][d]*uhat[d]; }
         double prow[64]; for(int d=0;d<E;d++) prow[d]=rows[iti][tS][d]+(projD-projR)*pscale*uhat[d];
         double xn[64],lg[13],rr[1]; rmsF(W,OFFV[1],prow,0,xn,0,rr,0); mvF(W,OFFV[2],E,V,xn,0,lg,0);
         int best=0; for(int t=1;t<V;t++) if(lg[t]>lg[best]) best=t;
-        int rtok=2+cOutA[iti][colT], dtok=2+cOutA[donor][colT];
+        int rtok=2+cOutA[iti][colT], dtok=2+cOutA[donor][colD];
         int flip=(best==dtok)?1:0;
         double dlogit=lg[rtok]-lgrow[iti][tS][rtok];
-        fprintf(f,"{\"patch\":1,\"Wd\":%d,\"cell\":\"%s\",\"iti\":%d,\"donor\":%d,\"flip\":%d,\"dlogit\":%.6f,\"rlab\":%d,\"dlab\":%d,\"scale\":%g,\"rand\":%d}\n",Wd,cellNames[ci],iti,donor,flip,dlogit,cOutA[iti][colT],cOutA[donor][colT],pscale,prand);
+        double dlogitD=lg[dtok]-lgrow[iti][tS][dtok];
+        fprintf(f,"{\"patch\":1,\"Wd\":%d,\"cell\":\"%s\",\"iti\":%d,\"donor\":%d,\"flip\":%d,\"dlogit\":%.6f,\"dlogitD\":%.6f,\"rlab\":%d,\"dlab\":%d,\"scale\":%g,\"rand\":%d}\n",Wd,cellNames[ci],iti,donor,flip,dlogit,dlogitD,cOutA[iti][colT],cOutA[donor][colD],pscale,prand);
       }
     }
   }

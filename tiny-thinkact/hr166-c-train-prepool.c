@@ -2566,7 +2566,7 @@ static void mlpPatchRun(const double*W,int argc,char**argv){
   const char*arm=getArg(argc,argv,"--arm","T5");
   int savedK=LOOPK; LOOPK=1; double savedA=LOOPA_CUR; LOOPA_CUR=1.0;
   FILE*f=fopen(path,"w"); if(!f){ printf("mlppatch open FAIL\n"); return; }
-  if(rowdump){ fprintf(f,"{\"headrows\":{"); for(int t=2;t<=4;t++){ fprintf(f,"\"%d\":[",t); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",W[OFFV[2]+t*E+i2]); fprintf(f,"]%s",t<4?",":""); } fprintf(f,"},\"gain\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",W[OFFV[1]+i2]); fprintf(f,"]"); fprintf(f,",\"wdown1\":["); for(int o2=0;o2<E;o2++) for(int j2=0;j2<F;j2++) fprintf(f,"%s%.8g",(o2*F+j2)?",":"",W[OFFV[16]+o2*F+j2]); fprintf(f,"]}\n"); }
+  if(rowdump){ fprintf(f,"{\"headrows\":{"); for(int t=0;t<V;t++){ fprintf(f,"\"%d\":[",t); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",W[OFFV[2]+t*E+i2]); fprintf(f,"]%s",t<V-1?",":""); } fprintf(f,"},\"gain\":["); for(int i2=0;i2<E;i2++) fprintf(f,"%s%.8g",i2?",":"",W[OFFV[1]+i2]); fprintf(f,"]"); fprintf(f,",\"wdown1\":["); for(int o2=0;o2<E;o2++) for(int j2=0;j2<F;j2++) fprintf(f,"%s%.8g",(o2*F+j2)?",":"",W[OFFV[16]+o2*F+j2]); fprintf(f,"]}\n"); }
   int Wd=7;
   Item *set=(Item*)malloc(sizeof(Item)*60); armSetBin(arm,Wd,60,2026,set);
   static double row16[60][64];

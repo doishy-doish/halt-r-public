@@ -2503,6 +2503,21 @@
    "reversal": "PUT hybrid14 (a1d501b3) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid14 stays",
    "newSha256": "1b44c14e1cb75cd4d13bcd2ec41b9bb96b368d30340764a00fac60c7b00e2dad",
    "status": "gate-PASS-succab-v112hyb15"
+  },
+  {
+   "id": "doc647-hybrid16-cross",
+   "date": "2026-12-24",
+   "summary": "hybrid16 = hybrid15 (1b44c14e) + X16to19 cross-slot cell in patchProbeRun (u16 direction, donor by cOut5 vs recipient cOut6, dlogitD emit, patchrand extended to cross cell); eval-only",
+   "claimed": "New cell ci==5: recipient nidx19 row component on u16 replaced by donor nidx16-row projection (donor first item with cOut5 != recipient cOut6). Existing cells unchanged (colD==colT). Emits dlogitD (donor-token logit change) for all cells. No train-path or forwardAll change.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid15 prepool (v113hyb16)",
+    "cross x1/x4/rand runs on 8 banked bins (doc648 loop47 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab both lanes 51543878043/51543887582 PASS; probe5 halt-only cx1/cx4/cr4 runs (doc647)",
+   "reversal": "PUT hybrid15 (1b44c14e) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid15 stays",
+   "newSha256": "22d50b3fc68dd51df03db9401a4cb9dce63125c5d81e14fd222bcd8151dd59b2",
+   "status": "gate-PASS-succab-v113hyb16"
   }
  ]
 }

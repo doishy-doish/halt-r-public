@@ -2833,6 +2833,21 @@
    "reversal": "PUT hybrid36 (065435b2) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid36 stays",
    "newSha256": "189ebd7a0106193e45c4785c0185e803d1b496e39f0b2bde532393a37fd98384",
    "status": "gate-PASS-succab-v134hyb37"
+  },
+  {
+   "id": "doc743-hybrid38-attn1",
+   "date": "2026-12-24",
+   "summary": "hybrid38 = hybrid37 (189ebd7a) + rowdump attn1 emit (block1 attnOut capture PATCHATTN_CAP); eval-only, flag-off bit-exact",
+   "claimed": "rowdump rows gain attn1 field = block1 attention output row (post-Wo, pre-residual-add) captured in forwardAll at l==1 via PATCHATTN_CAPSP, set only in the rowdump driver (defaults preserve hybrid37 bit-exact).",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid37 prepool (v135hyb38)",
+    "hd attn1 runs 8 bins (doc743 loop95 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab v135hyb38 halt 51613665038/duck 51613668734 PASSx2; probe5 halt-only hd runs (doc743)",
+   "reversal": "PUT hybrid37 (189ebd7a) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid37 stays",
+   "newSha256": "cc90a153c2454f70416c4683125c7bfab75e0094ca15083a309783e4d13342b3",
+   "status": "gate-PASS-succab-v135hyb38"
   }
  ]
 }

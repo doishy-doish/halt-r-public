@@ -67,7 +67,7 @@ static int GRADLOG=0; // doc252: --gradlog pre-clip grad-norm receipt trace (def
 static int LOCDUMP=0; static int EMITLP=0; static int LP_TF_ONLY=0; static double POSEFF_CLAMP=-1; static double POSEFF_FLOOR=0; static double ATTNTEMP=1.0; static int TEACH=0; static double BLK1BIAS=0; static double LP_SUM=0; static long LP_CNT=0; // doc424 locbuild: --locdump/--emit-target-logprob (default off bit-exact)
 static double REDOTAU=0.0; static int REDOEVERY=0; static int redoEvents=0; static int redoRecycled=0; // doc252 ReDo (--redo tau --redoevery N)
 static double redoAcc[2][170];
-static int HYBRID=0; static int ZEROCURSOR=0; static double AUXCURSOR=0; static double *GBUF=NULL,*GGRAD=NULL; static _Thread_local double *TLG=NULL; static inline double hybSigmoid(double x){ return x>=0?1.0/(1.0+exp(-x)):exp(x)/(1.0+exp(x)); }
+static int HYBRID=0; static int ZEROCURSOR=0; static double AUXCURSOR=0; static double AUXTOT_LAST=0,AUXMSE_ACC=0; static long AUXMSE_N=0; // doc606 hybrid6 instrument static double *GBUF=NULL,*GGRAD=NULL; static _Thread_local double *TLG=NULL; static inline double hybSigmoid(double x){ return x>=0?1.0/(1.0+exp(-x)):exp(x)/(1.0+exp(x)); }
 static void hybridGateEnsure(void); static void hybridGateLoad(const char*path); static _Thread_local const double*TEACHLOGITS_CUR=NULL;
 static int RELADDR=0; static int RELADDRK=0; static int RELADDRGS=0; static int RPSIG=0; static int STOCHK=0; static double SIGA[512]; static int flagsOff187(){ return LOOPK==1 && MTPBETA==0 && IMTPBETA==0 && CARRYBETA==0 && AUXRAND==0 && TEACHMODE==0 && REDOEVERY==0 && RELADDR==0 && RELADDRK==0 && RELADDRGS==0 && RPSIG==0 && STOCHK==0 && ZEROCURSOR==0 && HYBRID==0; }
 
@@ -508,7 +508,7 @@ static double lossGrad(const double*W,const int*ids,int S,const int*lossPos,cons
           dpc+=THETA[jj]*( dqrot[2*jj]*(-e*sa-o*ca) + dqrot[2*jj+1]*(e*ca-o*sa) );
           dqn[qb+2*jj]=dqrot[2*jj]*ca+dqrot[2*jj+1]*sa; dqn[qb+2*jj+1]=-dqrot[2*jj]*sa+dqrot[2*jj+1]*ca;
         }
-        if(AUXCURSOR>0&&auxNsup>0&&t>=auxEq&&t<auxNl){ int cc=(t-auxEq)/3; if(cc>auxWid-1)cc=auxWid-1; double tg=(double)(auxWid-1-cc); double err=pc-tg; dpc+=2.0*AUXCURSOR*err/(double)auxNsup; auxTot+=AUXCURSOR*err*err/(double)auxNsup; } dpNext=dpc;
+        if(AUXCURSOR>0&&auxNsup>0&&t>=auxEq&&t<auxNl){ int cc=(t-auxEq)/3; if(cc>auxWid-1)cc=auxWid-1; double tg=(double)(auxWid-1-cc); double err=pc-tg; dpc+=2.0*AUXCURSOR*err/(double)auxNsup; auxTot+=AUXCURSOR*err*err/(double)auxNsup; AUXMSE_ACC+=err*err; AUXMSE_N++; // doc606 } dpNext=dpc;
       }
       for(int j=0;j<S;j++){ int kb=(j*H+0)*D; for(int jj=0;jj<D/2;jj++){ double ca=cos(j*THETA[jj]),sa=sin(j*THETA[jj]); double da=dkRoH[j*D+2*jj],db=dkRoH[j*D+2*jj+1]; dkn[kb+2*jj]=da*ca+db*sa; dkn[kb+2*jj+1]=-da*sa+db*ca; } }
       free(dkRoH); free(dAh);
@@ -600,7 +600,7 @@ static double lossGrad(const double*W,const int*ids,int S,const int*lossPos,cons
   for(int p=0;p<S;p++) for(int i=0;i<E;i++) grad[OFFV[0]+ids[p]*E+i]+=dx[p*E+i];
   free(dx);
   freeFwd(&fc);
-  return loss+auxTot;
+  AUXTOT_LAST=auxTot; return loss+auxTot; // doc606
 }
 static void zeroGrad(double*g){ memset(g,0,(size_t)NPARAM*sizeof(double)); }
 
@@ -2184,6 +2184,26 @@ static void cpActDump(const double*W,int argc,char**argv){ if(hasArg(argc,argv,"
   fprintf(f,"]}\n"); fclose(f);
   printf("{\"actdump\":\"%s\",\"done\":1}\n",path);
 }
+static void curDumpRun(const double*W,int argc,char**argv){ // doc606 hybrid6: teacher-forced cursor[t] per block, W4..W8 n=60 seed2026 arm T5
+  const char*path=getArg(argc,argv,"--curdump","curdump.jsonl");
+  int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0;
+  FILE*f=fopen(path,"w"); if(!f){ printf("curdump open FAIL\n"); return; }
+  for(int Wd=4;Wd<=8;Wd++){
+    Item*set=(Item*)malloc(sizeof(Item)*60); armSetBin("T5",Wd,60,2026,set);
+    for(int iti=0;iti<60;iti++){
+      int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&set[iti],ids,lp,lt,&S,&pl,&np);
+      int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;}
+      double*tca,*tsa; trigBuildG(ids,S,&tca,&tsa); double*x0=embedG(W,ids,S);
+      PassCache pcc; memset(&pcc,0,sizeof(pcc)); forwardPassG(W,x0,&pcc,tca,tsa,S);
+      fprintf(f,"{\"Wd\":%d,\"iti\":%d,\"S\":%d,\"eq\":%d,\"cur0\":[",Wd,iti,S,eq);
+      for(int b=0;b<2;b++){ if(b) fprintf(f,"],\"cur1\":["); const double*cu=HYBRID?pcc.lc[b].cursor:NULL; for(int t=0;t<S;t++) fprintf(f,"%s%.4f",t?",":"",cu?cu[t]:0.0); }
+      fprintf(f,"]}\n");
+      freePassG(&pcc); free(x0); free(tca); free(tsa);
+    }
+    free(set);
+  }
+  fclose(f); LOOPK=savedK; printf("{\"curdump\":\"%s\",\"done\":1}\n",path);
+}
 static int eval_main(int argc,char**argv){
   const char*binPath = argc>1?argv[1]:"";
   LOOPK=atoi(getArg(argc,argv,"--loop","1")); { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; if(hasArg(argc,argv,"--hybrid")) HYBRID=1; if(hasArg(argc,argv,"--zerocursor")) ZEROCURSOR=1; { AUXCURSOR=atof(getArg(argc,argv,"--auxcursor","0")); if(AUXCURSOR>0&&!HYBRID){ fprintf(stderr,"FATAL auxcursor needs hybrid\n"); exit(1); } } if(hasArg(argc,argv,"--reladdr")) RELADDR=1; if(hasArg(argc,argv,"--reladdrk")) RELADDRK=1; if(hasArg(argc,argv,"--reladdrgs")) RELADDRGS=1; if(hasArg(argc,argv,"--randsig")) RPSIG=1; if(hasArg(argc,argv,"--stochk")) STOCHK=1; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; if(EMITLP) LP_TF_ONLY=1; } // doc424 iter2 eval-path parse (eval_main)
@@ -2198,6 +2218,7 @@ static int eval_main(int argc,char**argv){
   { const char*cl=getArg(argc,argv,"--clamp",""); if(cl[0]){ int cb=-1,cu=-1; if(sscanf(cl,"%d:%d",&cb,&cu)!=2||cb<0||cb>1||cu<0||cu>=170){ printf("bad --clamp B:U\n"); return 1; } CLAMPB=cb; CLAMPU=cu; } } // doc294
   double *W=dalloc(NPARAM);
   if(loadWarm(binPath,W)!=0){ printf("eval load FAIL %s\n",binPath); return 1; }
+  if(hasArg(argc,argv,"--curdump")){ curDumpRun(W,argc,argv); free(W); return 0; } // doc606 hybrid6
   if(hasArg(argc,argv,"--cpfit")){ cpFitRun(W,argc,argv); free(W); return 0; } // doc401
   if(hasArg(argc,argv,"--actdump")){ cpActDump(W,argc,argv); free(W); return 0; } // doc401
   printf("{"); if(EMITLP){ LP_SUM=0; LP_CNT=0; } double pwPrevSum=0; long pwPrevCnt=0;
@@ -2582,7 +2603,7 @@ static int train_main(int argc,char**argv){
     for(int i=0;i<nTrace;i++) fprintf(rf,"%s%.4f",i?",":"",lossTrace[i]);
     fprintf(rf,"],\"trainSec\":%.1f,\"profile\":{\"fbSec\":%.3f,\"polarSec\":%.3f,\"optSec\":%.3f},\"trajMarks\":[%s],\"final\":{\"ownBin44_30\":%d,\"ownBin55_30\":%d,\"ownBin44fresh60\":%d,\"ownTern60\":%d,\"tfBin44fresh60\":%.4f,\"tfTern50\":%.4f,\"meanTargetLen\":%.2f,\"byArmFresh44\":{",trainSec,PROF_FB,PROF_POLAR,PROF_OPT,trajBuf,f44,f55,fFresh,fTern,tf44,tfT,meanTgt);
     for(int a=0;a<nArms;a++) fprintf(rf,"%s\"%s\":%d",a?",":"",byArmNames[a],byArmFresh[a]);
-    char suf226[1600]; suf226[0]=0; // doc252 enlarged for gradTrace/redo suffixes if(WDVAL>0) snprintf(suf226,sizeof(suf226),",\"wd\":%g",WDVAL); if(CARRYBOOST>0) snprintf(suf226+strlen(suf226),sizeof(suf226)-strlen(suf226),",\"carryBoost\":%g",CARRYBOOST); if(CARRYBETA>0) snprintf(suf226+strlen(suf226),sizeof(suf226)-strlen(suf226),",\"carryBeta\":%g",CARRYBETA);     if(CLIPMULT>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"cliprow\":%g,\"clipThr\":%g",CLIPMULT,CLIPTHR); } // doc368 (own line: base wd/carry clauses above sit after // and never emit)
+    char suf226[8192]; suf226[0]=0; // doc606 enlarged for argv echo // doc252 enlarged for gradTrace/redo suffixes if(WDVAL>0) snprintf(suf226,sizeof(suf226),",\"wd\":%g",WDVAL); if(CARRYBOOST>0) snprintf(suf226+strlen(suf226),sizeof(suf226)-strlen(suf226),",\"carryBoost\":%g",CARRYBOOST); if(CARRYBETA>0) snprintf(suf226+strlen(suf226),sizeof(suf226)-strlen(suf226),",\"carryBeta\":%g",CARRYBETA);     if(CLIPMULT>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"cliprow\":%g,\"clipThr\":%g",CLIPMULT,CLIPTHR); } // doc368 (own line: base wd/carry clauses above sit after // and never emit)
     if(W6DRAW>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"w6draw\":1"); } if(ENRICH6>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"enrich6\":%g,\"enrich6n\":%ld",ENRICH6,ENRICH6N); } if(RPSIG>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"randsig\":1,\"randsigN\":%ld",RSN); } if(STOCHK>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"stochk\":1,\"sk1\":%ld,\"sk2\":%ld,\"sk3\":%ld,\"sk4\":%ld",SKN[1],SKN[2],SKN[3],SKN[4]); } // doc376 (live line; suf226 wd/carry/cliprow clauses above sit in //-comment)
     { int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"threads\":%d",omp_get_max_threads()); if(dataseed!=seed){ int L1=strlen(suf226); snprintf(suf226+L1,sizeof(suf226)-L1,",\"dataseed\":%d",dataseed); } } if(HOLDN>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"holdcarry\":%d",HOLDN); } // doc379
     if(AUXRAND>0){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"auxrand\":%g",AUXRAND); } if(EMITLP){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"emitLogprob\":{\"meanBitsPerTok\":%g,\"ntok\":%ld}",LP_CNT?LP_SUM/(double)LP_CNT:0.0,LP_CNT); } // doc411 queuebuild + doc424
@@ -2590,6 +2611,8 @@ static int train_main(int argc,char**argv){
     if(CP_ON){ int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"carrypatch\":%d,\"cpRandSeed\":%d",CP_MODE,CP_RANDSEED); } // doc401
     if(GRADLOG){ int L=strlen(suf226); L+=snprintf(suf226+L,sizeof(suf226)-L,",\"gradTrace100\":["); for(int i=0;i<nGrad;i++) L+=snprintf(suf226+L,sizeof(suf226)-L,"%s%.4f",i?",":"",gradTrace[i]); snprintf(suf226+L,sizeof(suf226)-L,"]"); }
     if(REDOEVERY>0){ int L=strlen(suf226); snprintf(suf226+L,sizeof(suf226)-L,",\"redo\":{\"tau\":%g,\"every\":%d,\"events\":%d,\"recycled\":%d}",REDOTAU,REDOEVERY,redoEvents,redoRecycled); }
+    { int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"warmscale\":%g,\"auxTotLast\":%.6g,\"auxMseCum\":%.6g",WARMSCALE,AUXTOT_LAST,AUXMSE_N?AUXMSE_ACC/(double)AUXMSE_N:0.0); if(HYBRID){int L1=strlen(suf226); snprintf(suf226+L1,sizeof(suf226)-L1,",\"hybrid\":1");} if(AUXCURSOR>0){int L2=strlen(suf226); snprintf(suf226+L2,sizeof(suf226)-L2,",\"auxcursor\":%g",AUXCURSOR);} } // doc606 hybrid6 instrument emit
+    { int L0=strlen(suf226); snprintf(suf226+L0,sizeof(suf226)-L0,",\"argv\":\""); for(int ai=0;ai<argc;ai++){ const char*av=argv[ai]; if(ai){int L1=strlen(suf226); L0=L1; snprintf(suf226+L0,sizeof(suf226)-L0," ");} for(int k2=0;av[k2];k2++){ int L1=strlen(suf226); L0=L1; if(av[k2]=='"'){snprintf(suf226+L0,sizeof(suf226)-L0,"\\\""); L0=strlen(suf226);} L1=strlen(suf226); L0=L1; snprintf(suf226+L0,sizeof(suf226)-L0,"%c",av[k2]); } } {int L1=strlen(suf226); snprintf(suf226+L1,sizeof(suf226)-L1,"\"");} } // doc606 argv echo
     fprintf(rf,"}},\"ledger\":{\"trainableParams\":%d,\"dtype\":\"float64\",\"streams\":\"JS-LCG\",\"polar\":\"jacobi-rank-truncated\",\"impl\":\"hr166-c\",\"loopK\":%d,\"loopA\":%.3f,\"mtpBeta\":%g,\"imtpBeta\":%g,\"teachMode\":%d,\"teachAlpha\":%g,\"procBytes\":%lld%s}}",
       NPARAM,LOOPK,LOOPA_CUR,MTPBETA,IMTPBETA,TEACHMODE,TEACH_ALPHA,PROC_BYTES187,suf226);
     fclose(rf);

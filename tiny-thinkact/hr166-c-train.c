@@ -67,7 +67,7 @@ static int GRADLOG=0; // doc252: --gradlog pre-clip grad-norm receipt trace (def
 static int LOCDUMP=0; static int EMITLP=0; static int LP_TF_ONLY=0; static double POSEFF_CLAMP=-1; static double POSEFF_FLOOR=0; static double ATTNTEMP=1.0; static int TEACH=0; static double BLK1BIAS=0; static double LP_SUM=0; static long LP_CNT=0; // doc424 locbuild: --locdump/--emit-target-logprob (default off bit-exact)
 static double REDOTAU=0.0; static int REDOEVERY=0; static int redoEvents=0; static int redoRecycled=0; // doc252 ReDo (--redo tau --redoevery N)
 static double redoAcc[2][170];
-static int HYBRID=0; static int ZEROCURSOR=0; static double AUXCURSOR=0; static double AUXTOT_LAST=0,AUXMSE_ACC=0; static long AUXMSE_N=0; static double *GBUF=NULL,*GGRAD=NULL; static _Thread_local double *TLG=NULL; static inline double hybSigmoid(double x){ return x>=0?1.0/(1.0+exp(-x)):exp(x)/(1.0+exp(x)); } // doc606 hybrid6 instrument globals
+static int HYBRID=0; static int ZEROCURSOR=0; static double AUXCURSOR=0; static double AUXTOT_LAST=0,AUXMSE_ACC=0; static long AUXMSE_N=0; static int PCFAKE=0; static double PCFAKESLOPE=0.415,PCFAKEINT=0.0; static double *GBUF=NULL,*GGRAD=NULL; static _Thread_local double *TLG=NULL; static inline double hybSigmoid(double x){ return x>=0?1.0/(1.0+exp(-x)):exp(x)/(1.0+exp(x)); } // doc606 hybrid6 instrument globals
 static void hybridGateEnsure(void); static void hybridGateLoad(const char*path); static _Thread_local const double*TEACHLOGITS_CUR=NULL;
 static int RELADDR=0; static int RELADDRK=0; static int RELADDRGS=0; static int RPSIG=0; static int STOCHK=0; static double SIGA[512]; static int flagsOff187(){ return LOOPK==1 && MTPBETA==0 && IMTPBETA==0 && CARRYBETA==0 && AUXRAND==0 && TEACHMODE==0 && REDOEVERY==0 && RELADDR==0 && RELADDRK==0 && RELADDRGS==0 && RPSIG==0 && STOCHK==0 && ZEROCURSOR==0 && HYBRID==0; }
 
@@ -351,7 +351,7 @@ static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){ CURIDS=i
           double sum=0; for(int j=0;j<=t;j++){ hscores[j]=exp(hscores[j]-mx); sum+=hscores[j]; }
           double pnx=0;
           for(int j=0;j<=t;j++){ double a=hscores[j]/sum; c->attn[(0*S+t)*S+j]=a; pnx+=a*(double)j; int vb=(j*H+0)*D; for(int d=0;d<D;d++) c->z[t*E+0*D+d]+=a*c->vA[vb+d]; }
-          pc=ZEROCURSOR?0:pnx;
+          pc=PCFAKE?(PCFAKESLOPE*(double)(t+1)+PCFAKEINT):(ZEROCURSOR?0:pnx);
         }
         free(hscores);
         double *M=dalloc((size_t)D*D); double *Mk=dalloc((size_t)D); double *dvv=dalloc((size_t)D);
@@ -2184,6 +2184,39 @@ static void cpActDump(const double*W,int argc,char**argv){ if(hasArg(argc,argv,"
   fprintf(f,"]}\n"); fclose(f);
   printf("{\"actdump\":\"%s\",\"done\":1}\n",path);
 }
+static void colBitsRun(const double*W,int argc,char**argv){ // doc607 hybrid7: TF per-column bits + argmax accuracy via forwardAll
+  const char*path=getArg(argc,argv,"--colbits","colbits.jsonl");
+  int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0;
+  FILE*f=fopen(path,"w"); if(!f){printf("colbits open FAIL\n");return;}
+  for(int Wd=4;Wd<=10;Wd++){
+    Item*set=(Item*)malloc(sizeof(Item)*60); armSetBin("T5",Wd,60,2026,set);
+    double bitsSum[16]={0}; long bitsN[16]={0},tfOk[16]={0},colExact[16]={0},colItems[16]={0};
+    for(int iti=0;iti<60;iti++){
+      int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&set[iti],ids,lp,lt,&S,&pl,&np);
+      int eq=-1; for(int i2=0;i2<S;i2++) if(ids[i2]==12){eq=i2;break;}
+      FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
+      int colAll[16]; for(int c2=0;c2<16;c2++) colAll[c2]=1;
+      int col=0;
+      for(int t2=eq+1;t2<S;t2++){
+        int tok=ids[t2];
+        if(tok==0){ col++; continue; }
+        if(col>=Wd) continue;
+        int row=(t2-1)*V; double mx=fc.logits[row]; for(int v2=1;v2<V;v2++) if(fc.logits[row+v2]>mx) mx=fc.logits[row+v2];
+        double sm=0; for(int v2=0;v2<V;v2++) sm+=exp(fc.logits[row+v2]-mx);
+        double bits=-(fc.logits[row+tok]-mx-log(sm))/0.6931471805599453;
+        int best=0; double bv=fc.logits[row]; for(int v2=1;v2<V;v2++) if(fc.logits[row+v2]>bv){bv=fc.logits[row+v2];best=v2;}
+        bitsSum[col]+=bits; bitsN[col]++; if(best==tok) tfOk[col]++; else colAll[col]=0;
+      }
+      for(int c2=0;c2<Wd;c2++){ colItems[c2]++; if(colAll[c2]) colExact[c2]++; }
+      freeFwd(&fc);
+    }
+    fprintf(f,"{\"Wd\":%d,\"cols\":[",Wd);
+    for(int c=0;c<Wd;c++) fprintf(f,"%s{\"col\":%d,\"bits\":%.4f,\"tfOk\":%ld,\"n\":%ld,\"colExact\":%ld,\"colItems\":%ld}",c?",":"",c,bitsN[c]?bitsSum[c]/bitsN[c]:0.0,tfOk[c],bitsN[c],colExact[c],colItems[c]);
+    fprintf(f,"]}\n");
+    free(set);
+  }
+  fclose(f); LOOPK=savedK; printf("{\"colbits\":\"%s\",\"done\":1}\n",path);
+}
 static void curDumpFreeRun(const double*W,int argc,char**argv){ // doc606 PC4: free-running greedy cursor per generated step
   const char*path=getArg(argc,argv,"--curdumpfree","curdumpfree.jsonl");
   int savedK=LOOPK; LOOPK=1; LOOPA_CUR=1.0;
@@ -2233,7 +2266,8 @@ static void curDumpRun(const double*W,int argc,char**argv){ // doc606 hybrid6: t
       int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&set[iti],ids,lp,lt,&S,&pl,&np);
       int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;}
       FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc); // doc606: forwardAll is hybrid-aware; blocksForwardG (forwardPassG) has NO hybrid branch
-      fprintf(f,"{\"Wd\":%d,\"iti\":%d,\"S\":%d,\"eq\":%d,\"hyb\":%d,\"cur0\":[",Wd,iti,S,eq,HYBRID?1:0);
+      double top1m=0,sinkm=0; int ntr=0; { const double*am=fc.lc[0].attn; if(am){ for(int t2=eq;t2<eq+4*Wd-1&&t2<S;t2++){ double mx=0,sk=0; for(int jj=0;jj<=t2;jj++){ double a=am[(0*S+t2)*S+jj]; if(a>mx)mx=a; if(jj<=2)sk+=a; } top1m+=mx; sinkm+=sk; ntr++; } } } if(ntr){top1m/=ntr;sinkm/=ntr;} // doc607 head0 attn stats over trace positions
+      fprintf(f,"{\"Wd\":%d,\"iti\":%d,\"S\":%d,\"eq\":%d,\"hyb\":%d,\"top1\":%.4f,\"sink\":%.4f,\"cur0\":[",Wd,iti,S,eq,HYBRID?1:0,top1m,sinkm);
       for(int b=0;b<2;b++){ if(b) fprintf(f,"],\"cur1\":["); const double*cu=fc.lc[b].cursor; for(int t=0;t<S;t++) fprintf(f,"%s%.4f",t?",":"",cu?cu[t]:-999.0); }
       fprintf(f,"]}\n");
       freeFwd(&fc);
@@ -2244,7 +2278,7 @@ static void curDumpRun(const double*W,int argc,char**argv){ // doc606 hybrid6: t
 }
 static int eval_main(int argc,char**argv){
   const char*binPath = argc>1?argv[1]:"";
-  LOOPK=atoi(getArg(argc,argv,"--loop","1")); { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; if(hasArg(argc,argv,"--hybrid")) HYBRID=1; if(hasArg(argc,argv,"--zerocursor")) ZEROCURSOR=1; { AUXCURSOR=atof(getArg(argc,argv,"--auxcursor","0")); if(AUXCURSOR>0&&!HYBRID){ fprintf(stderr,"FATAL auxcursor needs hybrid\n"); exit(1); } } if(hasArg(argc,argv,"--reladdr")) RELADDR=1; if(hasArg(argc,argv,"--reladdrk")) RELADDRK=1; if(hasArg(argc,argv,"--reladdrgs")) RELADDRGS=1; if(hasArg(argc,argv,"--randsig")) RPSIG=1; if(hasArg(argc,argv,"--stochk")) STOCHK=1; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; if(EMITLP) LP_TF_ONLY=1; } // doc424 iter2 eval-path parse (eval_main)
+  LOOPK=atoi(getArg(argc,argv,"--loop","1")); { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; if(hasArg(argc,argv,"--hybrid")) HYBRID=1; if(hasArg(argc,argv,"--zerocursor")) ZEROCURSOR=1; if(hasArg(argc,argv,"--pcfake")){ PCFAKE=1; PCFAKESLOPE=atof(getArg(argc,argv,"--pcfakeslope","0.415")); PCFAKEINT=atof(getArg(argc,argv,"--pcfakeint","0")); } { AUXCURSOR=atof(getArg(argc,argv,"--auxcursor","0")); if(AUXCURSOR>0&&!HYBRID){ fprintf(stderr,"FATAL auxcursor needs hybrid\n"); exit(1); } if(PCFAKE&&AUXCURSOR>0){ fprintf(stderr,"FATAL pcfake+aux unsupported (eval-only)\n"); exit(1); } } if(hasArg(argc,argv,"--reladdr")) RELADDR=1; if(hasArg(argc,argv,"--reladdrk")) RELADDRK=1; if(hasArg(argc,argv,"--reladdrgs")) RELADDRGS=1; if(hasArg(argc,argv,"--randsig")) RPSIG=1; if(hasArg(argc,argv,"--stochk")) STOCHK=1; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; if(EMITLP) LP_TF_ONLY=1; } // doc424 iter2 eval-path parse (eval_main)
   LOOPA_CUR=1.0; POSCOUP = !strcmp(getArg(argc,argv,"--pos","stag"),"coup"); POSABACUS=hasArg(argc,argv,"--posabacus")?1:0; EXACTSYM=hasArg(argc,argv,"--exactsym")?1:0; { const char*pp=getArg(argc,argv,"--patch",""); if(pp[0]){ if(sscanf(pp,"%d:%d:%d",&PATCH_LAYER,&PATCH_HEAD,&PATCH_TOK)!=3){ printf("bad --patch L:H:T\n"); exit(1); } PATCH_ON=1; } }
   int posIsId = !strcmp(getArg(argc,argv,"--pos","stag"),"id"); // doc233: eval honors --pos id (ALPHA 0 => eff=p); stag/coup unchanged (ALPHA 1)
   for(int j=0;j<16;j++) ALPHA[j]=posIsId?0.0:1.0;
@@ -2256,6 +2290,7 @@ static int eval_main(int argc,char**argv){
   { const char*cl=getArg(argc,argv,"--clamp",""); if(cl[0]){ int cb=-1,cu=-1; if(sscanf(cl,"%d:%d",&cb,&cu)!=2||cb<0||cb>1||cu<0||cu>=170){ printf("bad --clamp B:U\n"); return 1; } CLAMPB=cb; CLAMPU=cu; } } // doc294
   double *W=dalloc(NPARAM);
   if(loadWarm(binPath,W)!=0){ printf("eval load FAIL %s\n",binPath); return 1; }
+  if(hasArg(argc,argv,"--colbits")){ colBitsRun(W,argc,argv); free(W); return 0; } // doc607 hybrid7
   if(hasArg(argc,argv,"--curdumpfree")){ curDumpFreeRun(W,argc,argv); free(W); return 0; } // doc606 PC4
   if(hasArg(argc,argv,"--curdump")){ curDumpRun(W,argc,argv); free(W); return 0; } // doc606 hybrid6
   if(hasArg(argc,argv,"--cpfit")){ cpFitRun(W,argc,argv); free(W); return 0; } // doc401
@@ -2469,7 +2504,7 @@ static int train_main(int argc,char**argv){
   if(!(CARRYBOOST>=0 && CARRYBOOST<=1)){ printf("bad --carryboost\n"); return 1; }
   CARRYBETA=atof(getArg(argc,argv,"--carrybeta","0")); AUXRAND=atof(getArg(argc,argv,"--auxrand","0")); if(!(AUXRAND>=0)){ printf("bad --auxrand\n"); return 1; } if(AUXRAND>0 && CARRYBETA>0){ printf("carrybeta+auxrand exclusive v1\n"); return 1; }
   if(!(CARRYBETA>=0)){ printf("bad --carrybeta\n"); return 1; }
-  GRADLOG=hasArg(argc,argv,"--gradlog")?1:0; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; if(hasArg(argc,argv,"--hybrid")) HYBRID=1; if(hasArg(argc,argv,"--zerocursor")) ZEROCURSOR=1; { AUXCURSOR=atof(getArg(argc,argv,"--auxcursor","0")); if(AUXCURSOR>0&&!HYBRID){ fprintf(stderr,"FATAL auxcursor needs hybrid\n"); exit(1); } } if(hasArg(argc,argv,"--reladdr")) RELADDR=1; if(hasArg(argc,argv,"--reladdrk")) RELADDRK=1; if(hasArg(argc,argv,"--reladdrgs")) RELADDRGS=1; if(hasArg(argc,argv,"--randsig")) RPSIG=1; if(hasArg(argc,argv,"--stochk")) STOCHK=1; } // doc424 iter2
+  GRADLOG=hasArg(argc,argv,"--gradlog")?1:0; EMITLP=hasArg(argc,argv,"--emit-target-logprob")?1:0; { double pcx=atof(getArg(argc,argv,"--poseff-clamp","-1")); if(pcx>0) POSEFF_CLAMP=pcx; { double pfx=atof(getArg(argc,argv,"--poseff-floor","0")); if(pfx>0) POSEFF_FLOOR=pfx; } double atx=atof(getArg(argc,argv,"--attntemp","1")); if(atx>0) ATTNTEMP=atx; double bbx=atof(getArg(argc,argv,"--blk1bias","0")); if(bbx!=0) BLK1BIAS=bbx; if(hasArg(argc,argv,"--teachtape")) TEACH=1; if(hasArg(argc,argv,"--hybrid")) HYBRID=1; if(hasArg(argc,argv,"--zerocursor")) ZEROCURSOR=1; if(hasArg(argc,argv,"--pcfake")){ PCFAKE=1; PCFAKESLOPE=atof(getArg(argc,argv,"--pcfakeslope","0.415")); PCFAKEINT=atof(getArg(argc,argv,"--pcfakeint","0")); } { AUXCURSOR=atof(getArg(argc,argv,"--auxcursor","0")); if(AUXCURSOR>0&&!HYBRID){ fprintf(stderr,"FATAL auxcursor needs hybrid\n"); exit(1); } if(PCFAKE&&AUXCURSOR>0){ fprintf(stderr,"FATAL pcfake+aux unsupported (eval-only)\n"); exit(1); } } if(hasArg(argc,argv,"--reladdr")) RELADDR=1; if(hasArg(argc,argv,"--reladdrk")) RELADDRK=1; if(hasArg(argc,argv,"--reladdrgs")) RELADDRGS=1; if(hasArg(argc,argv,"--randsig")) RPSIG=1; if(hasArg(argc,argv,"--stochk")) STOCHK=1; } // doc424 iter2
   REDOTAU=atof(getArg(argc,argv,"--redo","0"));
   if(!(REDOTAU>=0 && REDOTAU<1)){ printf("bad --redo tau\n"); return 1; }
   REDOEVERY=atoi(getArg(argc,argv,"--redoevery","0"));

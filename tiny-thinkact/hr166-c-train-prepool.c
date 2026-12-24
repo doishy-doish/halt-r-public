@@ -288,6 +288,7 @@ static void trigCachePut(const int*ids,int S,const double*tca,const double*tsa){
   memcpy(TRIGC_SIGA,SIGA,(size_t)S*sizeof(double));
 }
 static int PATCHST1_ON=0; static int PATCHST1_SP=-1; static double PATCHST1_DELTA=0; static double PATCHST1_U[64];
+static int PATCHX1_ON=0; static int PATCHX1_SP=-1; static double PATCHX1_DELTA=0; static double PATCHX1_U[64];
 static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){ CURIDS=ids;
   fc->S=S;
   fc->tca=dalloc((size_t)S*16); fc->tsa=dalloc((size_t)S*16); // doc175: hoist cos/sin (fwd Hx + bwd Hx recomputation -> once per (p,j); same eff expression, bit-identical)
@@ -389,6 +390,7 @@ static void forwardAll(const double*W,const int*ids,int S,FwdCache*fc){ CURIDS=i
     c->x1=dalloc((size_t)S*E);
     for(int i=0;i<S*E;i++) c->x1[i]=x[i]+attnout[i];
     free(attnout);
+    if(PATCHX1_ON&&l==1&&PATCHX1_SP>=0&&PATCHX1_SP<S){ for(int i=0;i<E;i++) c->x1[PATCHX1_SP*E+i]+=PATCHX1_DELTA*PATCHX1_U[i]; }
     c->r2=dalloc(S); c->yn=dalloc((size_t)S*E);
     for(int p=0;p<S;p++) rmsF(W,OFFV[base+3],c->x1,p*E,c->yn,p*E,c->r2,p);
     c->gate=dalloc((size_t)S*F); c->up=dalloc((size_t)S*F); c->hid=dalloc((size_t)S*F);
@@ -2286,6 +2288,69 @@ static void st1PatchRun(const double*W,int argc,char**argv){
   printf("{\"st1patch\":\"%s\",\"done\":1}\n",path);
   LOOPK=savedK; LOOPA_CUR=savedA;
 }
+static void x1PatchRun(const double*W,int argc,char**argv){
+  const char*path=getArg(argc,argv,"--patchout","patchprobe.jsonl");
+  double pscale=atof(getArg(argc,argv,"--patchscale","1"));
+  int prand=atoi(getArg(argc,argv,"--patchrand","0"));
+  const char*arm=getArg(argc,argv,"--arm","T5");
+  int savedK=LOOPK; LOOPK=1; double savedA=LOOPA_CUR; LOOPA_CUR=1.0;
+  FILE*f=fopen(path,"w"); if(!f){ printf("x1patch open FAIL\n"); return; }
+  int Wd=7;
+  Item *set=(Item*)malloc(sizeof(Item)*60); armSetBin(arm,Wd,60,2026,set);
+  static double row16[60][64];
+  static double row19[60][64];
+  static double base19[60][13];
+  static int sp19A[60];
+  static int cOutA[60][8];
+  int idsAll[60][512];
+  int sAll[60];
+  for(int iti=0;iti<60;iti++){
+    for(int k=0;k<8;k++) cOutA[iti][k]=0;
+    int ids[512],lp[256],lt[256],S,pl,np; itemToIds(&set[iti],ids,lp,lt,&S,&pl,&np);
+    memcpy(idsAll[iti],ids,sizeof(int)*(size_t)S); sAll[iti]=S;
+    int a=0,b=0; if(sscanf(set[iti].prompt,"%d+%d=",&a,&b)!=2) continue;
+    int c=0; for(int k=0;k<Wd;k++){ int p10=1; for(int t=0;t<k;t++)p10*=10; int sm=((a/p10)%10)+((b/p10)%10)+c; c=(sm>=10)?1:0; cOutA[iti][k]=c; }
+    int eq=-1; for(int i=0;i<S;i++) if(ids[i]==12){eq=i;break;}
+    FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,ids,S,&fc);
+    int cntNL=0; sp19A[iti]=-1;
+    for(int sp=eq+1;sp<S;sp++){
+      int ni; if(ids[sp]==0){ ni=cntNL; } else { ni=cntNL; cntNL++; }
+      if(ids[sp]==0) continue;
+      if(ni==16) memcpy(row16[iti],fc.lc[1].x1+sp*E,sizeof(double)*E);
+      if(ni==19){ memcpy(row19[iti],fc.lc[1].x1+sp*E,sizeof(double)*E); memcpy(base19[iti],fc.logits+sp*V,sizeof(double)*V); sp19A[iti]=sp; }
+    }
+    freeFwd(&fc);
+  }
+  free(set);
+  double uhat[64];
+  { double m0[64],m1[64]; int n0=0,n1=0;
+    for(int d=0;d<E;d++){ m0[d]=0; m1[d]=0; }
+    for(int iti=0;iti<60;iti++){ if(cOutA[iti][5]==1){ n1++; for(int d=0;d<E;d++) m1[d]+=row16[iti][d]; } else { n0++; for(int d=0;d<E;d++) m0[d]+=row16[iti][d]; } }
+    double nrm=0; for(int d=0;d<E;d++){ m0[d]/=(n0?n0:1); m1[d]/=(n1?n1:1); uhat[d]=m1[d]-m0[d]; nrm+=uhat[d]*uhat[d]; } nrm=sqrt(nrm); if(nrm<1e-12){ fclose(f); LOOPK=savedK; LOOPA_CUR=savedA; return; }
+    for(int d=0;d<E;d++) uhat[d]/=nrm;
+  }
+  if(prand>0){ uint32_t rs=(uint32_t)(prand*2654435761u+999u); double rn=0; for(int d=0;d<E;d++){ rs=rs*1664525u+1013904223u; uhat[d]=((double)(rs>>8)/16777216.0)*2.0-1.0; rn+=uhat[d]*uhat[d]; } rn=sqrt(rn); if(rn>1e-12) for(int d=0;d<E;d++) uhat[d]/=rn; }
+  for(int iti=0;iti<60;iti++){
+    if(sp19A[iti]<0) continue;
+    int donor=-1; for(int j=0;j<60;j++){ if(j!=iti && cOutA[j][5]!=cOutA[iti][6]){ donor=j; break; } }
+    if(donor<0) continue;
+    double projR=0,projD=0; for(int d=0;d<E;d++){ projR+=row19[iti][d]*uhat[d]; projD+=row16[donor][d]*uhat[d]; }
+    PATCHX1_ON=1; PATCHX1_SP=sp19A[iti]; PATCHX1_DELTA=(projD-projR)*pscale; for(int d=0;d<E;d++) PATCHX1_U[d]=uhat[d];
+    FwdCache fc; memset(&fc,0,sizeof(fc)); forwardAll(W,idsAll[iti],sAll[iti],&fc);
+    PATCHX1_ON=0;
+    const double*lg=fc.logits+sp19A[iti]*V;
+    int best=0; for(int t=1;t<V;t++) if(lg[t]>lg[best]) best=t;
+    int rtok=2+cOutA[iti][6], dtok=2+cOutA[donor][5];
+    int flip=(best==dtok)?1:0;
+    double dlogit=lg[rtok]-base19[iti][rtok];
+    double dlogitD=lg[dtok]-base19[iti][dtok];
+    fprintf(f,"{\"patch\":1,\"Wd\":7,\"cell\":\"X1X16to19\",\"iti\":%d,\"donor\":%d,\"flip\":%d,\"dlogit\":%.6f,\"dlogitD\":%.6f,\"rlab\":%d,\"dlab\":%d,\"scale\":%g,\"rand\":%d}\n",iti,donor,flip,dlogit,dlogitD,cOutA[iti][6],cOutA[donor][5],pscale,prand);
+    freeFwd(&fc);
+  }
+  fclose(f);
+  printf("{\"x1patch\":\"%s\",\"done\":1}\n",path);
+  LOOPK=savedK; LOOPA_CUR=savedA;
+}
 static void cpActDumpFA(const double*W,int argc,char**argv){
   const char*path=getArg(argc,argv,"--actdump","actdump.json");
   const char*arm=getArg(argc,argv,"--arm","T5");
@@ -2548,7 +2613,8 @@ static int eval_main(int argc,char**argv){
   if(hasArg(argc,argv,"--cpfit")){ cpFitRun(W,argc,argv); free(W); return 0; } // doc401
   if(hasArg(argc,argv,"--actdump")){ if(HYBRID){ cpActDumpFA(W,argc,argv); } else { cpActDump(W,argc,argv); } free(W); return 0; }
   if(hasArg(argc,argv,"--patchprobe")){ patchProbeRun(W,argc,argv); free(W); return 0; }
-  if(hasArg(argc,argv,"--st1patch")){ st1PatchRun(W,argc,argv); free(W); return 0; } // doc401
+  if(hasArg(argc,argv,"--st1patch")){ st1PatchRun(W,argc,argv); free(W); return 0; }
+  if(hasArg(argc,argv,"--x1patch")){ x1PatchRun(W,argc,argv); free(W); return 0; } // doc401
   printf("{"); if(EMITLP){ LP_SUM=0; LP_CNT=0; } double pwPrevSum=0; long pwPrevCnt=0;
   { Item *set0=malloc(sizeof(Item)*30); armSetBin(arm,4,30,4242,set0);
     int c0=exactEval(W,set0,30); printf("\"own44\":%d",c0); free(set0); }

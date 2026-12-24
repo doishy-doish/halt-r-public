@@ -2848,6 +2848,21 @@
    "reversal": "PUT hybrid37 (189ebd7a) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid37 stays",
    "newSha256": "cc90a153c2454f70416c4683125c7bfab75e0094ca15083a309783e4d13342b3",
    "status": "gate-PASS-succab-v135hyb38"
+  },
+  {
+   "id": "doc862-hybrid39-emb",
+   "date": "2026-12-24",
+   "summary": "hybrid39 = hybrid38 (cc90a153) + rowdump hdr emb emit (13x64 token embedding OFFV[0]); eval-only, flag-off bit-exact",
+   "claimed": "rowdump header gains emb field = token embedding rows (OFFV[0], V x E) emitted alongside headrows/gain/wdown1 in mlpPatchRun rowdump header; no forward/training code touched.",
+   "testsRequired": [
+    "succab flag-off lossTrace identical x5 vs hybrid38 prepool (v136hyb39)",
+    "emb dump runs 8 bins (doc862 loop154 scoring)"
+   ],
+   "losslessClass": "trajectory-bit-exact at defaults (eval-only additions)",
+   "evidencePlan": "succab v136hyb39 halt 51626111902/duck 51626117818 PASSx2; probe5 halt-only emb runs (doc862)",
+   "reversal": "PUT hybrid38 (cc90a153) back to tiny-thinkact/hr166-c-train.c both lanes; prepool hybrid38 stays",
+   "newSha256": "68c777326b63e8973f72759319f29a894ec0b7d8a38ebe08f6915a0bc11b2b3b",
+   "status": "gate-PASS-succab-v136hyb39"
   }
  ]
 }

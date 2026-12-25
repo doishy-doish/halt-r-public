@@ -382,9 +382,9 @@ int main(int argc,char **argv){
   FILE *f=fopen(wPath,"rb"); if(!f){fprintf(stderr,"open fail\n");return 2;}
   if(fread(P.W1,4,(size_t)H*IN,f)!=(size_t)(H*IN))return 2;
   if(fread(P.b1,4,H,f)!=(size_t)H)return 2;
-  if(fread(P.W2,4,(size_t)S*H,f)!=(size_t)S)return 2;
+  if(fread(P.W2,4,(size_t)S*H,f)!=(size_t)(S*H))return 2;
   if(fread(P.b2,4,S,f)!=(size_t)S)return 2;
-  if(fread(P.Wh,4,(size_t)OUT*S,f)!=(size_t)OUT)return 2;
+  if(fread(P.Wh,4,(size_t)OUT*S,f)!=(size_t)(OUT*S))return 2;
   if(fread(P.bh,4,OUT,f)!=(size_t)OUT)return 2;
   fclose(f);
   int W=100,n=60; uint32_t rs=4242; int steps=T>4*W+10?T:4*W+10;

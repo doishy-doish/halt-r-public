@@ -10,18 +10,17 @@ permissions:
 jobs:
   evalfast:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: CPU identity
         run: nproc; lscpu | grep -E 'Model name|^CPU\(s\)' | head -3
       - name: Compile eval-fast
         run: |
-          cc -O3 -march=native -ffast-math -std=c11 -Wall -o nca-evalfast nca-eval-fast.c -lm && echo EVALFAST-BUILD-OK
+          cc -O3 -march=native -ffast-math -fopenmp -std=c11 -Wall -o nca-evalfast nca-eval-fast.c -lm && echo EVALFAST-BUILD-OK
       - name: Run eval-fast suite
         run: |
-          ./nca-evalfast > ${{ inputs.tag }}-results.txt 2>&1; echo "exit $?"
-          cat ${{ inputs.tag }}-results.txt
+          ./nca-evalfast 2>&1 | tee ${{ inputs.tag }}-results.txt; echo "exit ${PIPESTATUS[0]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

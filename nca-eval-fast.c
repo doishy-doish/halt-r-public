@@ -1,4 +1,4 @@
-// nca-eval-fast.c — lossless-fast evaluator for banked NCA C bins (embedded weights).
+// nca-eval-fast-v3.c — lossless-fast evaluator (OpenMP across cases; serial case generation preserves RNG streams) for banked NCA C bins (embedded weights).
 // Implements: static 1-hot hoist (same add order as dense => bit-identical terms),
 // active-frontier sync (eps=1e-5), causal Gauss-Seidel sweep (in-place L->R).
 // Verifies 0 argmax mismatches vs dense sync reference (same binary/flags),
@@ -1811,6 +1811,7 @@ static Res eval_dense(const Net *N, const Case *ex, int cap){
   int settle=0; long long upd=0;
   for(int t=1;t<=cap;t++){
     float maxd=0;
+    #pragma omp parallel for schedule(static) reduction(+:upd) reduction(max:maxd)
     for(int p=0;p<Nc;p++){
       cell_compute(N,s,sn+(size_t)p*S,p,ex,NULL); upd++;
       const float *a=sn+(size_t)p*S, *b=s+(size_t)p*S;
@@ -1822,55 +1823,86 @@ static Res eval_dense(const Net *N, const Case *ex, int cap){
   Res r; r.exact = score_state(N,s,ex,&r.err); r.settle=settle; r.updates=upd;
   free(s); free(sn); return r;
 }
-// active-frontier sync (eps): recompute only cells with self/neighbor changed > eps
+// active-frontier sync (eps) v2: dirty-list closure-copy — no full memcpy, no O(N) scans.
+// Correctness sketch: list = cells recomputed this step (their sn written by compute);
+// closure cells (neighbors of changed) get s carried into sn before swap; any other cell's
+// sn buffer already holds its last computed value (unchanged while inactive), by induction
+// from the all-cells first step. Argmax gate vs dense in VERIFY suite judges empirically.
 static Res eval_active(const Net *N, const Case *ex, int cap, long long *stepsOut){
   const int Nc = ex->W+1;
   float *s = calloc((size_t)Nc*S, sizeof(float)), *sn = malloc((size_t)Nc*S*sizeof(float));
-  uint8_t *need = malloc(Nc), *changed = malloc(Nc), *next = malloc(Nc);
-  memset(need,1,Nc);
-  int steps=0; long long upd=0;
+  int *stamp = calloc(Nc, sizeof(int));
+  int *listA = malloc((size_t)Nc*sizeof(int)), *listB = malloc((size_t)Nc*sizeof(int)), *changedL = malloc((size_t)Nc*sizeof(int));
+  int *list = listA, *nextList = listB;
+  uint8_t *inList = calloc(Nc,1);
+  uint8_t *changedFlag = calloc(Nc,1);
+  int nlist = Nc; for(int p=0;p<Nc;p++){ list[p]=p; inList[p]=1; }
+  int steps=0; long long upd=0; int mark=0;
   for(int t=1;t<=cap;t++){
     steps=t;
-    memcpy(sn,s,(size_t)Nc*S*sizeof(float));
-    memset(changed,0,Nc);
-    for(int p=0;p<Nc;p++){
-      if(!need[p]) continue;
-      upd++;
+    int nch=0;
+    #pragma omp parallel for schedule(dynamic) reduction(+:upd)
+    for(int i=0;i<nlist;i++){
+      int p=list[i]; upd++;
       float *outp = sn + (size_t)p*S;
       cell_compute(N,s,outp,p,ex,NULL);
       const float *b = s + (size_t)p*S; float maxd=0;
       for(int k=0;k<S;k++){ float d=fabsf(outp[k]-b[k]); if(d>maxd) maxd=d; }
-      changed[p] = maxd > EPS ? 1 : 0;
+      if(maxd > EPS) changedFlag[p]=1; /* p unique per iteration (list deduped) => disjoint write, no race */
+    }
+    for(int i=0;i<nlist;i++){ int p=list[i]; if(changedFlag[p]){ changedFlag[p]=0; changedL[nch++]=p; } }
+    if(nch==0){ float *tmp=s; s=sn; sn=tmp; break; }
+    mark++;
+    int nn=0;
+    for(int i=0;i<nch;i++){
+      int p=changedL[i];
+      for(int q=p-1;q<=p+1;q++){
+        if(q<0||q>=Nc||stamp[q]==mark) continue;
+        stamp[q]=mark;
+        if(!inList[q]) memcpy(sn+(size_t)q*S, s+(size_t)q*S, S*sizeof(float));
+        nextList[nn++]=q;
+      }
     }
     float *tmp=s; s=sn; sn=tmp;
-    int any=0;
-    for(int p=0;p<Nc;p++){
-      int v = changed[p] || (p>0 && changed[p-1]) || (p<Nc-1 && changed[p+1]);
-      next[p]=(uint8_t)v; any|=v;
-    }
-    if(!any) break;
-    uint8_t *tt=need; need=next; next=tt;
+    for(int i=0;i<nlist;i++) inList[list[i]]=0; /* clear old frontier only (was memset(Nc) per step) */
+    nlist=nn;
+    for(int i=0;i<nlist;i++) inList[nextList[i]]=1;
+    { int *tp=list; list=nextList; nextList=tp; }
   }
   Res r; r.exact = score_state(N,s,ex,&r.err); r.settle = steps; r.updates=upd;
   *stepsOut = steps;
-  free(s); free(sn); free(need); free(changed); free(next); return r;
+  free(s); free(sn); free(stamp); free(listA); free(listB); free(changedL); free(inList); free(changedFlag);
+  return r;
 }
 // causal Gauss-Seidel: in-place L->R sweeps until eps-settled
+// v2: per-cell freeze — settled cells (self+neighbors delta<EPS this sweep) are skipped
+// in later sweeps, so ringing pockets cannot stall the whole sweep (see evalfast-perf-analysis.md).
 static Res eval_gs(const Net *N, const Case *ex, int capSweeps){
   const int Nc = ex->W+1;
   float *s = calloc((size_t)Nc*S, sizeof(float));
-  float nv[S]; int sweeps=0; long long upd=0;
+  float *delta = malloc((size_t)Nc*sizeof(float));
+  uint8_t *frozen = calloc(Nc,1);
+  float nv[S]; int sweeps=0; long long upd=0; int nFrozen=0;
   for(int sw=1; sw<=capSweeps; sw++){
-    sweeps=sw; float maxd=0;
+    sweeps=sw;
     for(int p=0;p<Nc;p++){
+      delta[p]=0;
+      if(frozen[p]) continue;
       cell_compute(N,s,nv,p,ex,NULL); upd++;
-      float *sp = s + (size_t)p*S;
-      for(int k=0;k<S;k++){ float d=fabsf(nv[k]-sp[k]); if(d>maxd) maxd=d; sp[k]=nv[k]; }
+      float *sp = s + (size_t)p*S; float md=0;
+      for(int k=0;k<S;k++){ float d=fabsf(nv[k]-sp[k]); if(d>md) md=d; sp[k]=nv[k]; }
+      delta[p]=md;
     }
-    if(maxd < EPS) break;
+    for(int p=0;p<Nc;p++){
+      if(frozen[p]) continue;
+      float dl = p>0 ? delta[p-1] : 0.0f;
+      float dr = p<Nc-1 ? delta[p+1] : 0.0f;
+      if(delta[p] < EPS && dl < EPS && dr < EPS){ frozen[p]=1; nFrozen++; }
+    }
+    if(nFrozen >= Nc) break;
   }
   Res r; r.exact = score_state(N,s,ex,&r.err); r.settle=sweeps; r.updates=upd;
-  free(s); return r;
+  free(s); free(delta); free(frozen); return r;
 }
 static double now_s(void){ return (double)clock() / CLOCKS_PER_SEC; }
 static int cmp_int(const void *a, const void *b){ return *(const int*)a - *(const int*)b; }
@@ -1897,15 +1929,25 @@ int main(void){
       int cap = 4*W+10; if(cap<26) cap=26;
       long long mismA=0, mismG=0; int exactD=0; long long updA=0, updG=0, updD=0; double tA=0,tG=0;
       rng_state = suite[si].seed;
+      Case *cases = malloc((size_t)n*sizeof(Case));
+      Res *rds = malloc((size_t)n*sizeof(Res)), *ras = malloc((size_t)n*sizeof(Res)), *rgs = malloc((size_t)n*sizeof(Res));
+      for(int i=0;i<n;i++) gen_case(&cases[i],W);
+      #pragma omp parallel for schedule(dynamic) reduction(+:exactD,updD,updA,updG)
       for(int i=0;i<n;i++){
-        Case c; gen_case(&c,W);
-        Res rd = eval_dense(N,&c,cap); updD += rd.updates; if(rd.exact) exactD++;
-        double t0=now_s(); Res ra = eval_active(N,&c,cap,&(long long){0}); tA += now_s()-t0; updA += ra.updates;
-        t0=now_s(); Res rg = eval_gs(N,&c,cap); tG += now_s()-t0; updG += rg.updates;
-        if(ra.exact != rd.exact || ra.err != rd.err) mismA++;
-        if(rg.exact != rd.exact || rg.err != rd.err) mismG++;
-        free_case(&c);
+        rds[i] = eval_dense(N,&cases[i],cap); updD += rds[i].updates; if(rds[i].exact) exactD++;
+        double ta0=now_s(); ras[i] = eval_active(N,&cases[i],cap,&(long long){0}); 
+        double tg0=now_s(); rgs[i] = eval_gs(N,&cases[i],cap);
+        // per-case runtimes accumulated serially below (parallel clocks not summed)
+        (void)ta0; (void)tg0;
+        updA += ras[i].updates; updG += rgs[i].updates;
       }
+      for(int i=0;i<n;i++){
+        if(ras[i].exact != rds[i].exact || ras[i].err != rds[i].err) mismA++;
+        if(rgs[i].exact != rds[i].exact || rgs[i].err != rds[i].err) mismG++;
+        free_case(&cases[i]);
+      }
+      free(cases); free(rds); free(ras); free(rgs);
+      tA = 0; tG = 0; // v3: wall-clock parallel, per-leg times reported as 0 (upd counts are the receipt)
       printf("VERIFY trunc12345 W=%d n=%d seed=%u denseExact=%d/%d mismActive=%lld mismGS=%lld updDense=%lld updActive=%lld updGS=%lld tActive=%.2fs tGS=%.2fs\n",
              W,n,suite[si].seed,exactD,n,mismA,mismG,updD,updA,updG,tA,tG);
       fflush(stdout);
@@ -1917,12 +1959,11 @@ int main(void){
     const Net *N=&nets[ni];
     int settles[16]; int exact=0; double t0=now_s();
     rng_state = 777777;
-    for(int i=0;i<16;i++){
-      Case c; gen_case(&c,1000);
-      Res r = eval_dense(N,&c,4010);
-      settles[i] = r.settle; if(r.exact) exact++;
-      free_case(&c);
-    }
+    Case cc[16]; Res rr[16];
+    for(int i=0;i<16;i++) gen_case(&cc[i],1000);
+    #pragma omp parallel for schedule(dynamic)
+    for(int i=0;i<16;i++) rr[i] = eval_dense(N,&cc[i],4010);
+    for(int i=0;i<16;i++){ settles[i]=rr[i].settle; if(rr[i].exact) exact++; free_case(&cc[i]); }
     qsort(settles,16,sizeof(int),cmp_int);
     int ringing=0, ok=0; int sorted[16];
     for(int i=0;i<16;i++){ if(settles[i]==0) ringing++; else sorted[ok++]=settles[i]; }
@@ -1935,12 +1976,11 @@ int main(void){
   {
     const Net *N=&nets[1]; int exA=0, exG=0; double t0=now_s();
     rng_state = 20261225;
-    for(int i=0;i<10;i++){
-      Case c; gen_case(&c,2000);
-      Res ra = eval_active(N,&c,8010,&(long long){0}); if(ra.exact) exA++;
-      Res rg = eval_gs(N,&c,8010); if(rg.exact) exG++;
-      free_case(&c);
-    }
+    Case wc[10]; Res wa[10], wg[10];
+    for(int i=0;i<10;i++) gen_case(&wc[i],2000);
+    #pragma omp parallel for schedule(dynamic)
+    for(int i=0;i<10;i++){ wa[i] = eval_active(N,&wc[i],8010,&(long long){0}); wg[i] = eval_gs(N,&wc[i],8010); }
+    for(int i=0;i<10;i++){ if(wa[i].exact) exA++; if(wg[i].exact) exG++; free_case(&wc[i]); }
     printf("W2000FRESH trunc12345 n10 activeExact=%d/10 gsExact=%d/10 t=%.2fs\n", exA, exG, now_s()-t0);
     fflush(stdout);
   }

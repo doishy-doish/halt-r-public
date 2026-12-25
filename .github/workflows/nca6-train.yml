@@ -29,7 +29,7 @@ jobs:
       - name: Compile NCA C trainer
         run: |
           cp tiny-thinkact/nca6-c-train.c .
-          cc -O3 -march=x86-64-v2 -ffp-contract=off -std=c11 -Wall -o nca nca5pm-c-train.c -lm && echo NCA6-OK
+          cc -O3 -march=x86-64-v2 -ffp-contract=off -std=c11 -Wall -o nca nca6-c-train.c -lm && echo NCA6-OK
       - name: Determinism probe
         run: |
           cc --version | head -1

@@ -1,0 +1,39 @@
+name: NCA subtraction Lyapunov poke inspector (P-LYAPUNOV diagnostic, no training)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "lyapunov1"
+        required: true
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; lscpu | grep -E 'Model name|^CPU\(s\)' | head -3
+      - name: Compile read-only inspector
+        run: |
+          cp tiny-thinkact/nca-sub-lyap.c .
+          cc -O3 -march=x86-64-v2 -ffp-contract=off -std=c11 -Wall -o inspect nca-sub-lyap.c -lm && echo INSPECT-OK
+          sha256sum inspect | tee inspect-binsha.txt
+      - name: Lyapunov poke scan on saved trunc bins W100
+        run: |
+          : > lyap-out.jsonl
+          for b in s55555 s31337 s12345 s777 s424242; do
+            ./inspect --weights tiny-thinkact/inspect-$b-trunc.bin >> lyap-out.jsonl
+            echo "done $b"
+          done
+          cat lyap-out.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nca-${{ inputs.tag }}
+          path: |
+            lyap-out.jsonl
+            inspect-binsha.txt

@@ -1,0 +1,78 @@
+name: NCA4 signed subtraction trainer (full vs truncated BPTT)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "nca1"
+        required: true
+      seed:
+        default: "12345"
+        required: true
+      iters:
+        default: "18000"
+        required: false
+      causal:
+        default: ""
+        required: false
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; lscpu | grep -E 'Model name|^CPU\(s\)' | head -3
+      - name: Compile NCA C trainer
+        run: |
+          cp tiny-thinkact/nca4-c-train.c .
+          cc -O3 -march=x86-64-v2 -ffp-contract=off -ffast-math -std=c11 -Wall -o nca nca4-c-train.c -lm && echo NCA4-OK
+      - name: Determinism probe
+        run: |
+          cc --version | head -1
+          sha256sum nca | tee ${{ inputs.tag }}-binsha.txt
+          cat > probe.c <<'EOF'
+          #include <stdio.h>
+          #include <math.h>
+          static float arr[1024];
+          int main(void){
+            for(int i=0;i<1024;i++) arr[i] = tanhf(-3.0f + 6.0f*(float)i/1023.0f);
+            double s1=0; for(int i=0;i<1024;i++) s1 += (double)arr[i]*(i+1);
+            for(int i=0;i<1024;i++) arr[i] = expf(-5.0f + 10.0f*(float)i/1023.0f);
+            double s2=0; for(int i=0;i<1024;i++) s2 += (double)arr[i]*(i+1);
+            printf("tanhsum %.9g\n", s1);
+            printf("expsum %.9g\n", s2);
+            printf("logf %.9g\n", (double)logf(0.77f));
+            printf("powf1 %.9g\n", (double)powf(0.9f, 12345.0f));
+            printf("powf2 %.9g\n", (double)powf(0.999f, 18000.0f));
+            printf("powf3 %.9g\n", (double)powf(0.9f, 1000.0f));
+            printf("sqrtf %.9g\n", (double)sqrtf(2.0f));
+            printf("tanhf1 %.9g\n", (double)tanhf(0.123456789f));
+            printf("expf1 %.9g\n", (double)expf(1.2345f));
+            return 0;
+          }
+          EOF
+          cc -O3 -march=x86-64-v2 -ffp-contract=off -ffast-math -std=c11 -o probe probe.c -lm
+          GLIBC_TUNABLES=glibc.cpu.hwcaps=-AVX512F,-AVX512BW,-AVX512CD,-AVX512DQ,-AVX512VL,-AVX2,-AVX,-FMA,-FMA4,-SSE4_2,-SSE4_1,-SSSE3,-SSE3 ./probe | tee ${{ inputs.tag }}-probe.txt
+      - name: Train arms (full BPTT vs truncated detach18, same seed)
+        run: |
+          GLIBC_TUNABLES=glibc.cpu.hwcaps=-AVX512F,-AVX512BW,-AVX512CD,-AVX512DQ,-AVX512VL,-AVX2,-AVX,-FMA,-FMA4,-SSE4_2,-SSE4_1,-SSSE3,-SSE3 ./nca --seed ${{ inputs.seed }} --iters ${{ inputs.iters }} ${{ inputs.causal }} --detach 0 --out ${{ inputs.tag }}-full.json --weights ${{ inputs.tag }}-full.bin > ${{ inputs.tag }}-full.log 2>&1; echo "full exit $?"
+          cat ${{ inputs.tag }}-full.log
+          GLIBC_TUNABLES=glibc.cpu.hwcaps=-AVX512F,-AVX512BW,-AVX512CD,-AVX512DQ,-AVX512VL,-AVX2,-AVX,-FMA,-FMA4,-SSE4_2,-SSE4_1,-SSSE3,-SSE3 ./nca --seed ${{ inputs.seed }} --iters ${{ inputs.iters }} ${{ inputs.causal }} --detach 18 --out ${{ inputs.tag }}-trunc.json --weights ${{ inputs.tag }}-trunc.bin > ${{ inputs.tag }}-trunc.log 2>&1; echo "trunc exit $?"
+          cat ${{ inputs.tag }}-trunc.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nca-${{ inputs.tag }}
+          path: |
+            ${{ inputs.tag }}-full.json
+            ${{ inputs.tag }}-trunc.json
+            ${{ inputs.tag }}-full.log
+            ${{ inputs.tag }}-trunc.log
+            ${{ inputs.tag }}-full.bin
+            ${{ inputs.tag }}-trunc.bin
+            ${{ inputs.tag }}-binsha.txt
+            ${{ inputs.tag }}-probe.txt

@@ -1,4 +1,4 @@
-name: NCA7 gated shift-park trainer (P-GATED-ALIGN)
+name: NCA7 advection shift-park trainer (P-ADVECT)
 on:
   workflow_dispatch:
     inputs:
@@ -33,6 +33,7 @@ jobs:
       - name: Determinism probe
         run: |
           cc --version | head -1
+          set -o pipefail
           sha256sum nca | tee ${{ inputs.tag }}-binsha.txt
           cat > probe.c <<'EOF'
           #include <stdio.h>

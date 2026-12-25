@@ -380,6 +380,7 @@ int main(int argc,char **argv){
     printf("eval W%d exact %.4f cell %.4f uniform %d/%d\n",widths[wi],exact,cell,r.uex,r.un); fflush(stdout);
   }
   long c999=eval_c999(); long c999tot=c999/1000000L, c999err=c999%1000000L;
+  if(loglen>0&&logbuf[loglen-1]==',')logbuf[--loglen]=0;
   FILE *f=fopen(outPath,"w");
   if(!f){fprintf(stderr,"cannot open out\n");return 1;}
   fprintf(f,"{\"seed\":%u,\"iters\":%d,\"detach\":%d,\"causal\":%d,\"lam\":%.3f,\"params\":%d,\"trainSec\":%.1f,\"firstPerfectIter\":%d,\"log\":[%s],\"eval\":{%s},\"census999\":{\"tot\":%ld,\"err\":%ld}}\n",

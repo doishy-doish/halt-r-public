@@ -1,0 +1,38 @@
+name: parDr mech inspector (P-parDr-MECH diagnostic, no training)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "parDrMech1"
+        required: true
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; lscpu | grep -E 'Model name|^CPU\(s\)' | head -3
+      - name: Compile read-only inspector
+        run: |
+          cp tiny-thinkact/nca7-parDrMech.c .
+          set -o pipefail
+          cc -O3 -march=x86-64-v2 -ffp-contract=off -std=c11 -Wall -o inspect nca7-parDrMech.c -lm
+          test -x ./inspect && echo INSPECT-OK
+          sha256sum inspect | tee inspect-binsha.txt
+      - name: Routing-by-position scan on saved parDr bin
+        run: |
+          : > parDrMech-out.txt
+          ./inspect --weights tiny-thinkact/parDr-s12345-full.bin >> parDrMech-out.txt
+          cat parDrMech-out.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nca-${{ inputs.tag }}
+          path: |
+            parDrMech-out.txt
+            inspect-binsha.txt

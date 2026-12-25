@@ -11,6 +11,9 @@ on:
       iters:
         default: "18000"
         required: false
+      causal:
+        default: ""
+        required: false
 permissions:
   contents: read
 jobs:
@@ -29,9 +32,9 @@ jobs:
           cc -O3 -march=native -ffast-math -std=c11 -Wall -o nca nca-c-train.c -lm && echo NCA-OK
       - name: Train arms (full BPTT vs truncated detach18, same seed)
         run: |
-          ./nca --seed ${{ inputs.seed }} --iters ${{ inputs.iters }} --detach 0 --out ${{ inputs.tag }}-full.json --weights ${{ inputs.tag }}-full.bin > ${{ inputs.tag }}-full.log 2>&1; echo "full exit $?"
+          ./nca --seed ${{ inputs.seed }} --iters ${{ inputs.iters }} ${{ inputs.causal }} --detach 0 --out ${{ inputs.tag }}-full.json --weights ${{ inputs.tag }}-full.bin > ${{ inputs.tag }}-full.log 2>&1; echo "full exit $?"
           cat ${{ inputs.tag }}-full.log
-          ./nca --seed ${{ inputs.seed }} --iters ${{ inputs.iters }} --detach 18 --out ${{ inputs.tag }}-trunc.json --weights ${{ inputs.tag }}-trunc.bin > ${{ inputs.tag }}-trunc.log 2>&1; echo "trunc exit $?"
+          ./nca --seed ${{ inputs.seed }} --iters ${{ inputs.iters }} ${{ inputs.causal }} --detach 18 --out ${{ inputs.tag }}-trunc.json --weights ${{ inputs.tag }}-trunc.bin > ${{ inputs.tag }}-trunc.log 2>&1; echo "trunc exit $?"
           cat ${{ inputs.tag }}-trunc.log
       - uses: actions/upload-artifact@v4
         if: always()

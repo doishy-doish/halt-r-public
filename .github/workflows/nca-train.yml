@@ -1,0 +1,46 @@
+name: NCA C trainer (full vs truncated BPTT)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "nca1"
+        required: true
+      seed:
+        default: "12345"
+        required: true
+      iters:
+        default: "18000"
+        required: false
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; lscpu | grep -E 'Model name|^CPU\(s\)' | head -3
+      - name: Compile NCA C trainer
+        run: |
+          cp tiny-thinkact/nca-c-train.c .
+          cc -O3 -march=native -ffast-math -std=c11 -Wall -o nca nca-c-train.c -lm && echo NCA-OK
+      - name: Train arms (full BPTT vs truncated detach18, same seed)
+        run: |
+          ./nca --seed ${{ inputs.seed }} --iters ${{ inputs.iters }} --detach 0 --out ${{ inputs.tag }}-full.json --weights ${{ inputs.tag }}-full.bin > ${{ inputs.tag }}-full.log 2>&1; echo "full exit $?"
+          cat ${{ inputs.tag }}-full.log
+          ./nca --seed ${{ inputs.seed }} --iters ${{ inputs.iters }} --detach 18 --out ${{ inputs.tag }}-trunc.json --weights ${{ inputs.tag }}-trunc.bin > ${{ inputs.tag }}-trunc.log 2>&1; echo "trunc exit $?"
+          cat ${{ inputs.tag }}-trunc.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nca-${{ inputs.tag }}
+          path: |
+            ${{ inputs.tag }}-full.json
+            ${{ inputs.tag }}-trunc.json
+            ${{ inputs.tag }}-full.log
+            ${{ inputs.tag }}-trunc.log
+            ${{ inputs.tag }}-full.bin
+            ${{ inputs.tag }}-trunc.bin

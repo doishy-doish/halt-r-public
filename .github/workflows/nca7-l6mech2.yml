@@ -1,0 +1,38 @@
+name: NCA7 L6 mechanism inspector 2 (P-L6-MECH2 diagnostic, no training)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "l6mech2"
+        required: true
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; lscpu | grep -E 'Model name|^CPU\(s\)' | head -3
+      - name: Compile read-only inspector
+        run: |
+          cp tiny-thinkact/nca7-l6mech2.c .
+          set -o pipefail
+          cc -O3 -march=x86-64-v2 -ffp-contract=off -std=c11 -Wall -o inspect nca7-l6mech2.c -lm
+          test -x ./inspect && echo INSPECT-OK
+          sha256sum inspect | tee inspect-binsha.txt
+      - name: L6 mechanism scan on saved nca7 bin
+        run: |
+          : > l6mech2-out.txt
+          ./inspect --weights tiny-thinkact/nca7-s12345-full.bin >> l6mech2-out.txt
+          cat l6mech2-out.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nca-${{ inputs.tag }}
+          path: |
+            l6mech2-out.txt
+            inspect-binsha.txt

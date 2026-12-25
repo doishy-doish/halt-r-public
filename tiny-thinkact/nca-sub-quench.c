@@ -398,7 +398,7 @@ static void recompute_target(ExBig *ex){
 }
 static int read_exact(const ExBig *ex,const float *state){
   int W=ex->W,N=W+1; int ok=1;
-  for(int p=0;p<N;p++){ int am; ce_loss_argmax(state,p,ex.target[p],&am); if(am!=ex.target[p])ok=0; }
+  for(int p=0;p<N;p++){ int am; ce_loss_argmax(state,p,ex->target[p],&am); if(am!=ex->target[p])ok=0; }
   return ok;
 }
 static int cmp_dbl2(const void *a,const void *b){ double x=*(const double*)a,y=*(const double*)b; return (x>y)-(x<y); }

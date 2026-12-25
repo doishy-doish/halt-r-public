@@ -111,9 +111,9 @@ static void rand_example(int W,uint32_t *rs,ExSmall *ex){
   } else {
     for(int p=0;p<W;p++){ex->a[p]=(int)(rng_dbl()*10);ex->b[p]=(int)(rng_dbl()*10);}
   }
-  int sgn=0; for(int p=W-1;p>=0;p--){if(ex->a[p]!=ex->b[p]){sgn=(ex->a[p]<ex->b[p])?1:0;break;}}
-  int c=0; for(int p=0;p<W;p++){int X=sgn?ex->b[p]:ex->a[p]; int Y=sgn?ex->a[p]:ex->b[p]; ex->cin[p]=c; int d=X-Y-c; if(d<0){ex->target[p]=d+10;c=1;}else{ex->target[p]=d;c=0;}}
-  ex->cin[W]=0; ex->target[W]=sgn;
+  int c=0; for(int p=0;p<W;p++){ex->cin[p]=c; int d=ex->a[p]-ex->b[p]-c; if(d<0){ex->target[p]=d+10;c=1;}else{ex->target[p]=d;c=0;}}
+  ex->cin[W]=0; ex->target[W]=c;
+
 }
 
 /* training workspace, max N=7 (W<=6) */
@@ -313,9 +313,9 @@ static void gen_tagged(int W,uint32_t *rs,ExBig *ex){
   else if(u<0.05){ ex->type=1; for(int p=0;p<W;p++){ex->a[p]=5+(int)(RDBL()*5);ex->b[p]=5+(int)(RDBL()*5);} }
   else { ex->type=0; for(int p=0;p<W;p++){ex->a[p]=(int)(RDBL()*10);ex->b[p]=(int)(RDBL()*10);} }
   *rs=st;
-  int sgn=0; for(int p=W-1;p>=0;p--){if(ex->a[p]!=ex->b[p]){sgn=(ex->a[p]<ex->b[p])?1:0;break;}}
-  int c=0; for(int p=0;p<W;p++){int X=sgn?ex->b[p]:ex->a[p]; int Y=sgn?ex->a[p]:ex->b[p]; ex->cin[p]=c; int d=X-Y-c; if(d<0){ex->target[p]=d+10;c=1;}else{ex->target[p]=d;c=0;}}
-  ex->cin[W]=0; ex->target[W]=sgn;
+  int c=0; for(int p=0;p<W;p++){ex->cin[p]=c; int d=ex->a[p]-ex->b[p]-c; if(d<0){ex->target[p]=d+10;c=1;}else{ex->target[p]=d;c=0;}}
+  ex->cin[W]=0; ex->target[W]=c;
+
   #undef RD
   #undef RDBL
 }
@@ -392,9 +392,9 @@ static void lean_resume(const ExBig *ex,int steps,float *stateIO){
 }
 static void recompute_target(ExBig *ex){
   int W=ex->W;
-  int sgn=0; for(int p=W-1;p>=0;p--){if(ex->a[p]!=ex->b[p]){sgn=(ex->a[p]<ex->b[p])?1:0;break;}}
-  int c=0; for(int p=0;p<W;p++){int X=sgn?ex->b[p]:ex->a[p]; int Y=sgn?ex->a[p]:ex->b[p]; ex->cin[p]=c; int d=X-Y-c; if(d<0){ex->target[p]=d+10;c=1;}else{ex->target[p]=d;c=0;}}
-  ex->cin[W]=0; ex->target[W]=sgn;
+  int c=0; for(int p=0;p<W;p++){ex->cin[p]=c; int d=ex->a[p]-ex->b[p]-c; if(d<0){ex->target[p]=d+10;c=1;}else{ex->target[p]=d;c=0;}}
+  ex->cin[W]=0; ex->target[W]=c;
+
 }
 static int read_exact(const ExBig *ex,const float *state){
   int W=ex->W,N=W+1; int ok=1;

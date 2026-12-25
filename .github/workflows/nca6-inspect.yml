@@ -1,0 +1,35 @@
+name: NCA6 gated read-only inspector (P-NCA6-BUG diagnostic, no training)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "gateinspect1"
+        required: true
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; lscpu | grep -E 'Model name|^CPU\(s\)' | head -3
+      - name: Compile read-only inspector
+        run: |
+          cp tiny-thinkact/nca6-inspect.c .
+          cc -O3 -march=x86-64-v2 -ffp-contract=off -std=c11 -Wall -o inspect nca6-inspect.c -lm && echo INSPECT-OK
+          sha256sum inspect | tee inspect-binsha.txt
+      - name: Inspect saved gated bin (tick sweep + gate FD)
+        run: |
+          ./inspect tiny-thinkact/nca6-gate.bin > inspect-out.txt 2>&1; echo "exit $?"
+          cat inspect-out.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nca-${{ inputs.tag }}
+          path: |
+            inspect-out.txt
+            inspect-binsha.txt

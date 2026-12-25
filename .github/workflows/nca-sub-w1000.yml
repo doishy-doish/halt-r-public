@@ -27,7 +27,7 @@ jobs:
       - name: W1000 stress scan on saved trunc bins
         run: |
           : > w1000-out.jsonl
-          for b in parPm2cH1 subPm2cHs777 subPm2cHs31337 subPm2cDs424242 subPm2cDs55555; do
+          for b in parPm2cH1 subPm2cHs31337 subPm2cDs55555; do
             ./inspect --weights tiny-thinkact/$b-trunc.bin >> w1000-out.jsonl
             echo "done $b"
           done

@@ -1,3 +1,4 @@
+#define _POSIX_C_SOURCE 199309L
 /* nca-c-train.c — 1D NCA adder trainer (C port of JS prototype nca-train.js retrain2).
    Architecture: S=12 state, H=64 hidden, IN=20 one-hot digits + 3*S neighbours = 56, OUT=10.
    Train widths 4-6 only. --detach K: run K steps forward-only (no grad tape), backprop last T-K (phantom/truncated BPTT). K=0 = full BPTT.
@@ -21,7 +22,7 @@ static uint32_t rng_state;
 static uint32_t rng_next(void){
   uint32_t z=(rng_state+=0x6D2B79F5u);
   z=(z^(z>>15))*(z|1u); z^=z+(z^(z<<14))*(z|(z>>7)); z^=(z<<31)|(z>>17);
-  return ((z^(z>>14))>>0), (z^(z>>14));
+  return (z^(z>>14));
 }
 static double rng_dbl(void){ return (rng_next()>>8)*(1.0/16777216.0); }
 static void rng_seed(uint32_t s){ rng_state=s?s:1; }
@@ -382,7 +383,7 @@ int main(int argc,char **argv){
   FILE *f=fopen(outPath,"w");
   if(!f){fprintf(stderr,"cannot open out\n");return 1;}
   fprintf(f,"{\"seed\":%u,\"iters\":%d,\"detach\":%d,\"causal\":%d,\"lam\":%.3f,\"params\":%d,\"trainSec\":%.1f,\"firstPerfectIter\":%d,\"log\":[%s],\"eval\":{%s},\"census999\":{\"tot\":%ld,\"err\":%ld}}\n",
-    seed,iters,detach,CAUSAL,LAM,param_count(),trainSec,firstPerfectIter,logbuf,evalbuf);
+    (unsigned)seed,iters,detach,CAUSAL,LAM,param_count(),trainSec,firstPerfectIter,logbuf,evalbuf,c999tot,c999err);
   fclose(f);
   printf("DONE trainSec %.1f firstPerfectIter %d c999 err %ld/%ld\n",trainSec,firstPerfectIter,c999err,c999tot);
   return 0;

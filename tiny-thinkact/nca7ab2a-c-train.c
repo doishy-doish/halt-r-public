@@ -253,6 +253,7 @@ static void forward_phase(const ExSmall *ex,int T2,int useMask,const float *init
         ptanhf4(acc4,th);
         for(int l=0;l<4;l++){ho4[l][i]=th[l]; hoT[i][l]=th[l];}
       }
+      for(int l=0;l<nb;l++) memcpy(ws_hs+((size_t)t*N+p0+l)*H, ho4[l], sizeof(ho4[l]));
       for(int k=0;k<S;k++){
         float accC4[4],accG4[4],z4[4][3];
         for(int l=0;l<4;l++){accC4[l]=P.b2[k]; accG4[l]=P.bg[k]; z4[l][0]=P.br[k]; z4[l][1]=P.br[S+k]; z4[l][2]=P.br[2*S+k];}

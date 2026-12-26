@@ -36,7 +36,7 @@ jobs:
         run: |
           GLIBC_TUNABLES=glibc.cpu.hwcaps=-AVX512F,-AVX512BW,-AVX512CD,-AVX512DQ,-AVX512VL,-AVX2,-AVX,-FMA,-FMA4,-SSE4_2,-SSE4_1,-SSSE3,-SSE3 ./nca --seed ${{ inputs.seed }} --iters ${{ inputs.iters }} --lite ${{ inputs.flags }} --detach 18 --out ${{ inputs.tag }}-trunc.json --weights ${{ inputs.tag }}-trunc.bin > ${{ inputs.tag }}-trunc.log 2>&1; echo "trunc exit $?"
           cat ${{ inputs.tag }}-trunc.log
-      - name: Scramble artifacts (protocol: refuse plaintext)
+      - name: Scramble artifacts (refuse plaintext)
         env:
           SCRAMBLE_KEY: ${{ secrets.SCRAMBLE }}
         run: |

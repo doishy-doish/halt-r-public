@@ -244,7 +244,7 @@ static void forward_phase(const ExSmall *ex,int T2,int useMask,const float *init
     for(int p0=0;p0<N;p0+=4){
       int nb=N-p0; if(nb>4)nb=4;
       float ho4[4][64]; float xo4[4][85];
-      for(int l=0;l<4;l++){ int p=p0+l; if(l<nb){ fill_xo(xo4[l],ex,p,N,s); ws_masks[(size_t)t*N+p]=1; } else memset(xo4[l],0,sizeof(xo4[l])); }
+      for(int l=0;l<4;l++){ int p=p0+l; if(l<nb){ fill_xo(xo4[l],ex,p,N,s); ws_masks[(size_t)t*N+p]=1; memcpy(ws_xs+((size_t)t*N+p)*IN, xo4[l], sizeof(xo4[l])); } else memset(xo4[l],0,sizeof(xo4[l])); }
       for(int i=0;i<H;i++){
         float acc4[4]; float th[4];
         for(int l=0;l<nb;l++){float acc=P.b1[i]; const float *row=P.W1+(size_t)i*IN; const float *xo=xo4[l]; for(int j=0;j<IN;j++)acc+=row[j]*xo[j]; acc4[l]=acc;}

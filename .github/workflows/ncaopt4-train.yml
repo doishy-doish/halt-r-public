@@ -1,0 +1,47 @@
+name: NCAOPT4 bisect control HR1026
+# HR1026 touch
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "opt1"
+        required: true
+      seed:
+        default: "12345"
+        required: true
+      iters:
+        default: "18000"
+        required: false
+      flags:
+        default: ""
+        required: false
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; lscpu | grep -E 'Model name|^CPU\(s\)' | head -3
+      - name: Compile NCAOPT trainer
+        run: |
+          cp tiny-thinkact/ncaopt2-c-train.c .
+          clang -O3 -march=x86-64-v3 -ffp-contract=off -std=c11 -Wall -o nca ncaopt2-c-train.c -lm && echo NCAOPT2CLANG-OK
+          sha256sum nca | tee ${{ inputs.tag }}-binsha.txt
+      - name: Train trunc arm (detach18, lite)
+        run: |
+          GLIBC_TUNABLES=glibc.cpu.hwcaps=-AVX512F,-AVX512BW,-AVX512CD,-AVX512DQ,-AVX512VL,-AVX2,-AVX,-FMA,-FMA4,-SSE4_2,-SSE4_1,-SSSE3,-SSE3 ./nca --seed ${{ inputs.seed }} --iters ${{ inputs.iters }} --lite ${{ inputs.flags }} --detach 18 --out ${{ inputs.tag }}-trunc.json --weights ${{ inputs.tag }}-trunc.bin > ${{ inputs.tag }}-trunc.log 2>&1; echo "trunc exit $?"
+          cat ${{ inputs.tag }}-trunc.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nca-${{ inputs.tag }}
+          path: |
+            ${{ inputs.tag }}-trunc.json
+            ${{ inputs.tag }}-trunc.log
+            ${{ inputs.tag }}-trunc.bin
+            ${{ inputs.tag }}-binsha.txt

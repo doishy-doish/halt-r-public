@@ -325,7 +325,7 @@ static void backward_phase(const ExSmall *ex,int T2,int auxIdx,int N){
     if(contracted){float cf=2.0f*LAM/(float)N; for(int q=0;q<N*S;q++)dS[q]+=cf*(sNext[q]-sIn[q]);}
     for(int p0=0;p0<N;p0+=4){
       int nb=N-p0; if(nb>4)nb=4;
-      float du4[4][24],dv4[4][24],dzr4[4][3][24],rN[4][24][3];
+      float duT[24][4],dvT[24][4],dzrT[3][24][4],rN[4][24][3];
       float dhT[64][4]; float dxT[85][4];
       for(int i=0;i<H;i++)for(int l=0;l<4;l++)dhT[i][l]=0.0f;
       for(int j=0;j<IN;j++)for(int l=0;l<4;l++)dxT[j][l]=0.0f;
@@ -338,11 +338,11 @@ static void backward_phase(const ExSmall *ex,int T2,int auxIdx,int N){
           float pr[3]; { const float *tp=ws_probs+((size_t)t*N+p)*S*3+(size_t)k*3; pr[0]=tp[0]; pr[1]=tp[1]; pr[2]=tp[2]; }
           float sL=(p>0)?sIn[(p-1)*S+k]:0.0f, sR=(!CAUSAL&&p<N-1)?sIn[(p+1)*S+k]:0.0f;
           float dsn=dS[p*S+k];
-          du4[l][k]=dsn*g*(1.0f-cand*cand);
-          dv4[l][k]=dsn*(cand-sInP[k])*g*(1.0f-g);
+          duT[k][l]=dsn*g*(1.0f-cand*cand);
+          dvT[k][l]=dsn*(cand-sInP[k])*g*(1.0f-g);
           float dpr[3]; dpr[0]=dsn*sL; dpr[1]=dsn*sInP[k]; dpr[2]=dsn*sR;
           float dot=pr[0]*dpr[0]+pr[1]*dpr[1]+pr[2]*dpr[2];
-          for(int r=0;r<3;r++)dzr4[l][r][k]=pr[r]*(dpr[r]-dot);
+          for(int r=0;r<3;r++)dzrT[r][k][l]=pr[r]*(dpr[r]-dot);
           rN[l][k][0]=dsn*pr[0]; rN[l][k][1]=dsn*pr[1]; rN[l][k][2]=dsn*pr[2];
         }
       }
@@ -350,22 +350,22 @@ static void backward_phase(const ExSmall *ex,int T2,int auxIdx,int N){
         const float *rowC=P.W2+(size_t)k*H; const float *rowG=P.Wg+(size_t)k*H;
         for(int i=0;i<H;i++){
           float wC=rowC[i]; float wG=rowG[i];
-          for(int l=0;l<nb;l++) dhT[i][l]+=du4[l][k]*wC+dv4[l][k]*wG;
+          for(int l=0;l<nb;l++) dhT[i][l]+=duT[k][l]*wC+dvT[k][l]*wG;
         }
         for(int r=0;r<3;r++){
           const float *rowR=P.Wr+((size_t)r*S+k)*H;
           for(int i=0;i<H;i++){
             float wR=rowR[i];
-            for(int l=0;l<nb;l++) dhT[i][l]+=dzr4[l][r][k]*wR;
+            for(int l=0;l<nb;l++) dhT[i][l]+=dzrT[r][k][l]*wR;
           }
         }
       }
       for(int l=0;l<nb;l++){
         int p=p0+l; float *ho=hh+(size_t)p*H;
         for(int k=0;k<S;k++){
-          G.b2[k]+=du4[l][k]; G.bg[k]+=dv4[l][k];
-          for(int i=0;i<H;i++){G.W2[(size_t)k*H+i]+=du4[l][k]*ho[i]; G.Wg[(size_t)k*H+i]+=dv4[l][k]*ho[i];}
-          for(int r=0;r<3;r++){ G.br[r*S+k]+=dzr4[l][r][k]; for(int i=0;i<H;i++)G.Wr[((size_t)r*S+k)*H+i]+=dzr4[l][r][k]*ho[i]; }
+          G.b2[k]+=duT[k][l]; G.bg[k]+=dvT[k][l];
+          for(int i=0;i<H;i++){G.W2[(size_t)k*H+i]+=duT[k][l]*ho[i]; G.Wg[(size_t)k*H+i]+=dvT[k][l]*ho[i];}
+          for(int r=0;r<3;r++){ G.br[r*S+k]+=dzrT[r][k][l]; for(int i=0;i<H;i++)G.Wr[((size_t)r*S+k)*H+i]+=dzrT[r][k][l]*ho[i]; }
         }
         for(int i=0;i<H;i++) dh[(size_t)p*H+i]=dhT[i][l];
       }

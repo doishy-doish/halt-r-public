@@ -1,0 +1,38 @@
+name: trend t6 pilot inspector (T6 Stage P timing, no training)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "t6pilot1"
+        required: true
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; lscpu | grep -E 'Model name|^CPU\(s\)' | head -3
+      - name: Compile read-only inspector
+        run: |
+          cp tiny-thinkact/nca-trend-t6pilot.c .
+          set -o pipefail
+          cc -O3 -march=x86-64-v2 -ffp-contract=off -std=c11 -Wall -o inspect nca-trend-t6pilot.c -lm
+          test -x ./inspect && echo INSPECT-OK
+          sha256sum inspect | tee inspect-binsha.txt
+      - name: T6 pilot families on HR933 causal trunc bin
+        run: |
+          : > t6pilot-out.txt
+          ./inspect --causal --bin tiny-thinkact/nca1s12345c-trunc.bin >> t6pilot-out.txt
+          cat t6pilot-out.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nca-${{ inputs.tag }}
+          path: |
+            t6pilot-out.txt
+            inspect-binsha.txt

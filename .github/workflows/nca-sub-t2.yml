@@ -1,0 +1,41 @@
+name: sub T2 W2000 inspector (HR1010 freeze, read-only)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "subt2-55555"
+        required: true
+      bin:
+        default: "tiny-thinkact/subPm2cDs55555-trunc.bin"
+        required: true
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; lscpu | grep -E 'Model name|^CPU\(s\)' | head -3
+      - name: Compile read-only inspector
+        run: |
+          cp tiny-thinkact/nca-sub-t2.c .
+          set -o pipefail
+          cc -O3 -march=x86-64-v2 -ffp-contract=off -std=c11 -Wall -o inspect nca-sub-t2.c -lm
+          test -x ./inspect && echo INSPECT-OK
+          sha256sum inspect | tee inspect-binsha.txt
+      - name: Validate + W2000 test on bin
+        run: |
+          : > subt2-out.txt
+          ./inspect --weights ${{ inputs.bin }} >> subt2-out.txt
+          cat subt2-out.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nca-${{ inputs.tag }}
+          path: |
+            subt2-out.txt
+            inspect-binsha.txt

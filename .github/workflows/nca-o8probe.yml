@@ -1,0 +1,41 @@
+name: O8 autopsy probe (idx14 tick discriminator, no training)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "o8-12345"
+        required: true
+      bin:
+        default: "tiny-thinkact/nca1s12345c-trunc.bin"
+        required: true
+permissions:
+  contents: read
+jobs:
+  exec:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; lscpu | grep -E 'Model name|^CPU(s)' | head -3
+      - name: Compile O8 probe
+        run: |
+          cp tiny-thinkact/nca-o8probe.c .
+          set -o pipefail
+          cc -O3 -march=x86-64-v2 -ffp-contract=off -std=c11 -Wall -o o8probe nca-o8probe.c -lm
+          test -x ./o8probe && echo O8-OK
+          sha256sum o8probe | tee o8probe-binsha.txt
+      - name: Run O8 autopsy on idx14
+        run: |
+          : > o8probe-out.txt
+          ./o8probe ${{ inputs.bin }} >> o8probe-out.txt
+          cat o8probe-out.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nca-${{ inputs.tag }}
+          path: |
+            o8probe-out.txt
+            o8probe-binsha.txt

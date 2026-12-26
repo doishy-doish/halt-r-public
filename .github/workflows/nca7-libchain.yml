@@ -1,0 +1,41 @@
+name: Library chain inspector HR996 (read-only)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "trend1"
+        required: true
+      bin:
+        default: "nca1s12345c-trunc.bin"
+        required: true
+      causalflag:
+        default: "--causal"
+        required: false
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; lscpu | grep -E 'Model name|^CPU\(s\)' | head -3
+      - name: Compile trend inspector
+        run: |
+          cp tiny-thinkact/nca7-libchain.c .
+          set -o pipefail
+          cc -O3 -march=x86-64-v2 -ffp-contract=off -std=c11 -Wall -o insp nca7-libchain.c -lm && echo LIBCHAIN-OK && sha256sum nca7-libchain.c tiny-thinkact/${{ inputs.bin }} | tee ${{ inputs.tag }}-binsha.txt
+      - name: Run libchain (read-only)
+        run: |
+          GLIBC_TUNABLES=glibc.cpu.hwcaps=-AVX512F,-AVX512BW,-AVX512CD,-AVX512DQ,-AVX512VL,-AVX2,-AVX,-FMA,-FMA4,-SSE4_2,-SSE4_1,-SSSE3,-SSE3 ./insp --bin tiny-thinkact/${{ inputs.bin }} ${{ inputs.causalflag }} > ${{ inputs.tag }}-out.txt 2>&1; echo "insp exit $?"
+          cat ${{ inputs.tag }}-out.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nca-${{ inputs.tag }}
+          path: |
+            ${{ inputs.tag }}-out.txt
+            ${{ inputs.tag }}-binsha.txt

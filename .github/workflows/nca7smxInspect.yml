@@ -1,0 +1,38 @@
+name: nca7smx bin inspector (P-SPARSEMAX-ALIGN sharpness, no training)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "smxInspect1"
+        required: true
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; lscpu | grep -E 'Model name|^CPU\(s\)' | head -3
+      - name: Compile read-only inspector
+        run: |
+          cp tiny-thinkact/nca7smxInspect.c .
+          set -o pipefail
+          cc -O3 -march=x86-64-v2 -ffp-contract=off -std=c11 -Wall -o inspect nca7smxInspect.c -lm
+          test -x ./inspect && echo INSPECT-OK
+          sha256sum inspect | tee inspect-binsha.txt
+      - name: Tick sweep + sharpness on saved parDr bin
+        run: |
+          : > smxInspect-out.txt
+          ./inspect --weights tiny-thinkact/nca7smx-s12345.bin >> smxInspect-out.txt
+          cat smxInspect-out.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nca-${{ inputs.tag }}
+          path: |
+            smxInspect-out.txt
+            inspect-binsha.txt

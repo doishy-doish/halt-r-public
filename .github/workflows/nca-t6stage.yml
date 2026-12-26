@@ -1,0 +1,66 @@
+name: T6 stage inspector (prepped-not-fired; >10min owner release required)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "t6stage1"
+        required: true
+      bin:
+        default: "tiny-thinkact/nca1s12345c-trunc.bin"
+        required: true
+      W:
+        default: "5000"
+        required: true
+      mode:
+        default: "0"
+        required: true
+      n:
+        default: "20"
+        required: true
+      off:
+        default: "0"
+        required: true
+      seed:
+        default: "20261226"
+        required: true
+      skip:
+        default: "0"
+        required: true
+      pilot:
+        default: "0"
+        required: true
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; lscpu | grep -E 'Model name|CPU' | head -3
+      - name: Compile stage inspector
+        run: |
+          cp tiny-thinkact/nca-t6stage.c .
+          set -o pipefail
+          cc -O3 -march=x86-64-v2 -ffp-contract=off -std=c11 -Wall -o t6stage nca-t6stage.c -lm
+          test -x ./t6stage && echo T6STAGE-OK
+          sha256sum t6stage | tee t6stage-binsha.txt
+      - name: Run stage (args assembled in run line; add --skip/--pilot via inputs)
+        run: |
+          : > t6stage-out.txt
+          ARGS="--causal --bin ${{ inputs.bin }} --W ${{ inputs.W }} --mode ${{ inputs.mode }} --n ${{ inputs.n }} --off ${{ inputs.off }} --seed ${{ inputs.seed }}"
+          if [ "${{ inputs.skip }}" = "1" ]; then ARGS="$ARGS --skip"; fi
+          if [ "${{ inputs.pilot }}" = "1" ]; then ARGS="$ARGS --pilot"; fi
+          echo "ARGS:$ARGS"
+          ./t6stage $ARGS >> t6stage-out.txt
+          cat t6stage-out.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nca-${{ inputs.tag }}
+          path: |
+            t6stage-out.txt
+            t6stage-binsha.txt

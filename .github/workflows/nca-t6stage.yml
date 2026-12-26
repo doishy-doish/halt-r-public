@@ -17,7 +17,7 @@ on:
       n:
         default: "20"
         required: true
-      off:
+      offset:
         default: "0"
         required: true
       seed:
@@ -51,7 +51,7 @@ jobs:
       - name: Run stage (args assembled in run line; add --skip/--pilot via inputs)
         run: |
           : > t6stage-out.txt
-          ARGS="--causal --bin ${{ inputs.bin }} --W ${{ inputs.W }} --mode ${{ inputs.mode }} --n ${{ inputs.n }} --off ${{ inputs.off }} --seed ${{ inputs.seed }}"
+          ARGS="--causal --bin ${{ inputs.bin }} --W ${{ inputs.W }} --mode ${{ inputs.mode }} --n ${{ inputs.n }} --off ${{ inputs.offset }} --seed ${{ inputs.seed }}"
           if [ "${{ inputs.skip }}" = "1" ]; then ARGS="$ARGS --skip"; fi
           if [ "${{ inputs.pilot }}" = "1" ]; then ARGS="$ARGS --pilot"; fi
           echo "ARGS:$ARGS"

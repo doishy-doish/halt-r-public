@@ -272,13 +272,29 @@ function train(iters,batchN,Wmax,lr,evalEvery){
   if(bestSnap)restoreP(bestSnap);
   console.log('FINAL(best) eval W4',evalExact(4,50,777),'W8',evalExact(8,50,776),'W100',evalExact(100,30,775),'W1000',evalExact(1000,20,774),'W10000',evalExact(10000,5,773),'hops1000',hops(1000),'hops10000',hops(10000));
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={train,evalExact,P,hops};}
+const PLANNED_P=[[3000,32,3,0.005,1500],[6000,32,8,0.003,3000],[6000,16,64,0.002,2000],[4000,8,256,0.001,2000]];
+function parityEstimate(sliceIters){
+  const snap0=snapshotP(); const segs=[]; let measured=0,projected=0;
+  for(const [pit,batch,wmax,lr] of PLANNED_P){
+    const opt={t:0,lr,m:{},v:{}};
+    for(const k in P){opt.m[k]=zeros(P[k].length);opt.v[k]=zeros(P[k].length);}
+    const t0=Date.now();
+    for(let it=0;it<sliceIters;it++)trainStep(makeBatch(batch,wmax),opt);
+    const sec=(Date.now()-t0)/1000;
+    segs.push({planned_iters:pit,slice_iters:sliceIters,batchN:batch,Wmax:wmax,sec:+sec.toFixed(3),ms_per_iter:+(sec*1000/sliceIters).toFixed(3),projected_sec:+(sec*pit/sliceIters).toFixed(3)});
+    measured+=sec; projected+=sec*pit/sliceIters;
+  }
+  restoreP(snap0);
+  return {arch:'ptree-float-S4',parity:true,slice_iters:sliceIters,segments:segs,sec_measured:+measured.toFixed(3),projected_total_sec:+projected.toFixed(3),note:'pure trainStep loop timing; excludes eval/FINAL overheads'};
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={train,evalExact,P,hops,initParams,parityEstimate};}
 if(typeof process!=='undefined'&&process.argv&&process.argv[1]&&process.argv[1].endsWith('ptree.js')){
   const fsx=require('fs');
-  let out='ptree-result.json',seed=12345;
-  for(let i=2;i<process.argv.length;i++){ if(process.argv[i]==='--out'&&process.argv[i+1])out=process.argv[++i]; else if(process.argv[i]==='--seed'&&process.argv[i+1])seed=parseInt(process.argv[++i]); }
+  let out='ptree-result.json',seed=12345,parityN=0;
+  for(let i=2;i<process.argv.length;i++){ if(process.argv[i]==='--out'&&process.argv[i+1])out=process.argv[++i]; else if(process.argv[i]==='--seed'&&process.argv[i+1])seed=parseInt(process.argv[++i]); else if(process.argv[i]==='--parity'&&process.argv[i+1])parityN=parseInt(process.argv[++i]); }
   initParams(seed);
   const t0=Date.now();
+  if(parityN>0){ const pe=parityEstimate(parityN); const res={parity:true,seed,...pe}; fsx.writeFileSync(out,JSON.stringify(res,null,1)); console.log('DONE',JSON.stringify(res)); process.exit(0); }
   train(3000,32,3,0.005,1500);
   train(6000,32,8,0.003,3000);
   train(6000,16,64,0.002,2000);

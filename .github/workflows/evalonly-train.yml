@@ -32,6 +32,7 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq libomp-dev
           set -o pipefail
           cp tiny-thinkact/evalonly-c-train.c .
+          cp tiny-thinkact/lp-a4full.bin .
           clang -O3 -march=x86-64-v3 -ffp-contract=off -std=c11 -Wall -o nca evalonly-c-train.c -lm -fopenmp && echo CLANG-OK
           test -x ./nca && echo BINARY-OK
           sha256sum nca | tee ${{ inputs.tag }}-binsha.txt

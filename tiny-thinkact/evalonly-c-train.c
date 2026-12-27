@@ -211,7 +211,7 @@ int main(int argc,char **argv){
   params_alloc(&P);
   FILE *bf=fopen(binPath,"rb"); if(!bf){fprintf(stderr,"cannot open bin %s\n",binPath);return 2;}
   float *arrs[6]={P.W1,P.b1,P.W2,P.b2,P.Wh,P.bh}; int sizes[6]={H*IN,H,S*H,S,OUT*S,OUT};
-  for(int a=0;a<6;a++){ if(fread(arrs[a],4,(size_t)sizes[a],bf)!==(size_t)sizes[a]){fprintf(stderr,"short bin\n");return 3;} }
+  for(int a=0;a<6;a++){ if(fread(arrs[a],4,(size_t)sizes[a],bf)!=(size_t)sizes[a]){fprintf(stderr,"short bin\n");return 3;} }
   fclose(bf);
   double t0=now_sec();
   char evalbuf[8192]; int eoff=0; int first=1;

@@ -12,6 +12,8 @@ static float DILUTF=1.0f;
 static int REUSEBUF=0;
 static int NTHREADS=1;
 typedef struct { float *W1,*b1,*W2,*b2,*Wh,*bh; } Params;
+typedef struct { int W; int a[8],b[8],target[9],cin[9]; } ExSmall;
+typedef struct { int W; int *a,*b,*target,*cin; int type; } ExBig;
 static Params P;
 static double pexp_d(double x){
   if(x < -745.0) return 0.0;

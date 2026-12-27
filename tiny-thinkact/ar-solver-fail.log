@@ -34,16 +34,4 @@ tiny-thinkact/ar-solver-c.c:57:26: error: use of undeclared identifier 'i'
 tiny-thinkact/ar-solver-c.c:57:33: error: use of undeclared identifier 'i'
    57 |   double z4=(i-4>=K?zHat[i-4]:z[i-4]);
       |                                 ^
-tiny-thinkact/ar-solver-c.c:108:62: error: incompatible integer to pointer conversion passing 'int' to parameter of type 'const double *' [-Wint-conversion]
-  108 |   double out[7]; int rc=run_ar(o,h,l,c,v,ts,n,atoll(argv[2]),atoi(argv[3]),w,out);
-      |                                                              ^~~~~~~~~~~~~
-tiny-thinkact/ar-solver-c.c:27:65: note: passing argument to parameter 'w' here
-   27 |            const long long* ts,int n,long long tz,const double* w,int mode,double* out){
-      |                                                                 ^
-tiny-thinkact/ar-solver-c.c:108:76: error: incompatible pointer to integer conversion passing 'double[9]' to parameter of type 'int' [-Wint-conversion]
-  108 |   double out[7]; int rc=run_ar(o,h,l,c,v,ts,n,atoll(argv[2]),atoi(argv[3]),w,out);
-      |                                                                            ^
-tiny-thinkact/ar-solver-c.c:27:71: note: passing argument to parameter 'mode' here
-   27 |            const long long* ts,int n,long long tz,const double* w,int mode,double* out){
-      |                                                                       ^
-14 errors generated.
+12 errors generated.

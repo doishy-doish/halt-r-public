@@ -25,6 +25,8 @@ static uint32_t rngNextU(Rng*r){
 static double rngNext(Rng*r){ return (double)rngNextU(r) / 4294967296.0; }
 static Rng GRNG;
 static Rng mulberry32(uint32_t seed){ Rng r; r.a=seed; return r; }
+static double CHAIN_FRAC=0.0, WALL_CAP=0.0, RUN_START=0.0;
+static int wallHit=0;
 
 // ---- params ----
 enum { S=4, HH=16, DIN=20, RIN=28 };
@@ -174,12 +176,29 @@ static int argmax10(const double*o){ int am=0; for(int k=1;k<10;k++) if(o[k]>o[a
 
 // ---- training ----
 typedef struct { int W; uint8_t*a; uint8_t*b; } Case;
+// forced borrow-out run of exactly L positions: generation at p, propagate p+1..p+L-1, absorb at p+L
+static void fillForcedChain(uint8_t*a,uint8_t*b,int W,int L,Rng*r){
+  for(int j=0;j<W;j++){ a[j]=(uint8_t)(rngNext(r)*10); b[j]=(uint8_t)(rngNext(r)*(a[j]+1)); }
+  if(L<1) L=1; if(L>W-1) L=W-1;
+  int p=(W-L-1>0)?1+(int)(rngNext(r)*(W-L-1)):0;
+  a[p]=(uint8_t)(rngNext(r)*9);
+  b[p]=(uint8_t)(a[p]+1+(int)(rngNext(r)*(9-a[p])));
+  for(int i=p+1;i<p+L;i++){ a[i]=(uint8_t)(rngNext(r)*10); b[i]=a[i]; }
+  int sb=(int)(rngNext(r)*9);
+  b[p+L]=(uint8_t)sb;
+  a[p+L]=(uint8_t)(sb+1+(int)(rngNext(r)*(9-sb)));
+}
 static Case* makeBatch(int n,int Wmax){
   Case* batch=(Case*)malloc(n*sizeof(Case));
   for(int i=0;i<n;i++){
     int W=2+(int)(rngNext(&GRNG)*(Wmax-1));
     batch[i].W=W; batch[i].a=(uint8_t*)malloc(W); batch[i].b=(uint8_t*)malloc(W);
-    for(int j=0;j<W;j++){ batch[i].a[j]=(uint8_t)(rngNext(&GRNG)*10); batch[i].b[j]=(uint8_t)(rngNext(&GRNG)*10); }
+    if(CHAIN_FRAC>0 && rngNext(&GRNG)<CHAIN_FRAC && W>=4){
+      int maxL=W-2; double u=rngNext(&GRNG); int L=1+(int)(pow((double)maxL,u)); if(L>maxL) L=maxL;
+      fillForcedChain(batch[i].a,batch[i].b,W,L,&GRNG);
+    } else {
+      for(int j=0;j<W;j++){ batch[i].a[j]=(uint8_t)(rngNext(&GRNG)*10); batch[i].b[j]=(uint8_t)(rngNext(&GRNG)*10); }
+    }
   }
   return batch;
 }
@@ -277,6 +296,7 @@ static void train(int iters,int batchN,int Wmax,double lr,int evalEvery){
       printf("iter %d loss %.2e cellAcc %.3f evalW100 %.2f evalW1000 %.2f best %.2f sec %.1f\n",it,loss,acc,e100,e1000,best,nowSec()-t0);
       fflush(stdout);
     }
+    if(WALL_CAP>0 && nowSec()-RUN_START>=WALL_CAP){ wallHit=1; break; }
   }
   if(bestSnap){ restoreAll(bestSnap); free(bestSnap); }
   printf("FINAL(best) eval W4 %.4f W8 %.4f W100 %.4f W1000 %.4f W10000 %.4f hops1000 %d hops10000 %d\n",
@@ -289,11 +309,7 @@ static double stressChain(int L,int W,int n,uint32_t seed){
   Rng r=mulberry32(seed); int ex=0;
   uint8_t* a=(uint8_t*)malloc(W); uint8_t* b=(uint8_t*)malloc(W); uint8_t* tgt=(uint8_t*)malloc(W);
   for(int c=0;c<n;c++){
-    for(int j=0;j<W;j++){ a[j]=(uint8_t)(rngNext(&r)*10); b[j]=(uint8_t)(rngNext(&r)*(a[j]+1)); } // b<=a: no stray borrows
-    int p=1+(int)(rngNext(&r)*(W-L-3));
-    a[p]=(uint8_t)(rngNext(&r)*10); b[p]=(uint8_t)(a[p]+1+rngNext(&r)*(9-a[p])); if(b[p]>9)b[p]=9; // generation: borrow out
-    for(int i=p+1;i<p+L;i++){ a[i]=(uint8_t)(rngNext(&r)*10); b[i]=a[i]; }                          // propagate: borrow through equal digits
-    a[p+L]=(uint8_t)(b[p+L]+1+rngNext(&r)*(9-b[p+L]));                                              // stop: borrow absorbed
+    fillForcedChain(a,b,W,L,&r);
     Fwd fw; forward(&fw,a,b,W);
     int neg; targetDigits(a,b,W,tgt,&neg);
     int ok=1;
@@ -365,10 +381,13 @@ int main(int argc,char**argv){
     else if(!strcmp(argv[i],"--parity")&&i+1<argc) parityN=atoi(argv[++i]);
     else if(!strcmp(argv[i],"--stress")) doStress=1;
     else if(!strcmp(argv[i],"--no-train")) noTrain=1;
+    else if(!strcmp(argv[i],"--chainFrac")&&i+1<argc) CHAIN_FRAC=atof(argv[++i]);
+    else if(!strcmp(argv[i],"--maxSec")&&i+1<argc) WALL_CAP=atof(argv[++i]);
   }
   initParams(seed);
   if(loadPath && loadP(loadPath)!=0){ fprintf(stderr,"loadP failed\n"); return 2; }
   const char* rt=getenv("PARITY_RUNTIME"); if(!rt) rt="GH-C-unknown-host";
+  RUN_START=nowSec();
   double t0=nowSec();
   if(parityN>0){
     ParSeg segs[4]; double measured; double projected=parityEstimate(parityN,segs,&measured);
@@ -381,22 +400,22 @@ int main(int argc,char**argv){
     return 0;
   }
   if(!noTrain){
-    train(3000,32,3,0.005,1500);
-    train(6000,32,8,0.003,3000);
-    train(6000,16,64,0.002,2000);
-    train(4000,8,256,0.001,2000);
+    if(!wallHit) train(3000,32,3,0.005,1500);
+    if(!wallHit) train(6000,32,8,0.003,3000);
+    if(!wallHit) train(6000,16,64,0.002,2000);
+    if(!wallHit) train(4000,8,256,0.001,2000);
   }
   if(savePath && saveP(savePath)!=0){ fprintf(stderr,"saveP failed\n"); return 4; }
   double w100=evalExact(100,30,775), w1000=evalExact(1000,20,774), w10000=evalExact(10000,5,773);
   double sec=nowSec()-t0;
-  int Ls[10]={1,2,4,8,16,32,64,128,256,512};
-  double stressRes[10];
-  if(doStress){ for(int i=0;i<10;i++) stressRes[i]=stressChain(Ls[i],1000,20,774000u+(uint32_t)Ls[i]); }
+  int Ls[11]={1,2,4,8,16,32,64,128,256,512,999};
+  double stressRes[11];
+  if(doStress){ for(int i=0;i<11;i++) stressRes[i]=stressChain(Ls[i],1000,20,774000u+(uint32_t)Ls[i]); }
   FILE*f=fopen(out,"w"); if(!f) return 3;
-  fprintf(f,"{\n \"arch\": \"ptree-float-C\",\n \"seed\": %u,\n \"W100\": %.6g,\n \"W1000\": %.6g,\n \"W10000\": %.6g,\n \"hops1000\": %d,\n \"hops10000\": %d,\n \"sec\": %.3f",seed,w100,w1000,w10000,hopsFor(1000),hopsFor(10000),sec);
+  fprintf(f,"{\n \"arch\": \"ptree-float-C\",\n \"seed\": %u,\n \"chainFrac\": %.4g,\n \"status\": \"%s\",\n \"W100\": %.6g,\n \"W1000\": %.6g,\n \"W10000\": %.6g,\n \"hops1000\": %d,\n \"hops10000\": %d,\n \"sec\": %.3f",seed,CHAIN_FRAC,wallHit?"WALL_CAP_HIT":"OK",w100,w1000,w10000,hopsFor(1000),hopsFor(10000),sec);
   if(doStress){
     fprintf(f,",\n \"stress\": {");
-    for(int i=0;i<10;i++) fprintf(f,"%s\"L%d\": %.6g",i?", ":"",Ls[i],stressRes[i]);
+    for(int i=0;i<11;i++) fprintf(f,"%s\"L%d\": %.6g",i?", ":"",Ls[i],stressRes[i]);
     fprintf(f,"},\n \"stress_note\": \"forced borrow-out run of exactly L positions at W1000, n=20 per L, seed 774000+L; exact = all digits + sign vs oracle\"\n");
   }
   fprintf(f,"\n}\n");

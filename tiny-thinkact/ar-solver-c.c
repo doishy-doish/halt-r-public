@@ -85,7 +85,7 @@ int run_ar(const double* o,const double* h,const double* l,const double* c,const
     equity*=r; if(equity>peak)peak=equity;
     double dd=1.0-equity/peak; if(dd>maxDD)maxDD=dd; trades++;
   }
-  double bh=(c[n-1]*(1-COMM))/(c[K]*(1+COMM));
+  double bh=(c[n-1]*(1-COMM))/(o[K]*(1+COMM));
   out[0]=(equity-1)*100; out[1]=maxDD*100;
   out[2]=grossL>0?grossP/grossL:(grossP>0?99:0);
   out[3]=trades; out[4]=trades>0?(double)wins/trades:0;

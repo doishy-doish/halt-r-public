@@ -28,6 +28,7 @@ static float W1LRF=1.0f, W2LRF=1.0f; static int NTHREADS=1;
 /* HR1083 RAM-trade flags (defaults inert = ncabig3 bitwise) */
 static int BTTHREADS=1, REUSEBUF=0, PROFILE=0, TAPEB=0;
 static int VITAL=0; /* HR1087 L9: read-only vital metrics at log rows (pr2 stable-rank of W1 Gram + param displacement); consumes no RNG, modifies no params */
+static float STOP1000=0.0f; /* HR1087 S4: if >0, at iter1000 stop training when W4 cell30 < STOP1000 (lane-scoped threshold; default 0 = inert) */
 static double prof_gen=0,prof_detach=0,prof_phase=0,prof_loss=0,prof_bwd=0,prof_par=0,prof_pre=0;
 static float *MbW1=NULL,*MbW2=NULL;
 
@@ -487,6 +488,7 @@ int main(int argc,char **argv){
     else if(!strcmp(argv[i],"--batchthreads")&&i+1<argc)BTTHREADS=atoi(argv[++i]);
     else if(!strcmp(argv[i],"--tapebitwise"))TAPEB=1;
     else if(!strcmp(argv[i],"--vital"))VITAL=1;
+    else if(!strcmp(argv[i],"--stop1000")&&i+1<argc)STOP1000=(float)atof(argv[++i]);
     else if(!strcmp(argv[i],"--reusebuf"))REUSEBUF=1;
     else if(!strcmp(argv[i],"--profile"))PROFILE=1;
     else if(!strcmp(argv[i],"--out")&&i+1<argc)outPath=argv[++i];
@@ -503,6 +505,7 @@ int main(int argc,char **argv){
   /* log rows stored in temp file lines */
   char logbuf[65536]; logbuf[0]=0; size_t loglen=0;
   int firstPerfectIter=-1;
+  int stopNow=0; /* HR1087 S4 prescreen-stop (default inert) */
   for(int it=1;it<=iters;it++){
     asyncP=(it>(int)(iters*0.75))?1.0f:0.5f;
     grad_zero();
@@ -635,10 +638,12 @@ int main(int argc,char **argv){
       double el=now_sec()-t0;
       if(firstPerfectIter<0&&q.exact==q.n)firstPerfectIter=it;
       char line[256]; int ll=snprintf(line,sizeof(line),"{\"iter\":%d,\"loss\":%.4f,\"W4exact30\":%d,\"W4cell30\":%.4f,\"elapsed\":%.1f}",it,totL/BATCH,q.exact,q.n?q.cells?1.0-(double)q.errCells/(double)q.cells:0:0,el);
-      if(VITAL){ float pr=pr2_w1(); float dsp=disp_prev(); ll+=snprintf(line+ll,sizeof(line)-ll,",\"pr2\":%.3f,\"disp\":%.4f",pr,dsp); }
+      if(VITAL){ float pr=pr2_w1(); float dsp=disp_prev(); ll--; ll+=snprintf(line+ll,sizeof(line)-ll,",\"pr2\":%.3f,\"disp\":%.4f}",pr,dsp); }
       if(loglen+ll+2<sizeof(logbuf)){memcpy(logbuf+loglen,line,ll);loglen+=ll;logbuf[loglen++]=',';logbuf[loglen]=0;}
       printf("iter %d loss %.4f W4exact30 %d cell %.3f elapsed %.1fs\n",it,totL/BATCH,q.exact,q.cells?1.0-(double)q.errCells/(double)q.cells:0,el); fflush(stdout);
+      if(STOP1000>0.0f&&it==1000){ double c30=q.cells?1.0-(double)q.errCells/(double)q.cells:0; if(c30<(double)STOP1000){ printf("STOP1000 triggered iter1000 cell30 %.4f < %.3f\n",c30,(double)STOP1000); fflush(stdout); stopNow=1; } }
     }
+    if(stopNow)break;
   }
   double trainSec=now_sec()-t0;
   /* weights out */

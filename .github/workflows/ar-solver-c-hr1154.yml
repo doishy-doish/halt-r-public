@@ -1,0 +1,45 @@
+name: AR-SOLVER-C HR1154 (GH-C pooled autoregressive loop)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "hr1154-ar-solver"
+        required: false
+permissions:
+  contents: write
+jobs:
+  ar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; clang --version | head -1
+      - name: Compile AR-Solver C + pooled 6-symbol 3-mode parity
+        run: |
+          clang -O3 -march=x86-64-v3 -ffp-contract=off -std=c11 -Wall -o ar_solver tiny-thinkact/ar-solver-c.c -lm > ar-solver.log 2>&1 || { echo COMPILE-FAIL; cat ar-solver.log; exit 1; }
+          echo CLANG-OK >> ar-solver.log
+          W="0.04437 0.23012 0.05762 0.0247 0.02268 0.00386 0.28322 0.1098 0.0043"
+          echo "[" > ar-solver-gh-result.json
+          first=1
+          for spec in "XAUUSD -18000 ar-xauusd-60m.csv" "BSE 19800 ar-bse-60m.csv" "RELIANCE 19800 ar-reliance-60m.csv" "TCS 19800 ar-tcs-60m.csv" "HDFCBANK 19800 ar-hdfcbank-60m.csv" "TITAN 19800 ar-titan-60m.csv"; do
+            set -- $spec
+            for mode in 0 1 2; do
+              line=$(./ar_solver "tiny-thinkact/$3" "$2" "$mode" $W)
+              echo "$line" | tee -a ar-solver.log
+              if [ $first -eq 0 ]; then echo "," >> ar-solver-gh-result.json; fi
+              printf '{"symbol":"%s",%s' "$1" "${line#\{}" >> ar-solver-gh-result.json
+              first=0
+            done
+          done
+          echo "]" >> ar-solver-gh-result.json
+          cp ar-solver-gh-result.json tiny-thinkact/ar-solver-gh-result.json
+      - name: Publish numeric receipt
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add tiny-thinkact/ar-solver-gh-result.json
+          git commit -m "HR1154 AR-Solver GH-C numeric receipt" || true
+          git push

@@ -48,7 +48,6 @@ static void initParams(uint32_t seed){
     memset(P[i].g,0,spec[i].n*sizeof(double)); memset(P[i].m,0,spec[i].n*sizeof(double)); memset(P[i].v,0,spec[i].n*sizeof(double));
   }
 }
-static Param* paramByName(const char*n){ for(int i=0;i<NP_;i++) if(!strcmp(P[i].name,n)) return &P[i]; return NULL; }
 static double* snapshotAll(void){
   int tot=0; for(int i=0;i<NP_;i++) tot+=P[i].n;
   double* s=(double*)malloc(tot*sizeof(double)); int o=0;
@@ -421,6 +420,6 @@ int main(int argc,char**argv){
   fprintf(f,"\n}\n");
   fclose(f);
   printf("DONE W100 %.4f W1000 %.4f W10000 %.4f sec %.3f\n",w100,w1000,w10000,sec);
-  if(doStress){ printf("STRESS"); for(int i=0;i<10;i++) printf(" L%d=%.4f",Ls[i],stressRes[i]); printf("\n"); }
+  if(doStress){ printf("STRESS"); for(int i=0;i<11;i++) printf(" L%d=%.4f",Ls[i],stressRes[i]); printf("\n"); }
   return 0;
 }

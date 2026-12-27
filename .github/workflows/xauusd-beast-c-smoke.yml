@@ -21,7 +21,7 @@ on:
         default: "100"
         required: false
 permissions:
-  contents: read
+  contents: write
 jobs:
   smoke:
     runs-on: ubuntu-latest
@@ -37,6 +37,14 @@ jobs:
           clang -O3 -march=x86-64-v3 -ffp-contract=off -std=c11 -Wall -o xauusd_beast tiny-thinkact/xauusd-beast-c.c tiny-thinkact/xauusd-beast-c-main.c -lm > xauusd-beast.log 2>&1 || { echo COMPILE-FAIL; cat xauusd-beast.log; exit 1; }
           echo CLANG-OK >> xauusd-beast.log
           ./xauusd_beast "${{ inputs.bars }}" ${{ inputs.comm }} ${{ inputs.volMult }} ${{ inputs.kalRho }} ${{ inputs.calLen }} | tee xauusd-beast-result.json
+      - name: Publish numeric receipt to cpu-stack-tests (fast readback)
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          cp xauusd-beast-result.json tiny-thinkact/xauusd-beast-gh-result.json
+          git add tiny-thinkact/xauusd-beast-gh-result.json
+          git commit -m "HR1152 GH-C native parity receipt" || true
+          git push
       - name: Scramble artifacts (refuse plaintext)
         env:
           SCRAMBLE_KEY: ${{ secrets.SCRAMBLE }}

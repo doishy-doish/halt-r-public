@@ -1,0 +1,49 @@
+tiny-thinkact/ar-solver-c.c:54:14: error: use of undeclared identifier 'i'
+   54 |   double z1=(i-1>=K?zHat[i-1]:z[i-1]);
+      |              ^
+tiny-thinkact/ar-solver-c.c:54:26: error: use of undeclared identifier 'i'
+   54 |   double z1=(i-1>=K?zHat[i-1]:z[i-1]);
+      |                          ^
+tiny-thinkact/ar-solver-c.c:54:33: error: use of undeclared identifier 'i'
+   54 |   double z1=(i-1>=K?zHat[i-1]:z[i-1]);
+      |                                 ^
+tiny-thinkact/ar-solver-c.c:55:14: error: use of undeclared identifier 'i'
+   55 |   double z2=(i-2>=K?zHat[i-2]:z[i-2]);
+      |              ^
+tiny-thinkact/ar-solver-c.c:55:26: error: use of undeclared identifier 'i'
+   55 |   double z2=(i-2>=K?zHat[i-2]:z[i-2]);
+      |                          ^
+tiny-thinkact/ar-solver-c.c:55:33: error: use of undeclared identifier 'i'
+   55 |   double z2=(i-2>=K?zHat[i-2]:z[i-2]);
+      |                                 ^
+tiny-thinkact/ar-solver-c.c:56:14: error: use of undeclared identifier 'i'
+   56 |   double z3=(i-3>=K?zHat[i-3]:z[i-3]);
+      |              ^
+tiny-thinkact/ar-solver-c.c:56:26: error: use of undeclared identifier 'i'
+   56 |   double z3=(i-3>=K?zHat[i-3]:z[i-3]);
+      |                          ^
+tiny-thinkact/ar-solver-c.c:56:33: error: use of undeclared identifier 'i'
+   56 |   double z3=(i-3>=K?zHat[i-3]:z[i-3]);
+      |                                 ^
+tiny-thinkact/ar-solver-c.c:57:14: error: use of undeclared identifier 'i'
+   57 |   double z4=(i-4>=K?zHat[i-4]:z[i-4]);
+      |              ^
+tiny-thinkact/ar-solver-c.c:57:26: error: use of undeclared identifier 'i'
+   57 |   double z4=(i-4>=K?zHat[i-4]:z[i-4]);
+      |                          ^
+tiny-thinkact/ar-solver-c.c:57:33: error: use of undeclared identifier 'i'
+   57 |   double z4=(i-4>=K?zHat[i-4]:z[i-4]);
+      |                                 ^
+tiny-thinkact/ar-solver-c.c:108:62: error: incompatible integer to pointer conversion passing 'int' to parameter of type 'const double *' [-Wint-conversion]
+  108 |   double out[7]; int rc=run_ar(o,h,l,c,v,ts,n,atoll(argv[2]),atoi(argv[3]),w,out);
+      |                                                              ^~~~~~~~~~~~~
+tiny-thinkact/ar-solver-c.c:27:65: note: passing argument to parameter 'w' here
+   27 |            const long long* ts,int n,long long tz,const double* w,int mode,double* out){
+      |                                                                 ^
+tiny-thinkact/ar-solver-c.c:108:76: error: incompatible pointer to integer conversion passing 'double[9]' to parameter of type 'int' [-Wint-conversion]
+  108 |   double out[7]; int rc=run_ar(o,h,l,c,v,ts,n,atoll(argv[2]),atoi(argv[3]),w,out);
+      |                                                                            ^
+tiny-thinkact/ar-solver-c.c:27:71: note: passing argument to parameter 'mode' here
+   27 |            const long long* ts,int n,long long tz,const double* w,int mode,double* out){
+      |                                                                       ^
+14 errors generated.

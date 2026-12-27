@@ -105,7 +105,7 @@ int main(int argc,char**argv){
   while(n<cap&&fscanf(f,"%lld,%lf,%lf,%lf,%lf,%lf",&t,&o[n],&h[n],&l[n],&c[n],&v[n])==6){ts[n]=t;n++;}
   fclose(f);
   double w[D]; for(int k=0;k<D;k++)w[k]=atof(argv[4+k]);
-  double out[7]; int rc=run_ar(o,h,l,c,v,ts,n,atoll(argv[2]),atoi(argv[3]),w,out);
+  double out[7]; int rc=run_ar(o,h,l,c,v,ts,n,atoll(argv[2]),w,atoi(argv[3]),out);
   printf("{\"source\":\"GH-C clang native\",\"bars\":%d,\"mode\":%d,\"rc\":%d,"
          "\"netPct\":%.6f,\"maxDD\":%.6f,\"pf\":%.6f,\"trades\":%.0f,\"winRate\":%.6f,\"bhPct\":%.6f,\"lastEquity\":%.6f}\n",
          n,atoi(argv[3]),rc,out[0],out[1],out[2],out[3],out[4],out[5],out[6]);

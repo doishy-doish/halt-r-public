@@ -26,7 +26,7 @@ static int MUONMASK=0, NSIT=5; static float MUONSF=1.0f;
 static float DILUTF=1.0f, WHLRF=1.0f; static int MUONUNTIL=0;
 static float W1LRF=1.0f, W2LRF=1.0f; static int NTHREADS=1;
 /* HR1083 RAM-trade flags (defaults inert = ncabig3 bitwise) */
-static int BTTHREADS=1, REUSEBUF=0, PROFILE=0;
+static int BTTHREADS=1, REUSEBUF=0, PROFILE=0, TAPEB=0;
 static double prof_gen=0,prof_detach=0,prof_phase=0,prof_loss=0,prof_bwd=0,prof_par=0,prof_pre=0;
 static float *MbW1=NULL,*MbW2=NULL;
 
@@ -461,6 +461,7 @@ int main(int argc,char **argv){
     else if(!strcmp(argv[i],"--w2lr")&&i+1<argc)W2LRF=(float)atof(argv[++i]);
     else if(!strcmp(argv[i],"--threads")&&i+1<argc)NTHREADS=atoi(argv[++i]);
     else if(!strcmp(argv[i],"--batchthreads")&&i+1<argc)BTTHREADS=atoi(argv[++i]);
+    else if(!strcmp(argv[i],"--tapebitwise"))TAPEB=1;
     else if(!strcmp(argv[i],"--reusebuf"))REUSEBUF=1;
     else if(!strcmp(argv[i],"--profile"))PROFILE=1;
     else if(!strcmp(argv[i],"--out")&&i+1<argc)outPath=argv[++i];
@@ -481,7 +482,53 @@ int main(int argc,char **argv){
     asyncP=(it>(int)(iters*0.75))?1.0f:0.5f;
     grad_zero();
     double totL=0;
-    if(BTTHREADS>1&&BATCH<=64){
+    if(TAPEB&&BTTHREADS>1&&BATCH<=64){
+      /* HR1083 tape-bitwise: forwards parallel (tapes parked in RAM), backward sequential in original order => bitwise identical */
+      static ExSmall pd_ex[64];
+      static uint8_t pd_md[64][26*7],pd_mp[64][26*7];
+      static float *tapeS=NULL,*tapeX=NULL,*tapeH=NULL; static uint8_t *tapeM=NULL;
+      static double *bloss=NULL;
+      if(!tapeS){ tapeS=(float*)malloc((size_t)BATCH*27*7*S*4); tapeX=(float*)malloc((size_t)BATCH*26*7*IN*4); tapeH=(float*)malloc((size_t)BATCH*26*7*H*4); tapeM=(uint8_t*)malloc((size_t)BATCH*26*7); bloss=(double*)malloc((size_t)BATCH*sizeof(double)); }
+      double tp0=now_sec();
+      for(int b=0;b<BATCH;b++){
+        int W=2+(int)(rng_dbl()*3); int N=W+1;
+        rand_example(W,NULL,&pd_ex[b]);
+        for(int t=0;t<detach;t++)for(int p=0;p<N;p++)pd_md[b][t*N+p]=(uint8_t)(rng_dbl()<asyncP?1:0);
+        for(int t=0;t<T2;t++)for(int p=0;p<N;p++)pd_mp[b][t*N+p]=(uint8_t)(rng_dbl()<asyncP?1:0);
+      }
+      prof_pre+=now_sec()-tp0;
+      double tc0=now_sec();
+      #pragma omp parallel num_threads(BTTHREADS)
+      {
+        if(!ws_states)ws_alloc();
+        #pragma omp for schedule(dynamic)
+        for(int b=0;b<BATCH;b++){
+          ExSmall *ex=&pd_ex[b]; int N=ex->W+1;
+          float *initState; float zeroInit[7*32]; memset(zeroInit,0,sizeof(zeroInit));
+          if(detach>0){ forward_detach(ex,detach,1,pd_md[b]); initState=lean_s; }
+          else initState=zeroInit;
+          forward_phase(ex,T2,1,initState,pd_mp[b]);
+          float *st=curStatesPtr(T2,N); double L=0;
+          for(int p=0;p<N;p++)L+=ce_loss_argmax(st,p,ex->target[p],NULL);
+          bloss[b]=L/N;
+          memcpy(tapeS+(size_t)b*27*7*S,ws_states,(size_t)27*7*S*4);
+          memcpy(tapeX+(size_t)b*26*7*IN,ws_xs,(size_t)26*7*IN*4);
+          memcpy(tapeH+(size_t)b*26*7*H,ws_hs,(size_t)26*7*H*4);
+          memcpy(tapeM+(size_t)b*26*7,ws_masks,(size_t)26*7);
+        }
+      }
+      prof_par+=now_sec()-tc0;
+      for(int b=0;b<BATCH;b++){
+        totL+=bloss[b];
+        memcpy(ws_states,tapeS+(size_t)b*27*7*S,(size_t)27*7*S*4);
+        memcpy(ws_xs,tapeX+(size_t)b*26*7*IN,(size_t)26*7*IN*4);
+        memcpy(ws_hs,tapeH+(size_t)b*26*7*H,(size_t)26*7*H*4);
+        memcpy(ws_masks,tapeM+(size_t)b*26*7,(size_t)26*7);
+        Params *saveT=tG; tG=NULL;
+        backward_phase(&pd_ex[b],T2,auxIdx,pd_ex[b].W+1);
+        tG=saveT;
+      }
+    } else if(BTTHREADS>1&&BATCH<=64){
       /* HR1083: pre-draw examples+masks into RAM in exact sequential RNG order; parallel compute; per-example grad slots in RAM; fixed-order reduction */
       static ExSmall pd_ex[64];
       static uint8_t pd_md[64][26*7],pd_mp[64][26*7];

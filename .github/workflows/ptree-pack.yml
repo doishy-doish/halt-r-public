@@ -1,0 +1,38 @@
+name: PTREE pack lane HR1118 (float prefix-tree, 4 seeds packed)
+# HR1026 touch
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "ptree-pack1"
+        required: true
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; node --version
+      - name: Run 4 seeds packed (labelled bakeoff HR1118)
+        run: |
+          for s in 314159 271828 12345 161803; do node tiny-thinkact/ptree.js --seed $s --out ${{ inputs.tag }}-s$s.json > ${{ inputs.tag }}-s$s.log 2>&1 & done; wait; echo PACK-DONE
+          cat ${{ inputs.tag }}-s314159.log | tail -5
+      - name: Scramble artifacts (refuse plaintext)
+        env:
+          SCRAMBLE_KEY: ${{ secrets.SCRAMBLE }}
+        run: |
+          test -n "$SCRAMBLE_KEY" || { echo "FAIL SCRAMBLE key missing"; exit 1; }
+          cp tiny-thinkact/scramble.mjs .
+          node scramble.mjs encrypt ${{ inputs.tag }}-s*.json ${{ inputs.tag }}-s*.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nca-${{ inputs.tag }}
+          path: |
+            ${{ inputs.tag }}-s*.json
+            ${{ inputs.tag }}-s*.log

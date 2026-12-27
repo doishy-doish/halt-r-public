@@ -1,0 +1,78 @@
+name: PTREE-SNAP-C HR1142 (EXHAUSTIVE_W_INF network-realized closeout)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "ptreeSnapC1"
+        required: true
+      loadP:
+        default: "ptreeC5full-ckpt.json"
+        required: true
+      parity:
+        default: "100"
+        required: false
+      full:
+        default: "0"
+        required: false
+      stress:
+        default: "1"
+        required: false
+      iters:
+        default: "2000"
+        required: false
+      lr:
+        default: "0.03"
+        required: false
+      seed:
+        default: "314159"
+        required: false
+      maxSec:
+        default: "540"
+        required: false
+permissions:
+  contents: read
+jobs:
+  snap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; clang --version | head -1
+      - name: Compile C + F-08 parity (labelled compile-smoke + GH-C slice)
+        env:
+          PARITY_RUNTIME: GH-C
+        run: |
+          clang -O3 -march=x86-64-v3 -ffp-contract=off -std=c11 -Wall -o ptree_snap tiny-thinkact/ptree-snap-c.c -lm >> ptree-snap.log 2>&1 || { echo COMPILE-FAIL; cat ptree-snap.log; exit 1; }
+          echo CLANG-OK >> ptree-snap.log
+          ./ptree_snap --parity ${{ inputs.parity }} --iters ${{ inputs.iters }} --seed ${{ inputs.seed }} --out parity-c.json >> ptree-snap.log 2>&1; echo "C-parity exit $?"
+          cat parity-c.json
+      - name: Full snap + EXHAUSTIVE_W_INF closure + stress (only if full=1)
+        if: ${{ inputs.full == '1' }}
+        env:
+          PARITY_RUNTIME: GH-C
+        run: |
+          if [ "${{ inputs.stress }}" = "1" ]; then EXTRA="--stress"; else EXTRA=""; fi
+          ./ptree_snap --snapLinear --loadP tiny-thinkact/${{ inputs.loadP }} --iters ${{ inputs.iters }} --lr ${{ inputs.lr }} --seed ${{ inputs.seed }} --maxSec ${{ inputs.maxSec }} --saveP ${{ inputs.tag }}-ckpt.json --preds ${{ inputs.tag }}-preds.json --out ${{ inputs.tag }}.json $EXTRA >> ptree-snap.log 2>&1; echo "C-snap exit $?"
+          cat ${{ inputs.tag }}.json
+      - name: Scramble artifacts (refuse plaintext)
+        env:
+          SCRAMBLE_KEY: ${{ secrets.SCRAMBLE }}
+        run: |
+          test -n "$SCRAMBLE_KEY" || { echo "FAIL SCRAMBLE key missing"; exit 1; }
+          cp tiny-thinkact/scramble.mjs .
+          node scramble.mjs encrypt parity-c.json ptree-snap.log
+          if [ -f "${{ inputs.tag }}.json" ]; then node scramble.mjs encrypt ${{ inputs.tag }}.json ${{ inputs.tag }}-ckpt.json ${{ inputs.tag }}-preds.json; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nca-${{ inputs.tag }}
+          path: |
+            parity-c.json
+            ptree-snap.log
+            ${{ inputs.tag }}.json
+            ${{ inputs.tag }}-ckpt.json
+            ${{ inputs.tag }}-preds.json
+          if-no-files-found: warn

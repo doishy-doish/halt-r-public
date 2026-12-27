@@ -353,19 +353,44 @@ function train(iters,batchN,Wmax,lr,evalEvery,tau0,tauFloor){
   if(bestSnap)restoreP(bestSnap);
   console.log('FINAL(bestLoss) W8',evalExact(8,50,776),'W100',evalExact(100,30,775),'W1000',evalExact(1000,10,774),'bestLoss',bestLoss.toExponential(2));
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={train,evalExact,certify,P,hops,setSTE:v=>{STE=v;}};}
+const PLANNED_DL_A=[[6000,32,3,0.005,3000,1.0,0.4],[30000,32,8,0.003,5000,0.6,0.18]];
+const PLANNED_DL_B=[[6000,16,64,0.002,3000,0.2,0.1],[8000,32,8,0.001,2000,1.0,1.0]];
+function parityEstimate(sliceIters,phase,certifyToo){
+  const planned=(phase==='B')?PLANNED_DL_B:PLANNED_DL_A;
+  const snap0=snapshotP(); const segs=[]; let measured=0,projected=0;
+  for(let s=0;s<planned.length;s++){
+    const [pit,batch,wmax,lr,,tau0,tauFloor]=planned[s];
+    if(phase==='B'&&s===1)STE=1;
+    TAU=tau0;
+    const opt={t:0,lr,m:{},v:{}};
+    for(const k in P){opt.m[k]=zeros(P[k].length);opt.v[k]=zeros(P[k].length);}
+    const t0=Date.now();
+    for(let it=0;it<sliceIters;it++)trainStep(makeBatch(batch,wmax),opt);
+    const sec=(Date.now()-t0)/1000;
+    segs.push({planned_iters:pit,slice_iters:sliceIters,batchN:batch,Wmax:wmax,ste:(phase==='B'&&s===1)?1:0,sec:+sec.toFixed(3),ms_per_iter:+(sec*1000/sliceIters).toFixed(3),projected_sec:+(sec*pit/sliceIters).toFixed(3)});
+    measured+=sec; projected+=sec*pit/sliceIters;
+  }
+  STE=0; restoreP(snap0);
+  let certSec=null;
+  if(certifyToo){ const t0=Date.now(); certify(); certSec=(Date.now()-t0)/1000; projected+=certSec; }
+  return {arch:'ptree-dl2',parity:true,phase:phase||'A',slice_iters:sliceIters,segments:segs,sec_measured:+measured.toFixed(3),certify_sec:certSec===null?null:+certSec.toFixed(3),projected_total_sec:+projected.toFixed(3),note:'pure trainStep loop timing; excludes eval/FINAL overheads; certify_sec only if certifyToo'};
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={train,evalExact,certify,P,hops,setSTE:v=>{STE=v;},parityEstimate};}
 if(typeof process!=='undefined'&&process.argv&&process.argv[1]&&process.argv[1].endsWith('ptree-dl2.js')){
   const fsx=require('fs');
-  let out='dl-result.json',saveP=null,loadP=null,phase='full';
+  let out='dl-result.json',saveP=null,loadP=null,phase='full',parityN=0,parityCert=false;
   for(let i=2;i<process.argv.length;i++){
     const a=process.argv[i];
     if(a==='--out')out=process.argv[++i];
     else if(a==='--saveP')saveP=process.argv[++i];
     else if(a==='--loadP')loadP=process.argv[++i];
     else if(a==='--phase')phase=process.argv[++i];
+    else if(a==='--parity')parityN=parseInt(process.argv[++i]);
+    else if(a==='--parity-cert')parityCert=true;
   }
   if(loadP){const s=JSON.parse(fsx.readFileSync(loadP,'utf8'));for(const k in P)P[k].set(s[k]);}
   const t0=Date.now();
+  if(parityN>0){ const pe=parityEstimate(parityN,phase,parityCert); const res={arch:'ptree-dl2',parity:true,phase,...pe}; fsx.writeFileSync(out,JSON.stringify(res,null,1)); console.log('DONE',JSON.stringify(res)); process.exit(0); }
   if(phase==='A'||phase==='full'){
     train(6000,32,3,0.005,3000,1.0,0.4);
     train(30000,32,8,0.003,5000,0.6,0.18);

@@ -1,0 +1,64 @@
+name: PTREE-C lane HR1131 (float prefix-tree C port, parity pair + optional full train)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "ptreeC1"
+        required: true
+      full:
+        default: "0"
+        required: false
+      seed:
+        default: "314159"
+        required: false
+      stress:
+        default: "1"
+        required: false
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; node --version; clang --version | head -1
+      - name: Compile C + parity pair (labelled bakeoff HR1131)
+        env:
+          PARITY_RUNTIME: GH-C
+        run: |
+          clang -O3 -march=x86-64-v3 -ffp-contract=off -std=c11 -Wall -o ptree_c tiny-thinkact/ptree-c.c -lm && echo CLANG-OK
+          ./ptree_c --parity 100 --seed ${{ inputs.seed }} --out parity-c.json > ptree-c.log 2>&1; echo "C-parity exit $?"
+          PARITY_RUNTIME=GH-JS node tiny-thinkact/ptree.js --parity 100 --seed ${{ inputs.seed }} --out parity-js.json >> ptree-c.log 2>&1; echo "JS-parity exit $?"
+          echo "--- parity-c.json ---"; cat parity-c.json
+          echo "--- parity-js.json ---"; cat parity-js.json
+      - name: Full C train + stress (only if full=1)
+        if: ${{ inputs.full == '1' }}
+        env:
+          PARITY_RUNTIME: GH-C
+        run: |
+          if [ "${{ inputs.stress }}" = "1" ]; then EXTRA="--stress"; else EXTRA=""; fi
+          ./ptree_c --seed ${{ inputs.seed }} --saveP ${{ inputs.tag }}-ckpt.json --out ${{ inputs.tag }}.json $EXTRA >> ptree-c.log 2>&1; echo "C-train exit $?"
+          cat ${{ inputs.tag }}.json
+      - name: Scramble artifacts (refuse plaintext)
+        env:
+          SCRAMBLE_KEY: ${{ secrets.SCRAMBLE }}
+        run: |
+          test -n "$SCRAMBLE_KEY" || { echo "FAIL SCRAMBLE key missing"; exit 1; }
+          cp tiny-thinkact/scramble.mjs .
+          node scramble.mjs encrypt parity-c.json parity-js.json ptree-c.log
+          if [ -f "${{ inputs.tag }}.json" ]; then node scramble.mjs encrypt ${{ inputs.tag }}.json ${{ inputs.tag }}-ckpt.json ptree-c.log; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nca-${{ inputs.tag }}
+          path: |
+            parity-c.json
+            parity-js.json
+            ptree-c.log
+            ${{ inputs.tag }}.json
+            ${{ inputs.tag }}-ckpt.json
+          if-no-files-found: warn

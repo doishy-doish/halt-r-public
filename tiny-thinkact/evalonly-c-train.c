@@ -10,6 +10,7 @@ static const int S=32, H=384, DIG=20, IN=116, OUT=10, T=26;
 static int CAUSAL=0;
 static float DILUTF=1.0f;
 static int REUSEBUF=0;
+static int FREEZE=0; /* HR1087 S3: settle-frozen rollout (stop ticking when maxdiff<1e-9) */
 static int NTHREADS=1;
 typedef struct { float *W1,*b1,*W2,*b2,*Wh,*bh; } Params;
 typedef struct { int W; int a[8],b[8],target[9],cin[9]; } ExSmall;
@@ -124,6 +125,28 @@ static void eval_lean(const ExBig *ex,int steps,float *outState){
   if(!reused){free(s);free(sn);free(x);free(h);}
 }
 
+/* HR1087 S3 settle-frozen rollout: identical per-tick ops to eval_lean; stops ticking once maxdiff<1e-9 (pinned L9 tol) */
+static void eval_lean_fz(const ExBig *ex,int steps,float *outState){
+  int W=ex->W,N=W+1;
+  float *s=(float*)calloc((size_t)N*S,4),*sn=(float*)calloc((size_t)N*S,4),*x=(float*)calloc((size_t)N*IN,4),*h=(float*)calloc((size_t)N*H,4);
+  if(!s||!sn||!x||!h){fprintf(stderr,"OOM evalfz\n");exit(1);}
+  for(int t=0;t<steps;t++){
+    for(int p=0;p<N;p++){
+      float *xo=x+(size_t)p*IN; for(int j=0;j<IN;j++)xo[j]=0.0f;
+      if(p<W){xo[ex->a[p]]=1.0f;xo[10+ex->b[p]]=1.0f;}
+      for(int k=0;k<S;k++){xo[DIG+k]=(p>0)?s[(p-1)*S+k]*DILUTF:0.0f; xo[DIG+S+k]=s[p*S+k]*DILUTF; xo[DIG+2*S+k]=(!CAUSAL&&p<N-1)?s[(p+1)*S+k]*DILUTF:0.0f;}
+      float *ho=h+(size_t)p*H;
+      for(int i=0;i<H;i++){float acc=P.b1[i];const float *row=P.W1+(size_t)i*IN; for(int j=0;j<IN;j++)acc+=row[j]*xo[j]; ho[i]=ptanhf(acc);}
+      for(int k=0;k<S;k++){float acc=P.b2[k];const float *row=P.W2+(size_t)k*H; for(int i=0;i<H;i++)acc+=row[i]*ho[i]; sn[p*S+k]=ptanhf(s[p*S+k]+acc);}
+    }
+    double md=0; for(int i=0;i<N*S;i++){double d=fabs((double)sn[i]-(double)s[i]); if(d>md)md=d;}
+    float *tmp=s;s=sn;sn=tmp;
+    if(t>=1&&md<1e-9)break;
+  }
+  memcpy(outState,s,(size_t)N*S*4);
+  free(s);free(sn);free(x);free(h);
+}
+
 static void gen_tagged(int W,uint32_t *rs,ExBig *ex){
   ex->W=W; ex->a=(int*)malloc(W*4); ex->b=(int*)malloc(W*4); ex->target=(int*)malloc((W+1)*4); ex->cin=(int*)malloc((W+1)*4);
   uint32_t st=*rs;
@@ -152,7 +175,7 @@ static EvalRes eval_strat(int W,int n,uint32_t seed){
   #pragma omp parallel for num_threads(NTHREADS) schedule(dynamic)
   for(int i=0;i<n;i++){
     float *state=(float*)calloc((size_t)(W+1)*S,4);
-    eval_lean(&cases[i],steps,state);
+    if(FREEZE)eval_lean_fz(&cases[i],steps,state);else eval_lean(&cases[i],steps,state);
     int ok=1; int err=0;
     for(int p=0;p<W+1;p++){
       int am; ce_loss_argmax(state,p,cases[i].target[p],&am);
@@ -207,6 +230,7 @@ int main(int argc,char **argv){
     else if(!strcmp(argv[i],"--widths")&&i+1<argc)strncpy(widthsSpec,argv[++i],255);
     else if(!strcmp(argv[i],"--settle")&&i+1<argc)strncpy(settleSpec,argv[++i],127);
     else if(!strcmp(argv[i],"--threads")&&i+1<argc)NTHREADS=atoi(argv[++i]);
+    else if(!strcmp(argv[i],"--freeze"))FREEZE=1;
   }
   params_alloc(&P);
   FILE *bf=fopen(binPath,"rb"); if(!bf){fprintf(stderr,"cannot open bin %s\n",binPath);return 2;}

@@ -285,7 +285,7 @@ function parityEstimate(sliceIters){
     measured+=sec; projected+=sec*pit/sliceIters;
   }
   restoreP(snap0);
-  return {arch:'ptree-float-S4',parity:true,slice_iters:sliceIters,segments:segs,sec_measured:+measured.toFixed(3),projected_total_sec:+projected.toFixed(3),note:'pure trainStep loop timing; excludes eval/FINAL overheads'};
+  return {arch:'ptree-float-S4',parity:true,runtime_class:(typeof process!=='undefined'&&process.env&&process.env.PARITY_RUNTIME)||'JS-single-thread-unknown-host',slice_iters:sliceIters,segments:segs,sec_measured:+measured.toFixed(3),projected_total_sec:+projected.toFixed(3),note:'pure trainStep loop timing; excludes eval/FINAL overheads; projection valid ONLY on named runtime_class host'};
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={train,evalExact,P,hops,initParams,parityEstimate};}
 if(typeof process!=='undefined'&&process.argv&&process.argv[1]&&process.argv[1].endsWith('ptree.js')){

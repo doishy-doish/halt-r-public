@@ -373,7 +373,7 @@ function parityEstimate(sliceIters,phase,certifyToo){
   STE=0; restoreP(snap0);
   let certSec=null;
   if(certifyToo){ const t0=Date.now(); certify(); certSec=(Date.now()-t0)/1000; projected+=certSec; }
-  return {arch:'ptree-dl2',parity:true,phase:phase||'A',slice_iters:sliceIters,segments:segs,sec_measured:+measured.toFixed(3),certify_sec:certSec===null?null:+certSec.toFixed(3),projected_total_sec:+projected.toFixed(3),note:'pure trainStep loop timing; excludes eval/FINAL overheads; certify_sec only if certifyToo'};
+  return {arch:'ptree-dl2',parity:true,runtime_class:(typeof process!=='undefined'&&process.env&&process.env.PARITY_RUNTIME)||'JS-single-thread-unknown-host',phase:phase||'A',slice_iters:sliceIters,segments:segs,sec_measured:+measured.toFixed(3),certify_sec:certSec===null?null:+certSec.toFixed(3),projected_total_sec:+projected.toFixed(3),note:'pure trainStep loop timing; excludes eval/FINAL overheads; certify_sec only if certifyToo; projection valid ONLY on named runtime_class host'};
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={train,evalExact,certify,P,hops,setSTE:v=>{STE=v;},parityEstimate};}
 if(typeof process!=='undefined'&&process.argv&&process.argv[1]&&process.argv[1].endsWith('ptree-dl2.js')){

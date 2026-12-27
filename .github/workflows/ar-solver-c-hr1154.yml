@@ -36,6 +36,15 @@ jobs:
           done
           echo "]" >> ar-solver-gh-result.json
           cp ar-solver-gh-result.json tiny-thinkact/ar-solver-gh-result.json
+      - name: Publish log on failure
+        if: failure()
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          cp ar-solver.log tiny-thinkact/ar-solver-fail.log || true
+          git add tiny-thinkact/ar-solver-fail.log || true
+          git commit -m "HR1154 AR-Solver failure log" || true
+          git push || true
       - name: Publish numeric receipt
         run: |
           git config user.name github-actions[bot]

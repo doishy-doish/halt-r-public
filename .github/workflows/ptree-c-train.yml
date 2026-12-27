@@ -1,0 +1,71 @@
+name: PTREE-C chain curriculum HR1132 (C parity gate + forced-chain mixed-propagate curriculum)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "ptreeC4"
+        required: true
+      full:
+        default: "0"
+        required: false
+      seed:
+        default: "314159"
+        required: false
+      stress:
+        default: "1"
+        required: false
+      chainFrac:
+        default: "0.25"
+        required: false
+      maxSec:
+        default: "540"
+        required: false
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; node --version; clang --version | head -1
+      - name: Compile C + parity pair (labelled compile-smoke + F-08/F-09 gate HR1132)
+        env:
+          PARITY_RUNTIME: GH-C
+        run: |
+          clang -O3 -march=x86-64-v3 -ffp-contract=off -D_POSIX_C_SOURCE=200809L -std=c11 -Wall -o ptree_c tiny-thinkact/ptree-c.c -lm >> ptree-c.log 2>&1 || { echo COMPILE-FAIL; cat ptree-c.log; exit 1; }
+          echo CLANG-OK >> ptree-c.log
+          ./ptree_c --parity 100 --seed ${{ inputs.seed }} --chainFrac ${{ inputs.chainFrac }} --out parity-c.json >> ptree-c.log 2>&1; echo "C-parity exit $?"
+          PARITY_RUNTIME=GH-JS node tiny-thinkact/ptree.js --parity 100 --seed ${{ inputs.seed }} --out parity-js.json >> ptree-c.log 2>&1; echo "JS-parity exit $?"
+          echo "--- parity-c.json ---"; cat parity-c.json
+          echo "--- parity-js.json ---"; cat parity-js.json
+      - name: Full C train + stress (only if full=1)
+        if: ${{ inputs.full == '1' }}
+        env:
+          PARITY_RUNTIME: GH-C
+        run: |
+          if [ "${{ inputs.stress }}" = "1" ]; then EXTRA="--stress"; else EXTRA=""; fi
+          ./ptree_c --seed ${{ inputs.seed }} --chainFrac ${{ inputs.chainFrac }} --maxSec ${{ inputs.maxSec }} --saveP ${{ inputs.tag }}-ckpt.json --out ${{ inputs.tag }}.json $EXTRA >> ptree-c.log 2>&1; echo "C-train exit $?"
+          cat ${{ inputs.tag }}.json
+      - name: Scramble artifacts (refuse plaintext)
+        env:
+          SCRAMBLE_KEY: ${{ secrets.SCRAMBLE }}
+        run: |
+          test -n "$SCRAMBLE_KEY" || { echo "FAIL SCRAMBLE key missing"; exit 1; }
+          cp tiny-thinkact/scramble.mjs .
+          node scramble.mjs encrypt parity-c.json parity-js.json ptree-c.log
+          if [ -f "${{ inputs.tag }}.json" ]; then node scramble.mjs encrypt ${{ inputs.tag }}.json ${{ inputs.tag }}-ckpt.json; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nca-${{ inputs.tag }}
+          path: |
+            parity-c.json
+            parity-js.json
+            ptree-c.log
+            ${{ inputs.tag }}.json
+            ${{ inputs.tag }}-ckpt.json
+          if-no-files-found: warn

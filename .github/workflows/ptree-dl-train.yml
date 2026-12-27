@@ -1,0 +1,46 @@
+name: PTREE-DL lane HR1118 (difflogic prefix-tree, node)
+# HR1026 touch
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "dlA1"
+        required: true
+      phase:
+        default: "A"
+        required: false
+      ckpt:
+        default: ""
+        required: false
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; node --version
+      - name: Run DL phase (labelled bakeoff HR1118)
+        run: |
+          if [ -n "${{ inputs.ckpt }}" ]; then curl -sL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" ... ; fi
+          node tiny-thinkact/ptree-dl2.js --phase ${{ inputs.phase }} --out ${{ inputs.tag }}.json --saveP ${{ inputs.tag }}-ckpt.json > ${{ inputs.tag }}.log 2>&1; echo "exit $?"
+          cat ${{ inputs.tag }}.log | tail -20
+      - name: Scramble artifacts (refuse plaintext)
+        env:
+          SCRAMBLE_KEY: ${{ secrets.SCRAMBLE }}
+        run: |
+          test -n "$SCRAMBLE_KEY" || { echo "FAIL SCRAMBLE key missing"; exit 1; }
+          cp tiny-thinkact/scramble.mjs .
+          node scramble.mjs encrypt ${{ inputs.tag }}.json ${{ inputs.tag }}.log ${{ inputs.tag }}-ckpt.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nca-${{ inputs.tag }}
+          path: |
+            ${{ inputs.tag }}.json
+            ${{ inputs.tag }}.log
+            ${{ inputs.tag }}-ckpt.json

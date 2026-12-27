@@ -51,10 +51,6 @@ int run_ar(const double* o,const double* h,const double* l,const double* c,const
     br[i]=clampd((c[i]/o[i]-1.0)/sig,-ZCLIP,ZCLIP);
     xPrev=xx; havePrev=1;
   }
-  double z1=(i-1>=K?zHat[i-1]:z[i-1]);
-  double z2=(i-2>=K?zHat[i-2]:z[i-2]);
-  double z3=(i-3>=K?zHat[i-3]:z[i-3]);
-  double z4=(i-4>=K?zHat[i-4]:z[i-4]);
   double equity=1,peak=1,maxDD=0,grossP=0,grossL=0;
   int inPos=0,trades=0,wins=0,entryCondPrev=0,exitCondPrev=0;
   double entryPx=0;
@@ -69,6 +65,10 @@ int run_ar(const double* o,const double* h,const double* l,const double* c,const
         inPos=0;trades++;
       } else if(!inPos&&entryCondPrev){entryPx=o[i];inPos=1;}
     }
+    double z1=(i-1>=K?zHat[i-1]:z[i-1]);
+    double z2=(i-2>=K?zHat[i-2]:z[i-2]);
+    double z3=(i-3>=K?zHat[i-3]:z[i-3]);
+    double z4=(i-4>=K?zHat[i-4]:z[i-4]);
     double f[D]={1,z1,z2,z3,z4,vr[i]-1,br[i],tok2(z1),tok2(z2)};
     double pred=0; for(int k=0;k<D;k++)pred+=w[k]*f[k];
     pred=clampd(pred,-ZCLIP,ZCLIP); zHat[i]=pred;

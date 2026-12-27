@@ -10,10 +10,14 @@ function zeros(n){return new Float64Array(n);}
 function randn(n,scale){const o=new Float64Array(n);for(let i=0;i<n;i++)o[i]=(rng()*2-1)*scale;return o;}
 // params: leaf W1[Hh*DIN],b1[Hh],W2[S*Hh],b2[S]; comb W1[Hh*2S],b1,W2[S*Hh],b2; read W1[Hh*RIN],b1,W2[10*Hh],b2; signW[S],signb[1]
 const P={};
-P.lW1=randn(Hh*DIN,0.35);P.lb1=zeros(Hh);P.lW2=randn(S*Hh,0.35);P.lb2=zeros(S);
-P.cW1=randn(Hh*2*S,0.35);P.cb1=zeros(Hh);P.cW2=randn(S*Hh,0.35);P.cb2=zeros(S);
-P.rW1=randn(Hh*RIN,0.3);P.rb1=zeros(Hh);P.rW2=randn(10*Hh,0.3);P.rb2=zeros(10);
-P.sW=randn(S,0.3);P.sb=zeros(1);
+function initParams(seed){
+  rng=mulberry32(seed);
+  P.lW1=randn(Hh*DIN,0.35);P.lb1=zeros(Hh);P.lW2=randn(S*Hh,0.35);P.lb2=zeros(S);
+  P.cW1=randn(Hh*2*S,0.35);P.cb1=zeros(Hh);P.cW2=randn(S*Hh,0.35);P.cb2=zeros(S);
+  P.rW1=randn(Hh*RIN,0.3);P.rb1=zeros(Hh);P.rW2=randn(10*Hh,0.3);P.rb2=zeros(10);
+  P.sW=randn(S,0.3);P.sb=zeros(1);
+}
+initParams(12345);
 const GN={}; for(const k in P){GN[k]=zeros(P[k].length);}
 function lin(W,b,x,out,o,rows,cols){for(let i=0;i<rows;i++){let s=b[i];const ro=i*cols;for(let j=0;j<cols;j++)s+=W[ro+j]*x[j];out[o+i]=s;}}
 function linBwd(gW,gb,W,x,hpre,dout,rows,cols){ // dout=grad wrt pre-activation out (already includes act deriv if caller applies)
@@ -271,8 +275,9 @@ function train(iters,batchN,Wmax,lr,evalEvery){
 if(typeof module!=='undefined'&&module.exports){module.exports={train,evalExact,P,hops};}
 if(typeof process!=='undefined'&&process.argv&&process.argv[1]&&process.argv[1].endsWith('ptree.js')){
   const fsx=require('fs');
-  let out='ptree-result.json';
-  for(let i=2;i<process.argv.length;i++){ if(process.argv[i]==='--out'&&process.argv[i+1])out=process.argv[++i]; }
+  let out='ptree-result.json',seed=12345;
+  for(let i=2;i<process.argv.length;i++){ if(process.argv[i]==='--out'&&process.argv[i+1])out=process.argv[++i]; else if(process.argv[i]==='--seed'&&process.argv[i+1])seed=parseInt(process.argv[++i]); }
+  initParams(seed);
   const t0=Date.now();
   train(3000,32,3,0.005,1500);
   train(6000,32,8,0.003,3000);

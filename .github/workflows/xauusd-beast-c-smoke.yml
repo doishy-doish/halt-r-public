@@ -1,0 +1,54 @@
+name: XAUUSD-BEAST-C HR1152 (GH-C native compile + full parity)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "hr1152-xauusd"
+        required: false
+      bars:
+        default: "tiny-thinkact/xauusd-gcf-60m.csv"
+        required: false
+      comm:
+        default: "0.0002"
+        required: false
+      volMult:
+        default: "1.2"
+        required: false
+      kalRho:
+        default: "0.0004"
+        required: false
+      calLen:
+        default: "100"
+        required: false
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; clang --version | head -1
+      - name: Compile + full parity (labelled compile-smoke + GH-C native)
+        run: |
+          clang -O3 -march=x86-64-v3 -ffp-contract=off -std=c11 -Wall -o xauusd_beast tiny-thinkact/xauusd-beast-c.c tiny-thinkact/xauusd-beast-c-main.c -lm > xauusd-beast.log 2>&1 || { echo COMPILE-FAIL; cat xauusd-beast.log; exit 1; }
+          echo CLANG-OK >> xauusd-beast.log
+          ./xauusd_beast "${{ inputs.bars }}" ${{ inputs.comm }} ${{ inputs.volMult }} ${{ inputs.kalRho }} ${{ inputs.calLen }} | tee xauusd-beast-result.json
+      - name: Scramble artifacts (refuse plaintext)
+        env:
+          SCRAMBLE_KEY: ${{ secrets.SCRAMBLE }}
+        run: |
+          test -n "$SCRAMBLE_KEY" || { echo "FAIL SCRAMBLE key missing"; exit 1; }
+          cp tiny-thinkact/scramble.mjs .
+          node scramble.mjs encrypt xauusd-beast-result.json xauusd-beast.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nca-${{ inputs.tag }}
+          path: |
+            xauusd-beast-result.json
+            xauusd-beast.log
+          if-no-files-found: warn

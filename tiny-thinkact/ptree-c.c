@@ -1,3 +1,4 @@
+#define _POSIX_C_SOURCE 199309L
 // ptree-c.c — Float Prefix-Tree trainer, C port of ptree.js (HR1131, owner order: GH lane in C, proven faster than JS same-host).
 // Weight-shared binary-tree prefix scan for aligned subtraction. Faithful port of ptree.js math:
 // leaf MLP (20->16->4), combine MLP (8->16->4), down-pass prefix folds, readout MLP (28->16->10), sign from root.

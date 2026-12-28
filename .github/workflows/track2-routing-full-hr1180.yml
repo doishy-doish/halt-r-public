@@ -22,14 +22,14 @@ jobs:
           clang -O3 -march=x86-64-v3 -ffp-contract=off -std=c11 -Wall -o track2_routing tiny-thinkact/track2-routing-ad.c -lm > track2-full.log 2>&1 || { echo COMPILE-FAIL; cat track2-full.log; exit 1; }
           echo CLANG-OK >> track2-full.log
           for s in 314159 271828 161803; do
-            ./track2_routing --epochs 300 --seed $s 2>&1
-          done | tee tiny-thinkact/track2-seeds-hr1180.jsonl
+            ./track2_routing --epochs 3000 --lr 0.008 --seed $s 2>&1
+          done | tee tiny-thinkact/track2-seeds-hr1180b.jsonl
       - name: Publish receipts
         run: |
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add tiny-thinkact/track2-seeds-hr1180.jsonl
-          git commit -m "HR1180 3-seed routing + exhaustive closure receipts" || true
+          git add tiny-thinkact/track2-seeds-hr1180b.jsonl
+          git commit -m "HR1180b 3-seed routing + exhaustive closure receipts" || true
           git push
       - name: Scramble artifacts
         env:
@@ -37,12 +37,12 @@ jobs:
         run: |
           test -n "$SCRAMBLE_KEY" || { echo "FAIL SCRAMBLE key missing"; exit 1; }
           cp tiny-thinkact/scramble.mjs .
-          node scramble.mjs encrypt tiny-thinkact/track2-seeds-hr1180.jsonl track2-full.log
+          node scramble.mjs encrypt tiny-thinkact/track2-seeds-hr1180b.jsonl track2-full.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: track2-routing-${{ inputs.tag }}
           path: |
-            tiny-thinkact/track2-seeds-hr1180.jsonl
+            tiny-thinkact/track2-seeds-hr1180b.jsonl
             track2-full.log
           if-no-files-found: warn

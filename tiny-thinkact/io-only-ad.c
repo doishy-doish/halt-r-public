@@ -204,7 +204,7 @@ static int runFSM(const uint8_t*A,const uint8_t*B,uint8_t*D,int L){
 }
 static int semanticTable[3][3]={{0,0,2},{0,1,2},{0,2,2}};
 int main(int argc,char**argv){
-  int epochs=120,n=NSEQ,parityN=0,gradcheck=0,detail=0; double lr=0.005; uint32_t seed=314159;
+  int epochs=120,n=NSEQ,parityN=0,gradcheck=0,detail=0,seqdebug=0; double lr=0.005; uint32_t seed=314159;
   for(int i=1;i<argc;i++){
     if(!strcmp(argv[i],"--epochs")&&i+1<argc) epochs=atoi(argv[++i]);
     else if(!strcmp(argv[i],"--n")&&i+1<argc) n=atoi(argv[++i]);
@@ -214,6 +214,7 @@ int main(int argc,char**argv){
     else if(!strcmp(argv[i],"--gradcheck")) gradcheck=1;
     else if(!strcmp(argv[i],"--labeled")) labeled=1;
     else if(!strcmp(argv[i],"--detail")) detail=1;
+    else if(!strcmp(argv[i],"--seqdebug")) seqdebug=1;
   }
   if(n>NSEQ) n=NSEQ;
   makeData(n,seed); initParams(seed);
@@ -236,6 +237,19 @@ int main(int argc,char**argv){
         double sc=fabs(num-ga[i])/(1.0+fabs(num)+fabs(ga[i])); if(sc>maxScaled) maxScaled=sc;
       }
       printf("{\"arch\":\"io-only-ad-C\",\"gradcheck\":true,\"mode\":%s,\"ns\":%d,\"n_checked\":%d,\"base_loss\":%.6f,\"fd_at_base\":%.6f,\"max_rel_err\":%.3e,\"max_abs_err\":%.3e,\"max_scaled_err\":%.3e,\"worst_i\":%d,\"worst_num\":%.6e,\"worst_ga\":%.6e,\"tolerance\":\"max_abs<1e-6 && max_scaled<1e-3\",\"ratio742\":%.4f,\"pass\":%s}\n",labeled?"labeled":"io-only",ns,Nchk,base,forwardLoss(ns),maxRel,maxAbs,maxScaled,worstI,worstNum,worstGa,ga[NE+NC]/(-0.001), (isfinite(base)&&maxAbs<1e-6&&maxScaled<1e-3)?"true":"false");
+      if(seqdebug&&ns==2){
+        for(int k=0;k<2;k++){
+          memset(WG,0,sizeof(WG)); double l; int root=forwardSeq(&DATA[k],&l); backward(root);
+          double g1[NPAR]; memcpy(g1,WG,sizeof(g1));
+          double maxAbs1=0; int wi=-1; double wn=0,wg=0;
+          for(int i=0;i<NPAR;i++){
+            double eps=1e-6,save=W[i]; W[i]=save+eps; double lp; forwardSeq(&DATA[k],&lp);
+            W[i]=save-eps; double lm; forwardSeq(&DATA[k],&lm); W[i]=save;
+            double num=(lp-lm)/(2*eps); if(fabs(num-g1[i])>maxAbs1){maxAbs1=fabs(num-g1[i]);wi=i;wn=num;wg=g1[i];}
+          }
+          printf("{\"seqdebug\":true,\"mode\":%s,\"k\":%d,\"loss\":%.6f,\"max_abs_err\":%.3e,\"worst_i\":%d,\"worst_num\":%.6e,\"worst_ga\":%.6e}\n",labeled?"labeled":"io-only",k,l,maxAbs1,wi,wn,wg);
+        }
+      }
     }
     return 0;
   }

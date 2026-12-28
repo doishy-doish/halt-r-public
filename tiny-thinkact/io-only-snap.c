@@ -49,6 +49,7 @@ static void adam(double lr){
   const double b1=0.9,b2=0.999,eps=1e-8; stepT++;
   double bc1=1-pow(b1,stepT),bc2=1-pow(b2,stepT);
   double nrm=0; for(int i=0;i<NPAR;i++) nrm+=G[i]*G[i]; nrm=sqrt(nrm);
+  if(!isfinite(nrm)){ fprintf(stderr,"NAN_GRAD at step %d\n",stepT); exit(2); }
   const double clip=5.0;
   if(nrm>clip){ double sc=clip/(nrm+1e-12); for(int i=0;i<NPAR;i++) G[i]*=sc; }
   for(int i=0;i<NPAR;i++){
@@ -211,7 +212,7 @@ static int cmpCls(int a,int b){ return b>a?0:(b==a?1:2); }
 static int semanticTable[3][3]={{0,0,2},{0,1,2},{0,2,2}}; // comparison-only reference, checked AFTER training
 
 int main(int argc,char**argv){
-  int epochs=120,n=NSEQ,parityN=0,gradcheck=0; double lr=0.005; uint32_t seed=314159;
+  int epochs=120,n=NSEQ,parityN=0,gradcheck=0,debug=0; double lr=0.005; uint32_t seed=314159;
   for(int i=1;i<argc;i++){
     if(!strcmp(argv[i],"--epochs")&&i+1<argc) epochs=atoi(argv[++i]);
     else if(!strcmp(argv[i],"--n")&&i+1<argc) n=atoi(argv[++i]);
@@ -219,10 +220,16 @@ int main(int argc,char**argv){
     else if(!strcmp(argv[i],"--seed")&&i+1<argc) seed=(uint32_t)strtoul(argv[++i],NULL,10);
     else if(!strcmp(argv[i],"--parity")&&i+1<argc) parityN=atoi(argv[++i]);
     else if(!strcmp(argv[i],"--gradcheck")) gradcheck=1;
+    else if(!strcmp(argv[i],"--debug")) debug=1;
   }
   if(n>NSEQ) n=NSEQ;
   makeData(n,seed); initParams(seed);
   double t0=nowSec();
+  if(debug){
+    double f0=forwardLoss(8), mx=0; for(int i=0;i<NPAR;i++) if(fabs(W[i])>mx) mx=fabs(W[i]);
+    printf("{\"debug\":true,\"seed\":%u,\"init_loss\":%.6f,\"max_abs_W\":%.6f,\"seq0_L\":%d,\"seq0_A0\":%d,\"seq0_B0\":%d,\"seq0_D0\":%d}\n",seed,f0,mx,DATA[0].L,DATA[0].A[0],DATA[0].B[0],DATA[0].D[0]);
+    return 0;
+  }
   if(gradcheck){
     int ns=8; makeData(ns,seed); initParams(seed);
     double base=trainEpoch(ns,0.0);
@@ -233,9 +240,10 @@ int main(int argc,char**argv){
       double save=W[i]; W[i]=save+eps; double lp=forwardLoss(ns);
       W[i]=save-eps; double lm=forwardLoss(ns); W[i]=save;
       double num=(lp-lm)/(2*eps); double d=fabs(num-ga[i])/(fabs(num)+fabs(ga[i])+1e-9);
+      if(!isfinite(num)||!isfinite(ga[i])){ maxRel=INFINITY; break; }
       if(d>maxRel) maxRel=d; if(fabs(num-ga[i])>maxAbs) maxAbs=fabs(num-ga[i]);
     }
-    printf("{\"arch\":\"io-only-snap-C\",\"gradcheck\":true,\"base_loss\":%.6f,\"max_rel_err\":%.3e,\"max_abs_err\":%.3e,\"pass\":%s}\n",base,maxRel,maxAbs,(maxRel<1e-3)?"true":"false");
+    printf("{\"arch\":\"io-only-snap-C\",\"gradcheck\":true,\"base_loss\":%.6f,\"max_rel_err\":%.3e,\"max_abs_err\":%.3e,\"pass\":%s}\n",base,maxRel,maxAbs,(isfinite(base)&&maxRel<1e-3)?"true":"false");
     return 0;
   }
   if(parityN>0){

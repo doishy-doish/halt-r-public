@@ -1,0 +1,4 @@
+iter 1 tau 1.0000 loss 3.3636 ioAcc 0.540 discW100 0.000 discW1000 0.000 sec 0.0
+iter 1000 tau 0.2238 loss 0.1642 ioAcc 0.960 discW100 0.000 discW1000 0.000 sec 1.8
+iter 2000 tau 0.0500 loss 0.4869 ioAcc 0.831 discW100 0.000 discW1000 0.000 sec 3.5
+DONE sec 3.522 certPass 0

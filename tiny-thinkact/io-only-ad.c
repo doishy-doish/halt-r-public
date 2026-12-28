@@ -30,6 +30,9 @@ static Node T[MAXNODE]; static int NN;
 static double W[NPAR], WG[NPAR], M[NPAR], V[NPAR];
 static double *PE=W,*PC=W+NE,*PR=W+NE+NC,*PS=W+NE+NC+NR,*PP0=W+NE+NC+NR+NS;
 static int stepT=0;
+static int labeled=0;
+static const int CT[3][3]={{0,0,2},{0,1,2},{0,2,2}};
+static int cmpCls(int a,int b){ return b>a?0:(b==a?1:2); }
 static uint32_t rngS=314159;
 static double urand(void){ rngS^=rngS<<13; rngS^=rngS>>17; rngS^=rngS<<5; return ((double)rngS)/4294967296.0; }
 static int irand(int n){ return (int)(urand()*n); }
@@ -77,6 +80,14 @@ static void softmaxNodes(const int*lg,int K,int*out){
   for(int k=0;k<K;k++) out[k]=divn(num[k],den);
   free(num);
 }
+static int ceNode(const int*lg,int K,int target){
+  double mx=-1e300; for(int k=0;k<K;k++) if(T[lg[k]].v>mx) mx=T[lg[k]].v;
+  int mc=cst(mx), den=-1; int*num=malloc(K*sizeof(int));
+  for(int k=0;k<K;k++) num[k]=expn(sub(lg[k],mc));
+  for(int k=0;k<K;k++) den=(k==0)?num[k]:add(den,num[k]);
+  int ce=sub(cst(0),logn(add(divn(num[target],den),cst(1e-12))));
+  free(num); return ce;
+}
 static void initParams(uint32_t seed){
   rngS=seed; stepT=0;
   for(int i=0;i<NPAR;i++) W[i]=(urand()*2-1)*0.08;
@@ -104,6 +115,7 @@ static int forwardSeq(const Seq*s,double*lossOut){
   int p0[3]; softmaxNodes((int[]){par(NE+NC+NR+NS),par(NE+NC+NR+NS+1),par(NE+NC+NR+NS+2)},3,p0);
   int pLeft[3]; memcpy(pLeft,p0,sizeof(p0));
   int loss=-1;
+  int sGt=1; // P identity: Track-2 Minted Brick #1 borrow/carry monoid
   for(int t=0;t<s->L;t++){
     int x[20]; for(int i=0;i<20;i++) x[i]=cst(0); x[s->A[t]]=cst(1); x[10+s->B[t]]=cst(1);
     int eh[HE],elg[3],e[3]; linNodes(x,20,0,20*HE,HE,eh); for(int i=0;i<HE;i++) eh[i]=tanhn(eh[i]);
@@ -116,6 +128,14 @@ static int forwardSeq(const Seq*s,double*lossOut){
     int rh[HR],rlg[10],d[10]; linNodes(xr,23,NE+NC,NE+NC+23*HR,HR,rh); for(int i=0;i<HR;i++) rh[i]=tanhn(rh[i]);
     linNodes(rh,HR,NE+NC+23*HR+HR,NE+NC+23*HR+HR+HR*10,10,rlg); softmaxNodes(rlg,10,d);
     int pnum=cst(1e-12), pd=add(d[s->D[t]],pnum), ce=logn(pd), negce=sub(cst(0),ce);
+    if(labeled){
+      int egt=cmpCls((int)s->A[t],(int)s->B[t]);
+      int tgt=CT[sGt][egt];
+      int db=(int)s->A[t]-(int)s->B[t]-(sGt==0?1:0); if(db<0) db+=10;
+      int lab=add(ceNode(elg,3,egt),add(ceNode(clg,3,tgt),ceNode(rlg,10,db)));
+      negce=add(negce,lab);
+      sGt=tgt;
+    }
     loss=(t==0)?negce:add(loss,negce);
     memcpy(pLeft,pRight,sizeof(pRight));
   }
@@ -182,7 +202,6 @@ static int runFSM(const uint8_t*A,const uint8_t*B,uint8_t*D,int L){
   int s=p0Disc; for(int t=0;t<L;t++){ D[t]=(uint8_t)readDisc[s][A[t]*10+B[t]]; s=Tdisc[s][clsDisc[A[t]*10+B[t]]]; }
   return signDisc[s];
 }
-static int cmpCls(int a,int b){ return b>a?0:(b==a?1:2); }
 static int semanticTable[3][3]={{0,0,2},{0,1,2},{0,2,2}};
 int main(int argc,char**argv){
   int epochs=120,n=NSEQ,parityN=0,gradcheck=0; double lr=0.005; uint32_t seed=314159;
@@ -193,6 +212,7 @@ int main(int argc,char**argv){
     else if(!strcmp(argv[i],"--seed")&&i+1<argc) seed=(uint32_t)strtoul(argv[++i],NULL,10);
     else if(!strcmp(argv[i],"--parity")&&i+1<argc) parityN=atoi(argv[++i]);
     else if(!strcmp(argv[i],"--gradcheck")) gradcheck=1;
+    else if(!strcmp(argv[i],"--labeled")) labeled=1;
   }
   if(n>NSEQ) n=NSEQ;
   makeData(n,seed); initParams(seed);
@@ -203,21 +223,22 @@ int main(int argc,char**argv){
       makeData(ns,seed); initParams(seed);
       double base=trainEpoch(ns,0.0);
       double ga[NPAR]; memcpy(ga,WG,sizeof(ga));
-      double maxRel=0,maxAbs=0; int idxs[]={0,7,20,NE,NE+5,NE+NC,NE+NC+17,NE+NC+NR,NE+NC+NR+2,NE+NC+NR+NS+1};
+      double maxRel=0,maxAbs=0,maxScaled=0; int idxs[]={0,7,20,NE,NE+5,NE+NC,NE+NC+17,NE+NC+NR,NE+NC+NR+2,NE+NC+NR+NS+1};
       for(int q=0;q<10;q++){
         int i=idxs[q]; double eps=1e-6, save=W[i];
         W[i]=save+eps; double lp=forwardLoss(ns); W[i]=save-eps; double lm=forwardLoss(ns); W[i]=save;
         double num=(lp-lm)/(2*eps), d=fabs(num-ga[i])/(fabs(num)+fabs(ga[i])+1e-9);
         if(d>maxRel) maxRel=d; if(fabs(num-ga[i])>maxAbs) maxAbs=fabs(num-ga[i]);
+        double sc=fabs(num-ga[i])/(1.0+fabs(num)+fabs(ga[i])); if(sc>maxScaled) maxScaled=sc;
       }
-      printf("{\"arch\":\"io-only-ad-C\",\"gradcheck\":true,\"ns\":%d,\"base_loss\":%.6f,\"max_rel_err\":%.3e,\"max_abs_err\":%.3e,\"ratio742\":%.4f,\"pass\":%s}\n",ns,base,maxRel,maxAbs,ga[NE+NC]/(-0.001), (isfinite(base)&&maxRel<1e-3)?"true":"false");
+      printf("{\"arch\":\"io-only-ad-C\",\"gradcheck\":true,\"mode\":%s,\"ns\":%d,\"base_loss\":%.6f,\"max_rel_err\":%.3e,\"max_abs_err\":%.3e,\"max_scaled_err\":%.3e,\"tolerance\":\"max_abs<1e-6 && max_scaled<1e-3\",\"ratio742\":%.4f,\"pass\":%s}\n",labeled?"labeled":"io-only",ns,base,maxRel,maxAbs,maxScaled,ga[NE+NC]/(-0.001), (isfinite(base)&&maxAbs<1e-6&&maxScaled<1e-3)?"true":"false");
     }
     return 0;
   }
   if(parityN>0){
     double s0=nowSec(); for(int e=0;e<parityN;e++) trainEpoch(n,lr);
     double sec=nowSec()-s0;
-    printf("{\"arch\":\"io-only-ad-C\",\"parity\":true,\"slice_epochs\":%d,\"planned_epochs\":%d,\"sec_measured\":%.4f,\"projected_total_sec\":%.4f,\"params\":%d}\n",parityN,epochs,sec,sec*(double)epochs/parityN,NPAR);
+    printf("{\"arch\":\"io-only-ad-C\",\"parity\":true,\"mode\":%s,\"slice_epochs\":%d,\"planned_epochs\":%d,\"sec_measured\":%.4f,\"projected_total_sec\":%.4f,\"params\":%d}\n",labeled?"labeled":"io-only",parityN,epochs,sec,sec*(double)epochs/parityN,NPAR);
     return 0;
   }
   double lastLoss=0; for(int e=0;e<epochs;e++) lastLoss=trainEpoch(n,lr);
@@ -252,8 +273,8 @@ int main(int argc,char**argv){
   }
   rngS=saveRng;
   const char*status=(pure&&assoc==27&&ident==1&&readoutExact==300&&wOk==wTot&&sOk==wTot)?"PASS":"FAIL";
-  printf("{\"arch\":\"io-only-ad-C\",\"status\":\"%s\",\"seed\":%u,\"params\":%d,\"epochs\":%d,\"n_seq\":%d,\"lr\":%.4g,\"final_loss\":%.5f,\"sec\":%.3f,",status,seed,NPAR,epochs,n,lr,lastLoss,trainSec);
-  printf("\"human_labels_used\":false,\"source_supervision\":\"(A,B)->|A-B| digit+sign I/O only\",\"p0_cls\":%d,\"class_purity\":%d,\"confusion\":[%d,%d,%d,%d,%d,%d,%d,%d,%d],",p0Disc,pure,conf[0][0],conf[0][1],conf[0][2],conf[1][0],conf[1][1],conf[1][2],conf[2][0],conf[2][1],conf[2][2]);
+  printf("{\"arch\":\"io-only-ad-C\",\"status\":\"%s\",\"mode\":%s,\"seed\":%u,\"params\":%d,\"epochs\":%d,\"n_seq\":%d,\"lr\":%.4g,\"final_loss\":%.5f,\"sec\":%.3f,",status,labeled?"\"labeled\"":"\"io-only\"",seed,NPAR,epochs,n,lr,lastLoss,trainSec);
+  printf("\"human_labels_used\":%s,\"source_supervision\":%s,\"p0_cls\":%d,\"class_purity\":%d,\"confusion\":[%d,%d,%d,%d,%d,%d,%d,%d,%d],",labeled?"true":"false",labeled?"\"I/O + human {G,P,K} cls/transition/readout labels\"":"\"(A,B)->|A-B| digit+sign I/O only\"",p0Disc,pure,conf[0][0],conf[0][1],conf[0][2],conf[1][0],conf[1][1],conf[1][2],conf[2][0],conf[2][1],conf[2][2]);
   printf("\"T\":[%d,%d,%d,%d,%d,%d,%d,%d,%d],\"assoc\":%d,\"identity\":%d,\"isomorphic_to_C_TABLE\":%d,",Tdisc[0][0],Tdisc[0][1],Tdisc[0][2],Tdisc[1][0],Tdisc[1][1],Tdisc[1][2],Tdisc[2][0],Tdisc[2][1],Tdisc[2][2],assoc,ident,iso);
   printf("\"beta_inferred\":%s,\"readout_exact\":%d,\"sign_ok\":%d,\"exhaustive_w_inf_ok\":%d,\"exhaustive_w_inf_total\":%d}\n",betaStr,readoutExact,sOk,wOk,wTot);
   return 0;

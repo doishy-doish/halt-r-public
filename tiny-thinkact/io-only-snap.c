@@ -25,6 +25,7 @@ static double W[NPAR], G[NPAR], M[NPAR], V[NPAR];
 static double *PE=W, *PC=W+NE, *PR=W+NE+NC, *PS=W+NE+NC+NR, *PP0=W+NE+NC+NR+NS;
 static double *GE=G, *GC=G+NE, *GR=G+NE+NC;
 static int stepT=0;
+static int nBadAdj=0,nBadDq=0,nBadDe=0,nBadDl=0,nBadDh=0,nBadDpr=0;
 
 static uint32_t rngS=314159;
 static double urand(void){ rngS^=rngS<<13; rngS^=rngS>>17; rngS^=rngS<<5; return ((double)rngS)/4294967296.0; }
@@ -52,7 +53,7 @@ static void adam(double lr){
   double nrm=0; for(int i=0;i<NPAR;i++) nrm+=G[i]*G[i]; nrm=sqrt(nrm);
   if(!isfinite(nrm)){
     int first=-1; for(int i=0;i<NPAR;i++) if(!isfinite(G[i])){ first=i; break; }
-    printf("{\"NAN_GRAD\":true,\"step\":%d,\"first_idx\":%d}\n",stepT,first);
+    printf("{\"NAN_GRAD\":true,\"step\":%d,\"first_idx\":%d,\"badAdj\":%d,\"badDq\":%d,\"badDe\":%d,\"badDl\":%d,\"badDh\":%d,\"badDpr\":%d}\n",stepT,first,nBadAdj,nBadDq,nBadDe,nBadDl,nBadDh,nBadDpr);
     fflush(stdout); exit(2);
   }
   const double clip=5.0;
@@ -77,11 +78,14 @@ static void encFwd(const int a,const int b,Enc*s){
 }
 static void encBwd(const int a,const int b,const Enc*s,const double*de){
   double x[20]; memset(x,0,sizeof(x)); x[a]=1; x[10+b]=1;
+  for(int k=0;k<3;k++) if(!isfinite(de[k])) nBadDe++;
   double mean=0; for(int k=0;k<3;k++) mean+=s->e[k]*de[k];
   double dl[3]; for(int k=0;k<3;k++) dl[k]=s->e[k]*(de[k]-mean);
+  for(int k=0;k<3;k++) if(!isfinite(dl[k])) nBadDl++;
   linBwd(GE+20*HE+HE,GE+20*HE+HE+HE*3,PE+20*HE+HE,s->h,dl,HE,3);
   double dh[HE]; linVjp(PE+20*HE+HE,dl,dh,HE,3);
   for(int i=0;i<HE;i++) dh[i]*=(1-s->h[i]*s->h[i]);
+  for(int i=0;i<HE;i++) if(!isfinite(dh[i])) nBadDh++;
   linBwd(GE,GE+20*HE,PE,x,dh,20,HE);
 }
 typedef struct { double h[HC], lg[3], q[3]; } Comb;
@@ -167,10 +171,13 @@ static double trainEpoch(int n,double lr){
       const Comb*c=&comb[t]; double dot=c->q[0]*adj[t+1][0]+c->q[1]*adj[t+1][1]+c->q[2]*adj[t+1][2];
       double dq[3],dp[3],de[3];
       for(int j=0;j<3;j++) dq[j]=c->q[j]*(adj[t+1][j]-dot);
+      for(int j=0;j<3;j++) if(!isfinite(adj[t+1][j])) nBadAdj++;
+      for(int j=0;j<3;j++) if(!isfinite(dq[j])) nBadDq++;
       combBwd(p[t],enc[t].e,c,dq,dp,de);
       for(int j=0;j<3;j++) adj[t][j]=dp[j];
       encBwd(s->A[t],s->B[t],&enc[t],de);
       double dpr[3]; readBwd(s->A[t],s->B[t],p[t],&read[t],s->D[t],dpr);
+      for(int j=0;j<3;j++) if(!isfinite(dpr[j])) nBadDpr++;
       for(int j=0;j<3;j++) adj[t][j]+=dpr[j];
     }
     double dot0=p[0][0]*adj[0][0]+p[0][1]*adj[0][1]+p[0][2]*adj[0][2];

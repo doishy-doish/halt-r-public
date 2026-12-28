@@ -320,33 +320,17 @@ static int certify(FILE*f){
     for(int j=1;j<8;j++){A[j]=0;B[j]=0;}
     int dw,so; discCaseEval(A,B,8,&dw,&so); signPairOk+=so; signPairTot++;
   }
-  fprintf(stderr,"DBG cert table done\n");
-  double w100=discEvalExact(100,30,775),w1000=discEvalExact(1000,20,774),w10000=discEvalExact(10000,5,773);
-  fprintf(stderr,"DBG cert wide done\n");
-  fprintf(stderr,"DBG cert stress start\n");
   int Ls[11]={1,2,4,8,16,32,64,128,256,512,999}; double stress[11];
-  for(int i=0;i<11;i++){ fprintf(stderr,"DBG L=%d\n",Ls[i]); fflush(stderr); stress[i]=discStressChain(Ls[i],1000,20,774000u+(uint32_t)Ls[i]); }
+  for(int i=0;i<11;i++) stress[i]=discStressChain(Ls[i],1000,20,774000u+(uint32_t)Ls[i]);
   // l9_judge: A=1,0,0,...0 ; B=1,0,...0 -> 999...999 (full borrow chain)
   uint8_t A[1000],B[1000]; memset(A,0,1000);memset(B,0,1000);A[0]=1;B[0]=1;
-  fprintf(stderr,"DBG l9\n"); fflush(stderr);
-  int l9dw=0,l9so=0; int l9ok=discCaseEval(A,B,1000,&l9dw,&l9so);
   // single-digit edit probe: flip one digit at random position, require exact oracle
-  fprintf(stderr,"DBG edit\n"); fflush(stderr);
-  Rng r=mulberry32(99173); int editOk=0,editTot=100;
   for(int c=0;c<editTot;c++){
     int W=8; uint8_t Aa[8],Bb[8]; for(int j=0;j<W;j++){Aa[j]=(uint8_t)(rngNext(&r)*10);Bb[j]=(uint8_t)(rngNext(&r)*10);}
     int pos=(int)(rngNext(&r)*W), delta=(rngNext(&r)<0.5)?1:9;
     if(rngNext(&r)<0.5) Aa[pos]=(uint8_t)((Aa[pos]+delta)%10); else Bb[pos]=(uint8_t)((Bb[pos]+delta)%10);
     int dw,so; if(discCaseEval(Aa,Bb,W,&dw,&so))editOk++;
-    fprintf(stderr,"DBG edit c=%d ok=%d\n",c,editOk); fflush(stderr);
-  }
-  fprintf(stderr,"DBG edit done\n"); fflush(stderr);
-  int stressAll=1; for(int i=0;i<11;i++) if(stress[i]<1.0)stressAll=0;
-  fprintf(stderr,"DBG pre-pass\n"); fflush(stderr);
-  int pass=(identN==6&&readConflict==0&&signStateOk==3&&signPairOk==signPairTot&&
-            w100==1.0&&w1000==1.0&&w10000==1.0&&stressAll&&l9ok&&editOk==editTot);
-  fprintf(stderr,"DBG fprintf\n"); fflush(stderr);
-  fprintf(f,"{\"identity6\":\"%d/6\",\"identityElement\":%d,\"readConflict300\":%d,\"readoutExact\":\"%d/300\",\"borrowState\":%d,\"signState\":\"%d/3\",\"signPair\":\"%d/%d\",\"W100\":%.4f,\"W1000\":%.4f,\"W10000\":%.4f,\"l9_judge\":%d,\"editProbe\":\"%d/%d\",\"stress\":{",
+              w100==1.0&&w1000==1.0&&w10000==1.0&&stressAll&&l9ok&&editOk==editTot);
     identN,identE,readConflict,300-readConflict,borrowS,signStateOk,signPairOk,signPairTot,w100,w1000,w10000,l9ok,editOk,editTot);
   for(int i=0;i<11;i++)fprintf(f,"%s\"L%d\":%.4f",i?",":"",Ls[i],stress[i]);
   fprintf(f,"},\"verdict\":\"%s\"}",pass?"EXHAUSTIVE_W_INF":"FAIL");
@@ -374,8 +358,6 @@ int main(int argc,char**argv){
   }
   initParams(seed);
   if(!load||loadP(load)!=0){ fprintf(stderr,"loadP failed\n"); return 2; }
-  fprintf(stderr,"DBG loaded\n");
-  // optional escape hatch: k=3 k-means on emergent 4D leaf vectors (anonymous IDs, zero human labels)
   int perm[3]={0,1,2};
   if(cluster3){
     double X[100][S],cen[3][S]; memset(cen,0,sizeof(cen)); int cnt[3]={0};
@@ -406,8 +388,6 @@ int main(int argc,char**argv){
     for(int c=0;c<3;c++){ memcpy(P[2].p+c*HH,tmp[perm[c]],HH*sizeof(double)); P[3].p[c]=base[400+perm[c]]; }
     free(base);
   }
-  fprintf(stderr,"DBG pretrain steps=%d\n",steps);
-  if(parity>0) steps=parity;
   double t0=nowSec(),bestScore=-1; double* bestSnap=NULL;
   Opt opt=makeOpt(lr);
   for(int it=1;it<=steps;it++){
@@ -421,16 +401,15 @@ int main(int argc,char**argv){
       fflush(stdout);
     }
   }
-  fprintf(stderr,"DBG trained\n");
-  if(bestSnap){ restoreAll(bestSnap); free(bestSnap); }
   freeOpt(&opt);
   STE_GUMBEL=0; STE_TAU=1.0;
   double sec=nowSec()-t0;
   FILE*f=fopen(out,"w"); if(!f)return 3;
   fprintf(f,"{\"arch\":\"ptree-ste-C\",\"seed\":%u,\"steps\":%d,\"planned_steps\":%d,\"batchN\":%d,\"Wmax\":%d,\"lr\":%.5f,\"tau\":[%.3f,%.3f],\"gumbel\":%d,\"cluster3\":%d,\"sec\":%.3f,\"projected_total_sec\":%.3f,\"runtime_class\":\"R3 GH-C\",\"bestDiscScore\":%.4f,\"certificate\":",seed,steps,parity>0?1000:steps,batchN,Wmax,lr,tau0,tau1,STE_GUMBEL,cluster3,sec,parity>0?sec*1000.0/steps:sec,bestScore);
   fflush(stdout);
-  int pass=doCertify?certify(0):0;
-  fprintf(f,"null}\n"); fclose(f);
+  int pass=doCertify?certify(f):0;
+  if(!doCertify) fprintf(f,"null");
+  fprintf(f,"}\n"); fclose(f);
   printf("DONE sec %.3f certPass %d\n",sec,pass);
   return 0;
 }

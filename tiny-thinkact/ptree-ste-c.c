@@ -320,17 +320,22 @@ static int certify(FILE*f){
     for(int j=1;j<8;j++){A[j]=0;B[j]=0;}
     int dw,so; discCaseEval(A,B,8,&dw,&so); signPairOk+=so; signPairTot++;
   }
+  double w100=discEvalExact(100,30,775),w1000=discEvalExact(1000,20,774),w10000=discEvalExact(10000,5,773);
   int Ls[11]={1,2,4,8,16,32,64,128,256,512,999}; double stress[11];
   for(int i=0;i<11;i++) stress[i]=discStressChain(Ls[i],1000,20,774000u+(uint32_t)Ls[i]);
-  // l9_judge: A=1,0,0,...0 ; B=1,0,...0 -> 999...999 (full borrow chain)
   uint8_t A[1000],B[1000]; memset(A,0,1000);memset(B,0,1000);A[0]=1;B[0]=1;
-  // single-digit edit probe: flip one digit at random position, require exact oracle
+  int l9dw=0,l9so=0; int l9ok=discCaseEval(A,B,1000,&l9dw,&l9so);
+  Rng r=mulberry32(99173); int editOk=0,editTot=100;
   for(int c=0;c<editTot;c++){
     int W=8; uint8_t Aa[8],Bb[8]; for(int j=0;j<W;j++){Aa[j]=(uint8_t)(rngNext(&r)*10);Bb[j]=(uint8_t)(rngNext(&r)*10);}
     int pos=(int)(rngNext(&r)*W), delta=(rngNext(&r)<0.5)?1:9;
     if(rngNext(&r)<0.5) Aa[pos]=(uint8_t)((Aa[pos]+delta)%10); else Bb[pos]=(uint8_t)((Bb[pos]+delta)%10);
     int dw,so; if(discCaseEval(Aa,Bb,W,&dw,&so))editOk++;
-              w100==1.0&&w1000==1.0&&w10000==1.0&&stressAll&&l9ok&&editOk==editTot);
+  }
+  int stressAll=1; for(int i=0;i<11;i++) if(stress[i]<1.0)stressAll=0;
+  int pass=(identN==6&&readConflict==0&&signStateOk==3&&signPairOk==signPairTot&&
+            w100==1.0&&w1000==1.0&&w10000==1.0&&stressAll&&l9ok&&editOk==editTot);
+  fprintf(f,"{\"identity6\":\"%d/6\",\"identityElement\":%d,\"readConflict300\":%d,\"readoutExact\":\"%d/300\",\"borrowState\":%d,\"signState\":\"%d/3\",\"signPair\":\"%d/%d\",\"W100\":%.4f,\"W1000\":%.4f,\"W10000\":%.4f,\"l9_judge\":%d,\"editProbe\":\"%d/%d\",\"stress\":{",
     identN,identE,readConflict,300-readConflict,borrowS,signStateOk,signPairOk,signPairTot,w100,w1000,w10000,l9ok,editOk,editTot);
   for(int i=0;i<11;i++)fprintf(f,"%s\"L%d\":%.4f",i?",":"",Ls[i],stress[i]);
   fprintf(f,"},\"verdict\":\"%s\"}",pass?"EXHAUSTIVE_W_INF":"FAIL");

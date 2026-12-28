@@ -1,0 +1,17 @@
+iter 1 tau 1.0000 loss 3.5308 ioAcc 0.543 discW100 0.000 discW1000 0.000 sec 0.0
+iter 1000 tau 0.8578 loss 0.2934 ioAcc 0.921 discW100 0.000 discW1000 0.000 sec 1.7
+iter 2000 tau 0.7357 loss 0.2278 ioAcc 0.942 discW100 0.000 discW1000 0.000 sec 3.4
+iter 3000 tau 0.6310 loss 0.7943 ioAcc 0.503 discW100 0.000 discW1000 0.000 sec 5.0
+iter 4000 tau 0.5412 loss 0.2811 ioAcc 0.929 discW100 0.000 discW1000 0.000 sec 6.7
+iter 5000 tau 0.4642 loss 0.3377 ioAcc 0.903 discW100 0.000 discW1000 0.000 sec 8.4
+iter 6000 tau 0.3981 loss 0.2485 ioAcc 0.934 discW100 0.000 discW1000 0.000 sec 10.0
+iter 7000 tau 0.3415 loss 0.3093 ioAcc 0.906 discW100 0.000 discW1000 0.000 sec 11.7
+iter 8000 tau 0.2929 loss 0.2250 ioAcc 0.944 discW100 0.000 discW1000 0.000 sec 13.4
+iter 9000 tau 0.2512 loss 0.2368 ioAcc 0.957 discW100 0.000 discW1000 0.000 sec 15.0
+iter 10000 tau 0.2155 loss 0.2905 ioAcc 0.908 discW100 0.000 discW1000 0.000 sec 16.7
+iter 11000 tau 0.1848 loss 0.3771 ioAcc 0.884 discW100 0.000 discW1000 0.000 sec 18.4
+iter 12000 tau 0.1585 loss 0.2878 ioAcc 0.911 discW100 0.000 discW1000 0.000 sec 20.0
+iter 13000 tau 0.1359 loss 0.2306 ioAcc 0.937 discW100 0.000 discW1000 0.000 sec 21.7
+iter 14000 tau 0.1166 loss 0.3286 ioAcc 0.859 discW100 0.000 discW1000 0.000 sec 23.4
+iter 15000 tau 0.1000 loss 0.3250 ioAcc 0.903 discW100 0.000 discW1000 0.000 sec 25.0
+DONE sec 25.023 certPass 0

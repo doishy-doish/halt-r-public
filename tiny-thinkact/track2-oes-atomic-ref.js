@@ -83,7 +83,7 @@ for(let i=0;i<nAtomB;i++)for(let j=0;j<nAtomB;j++){
 for(let i=0;i<nAtomB;i++){ if(B[i].ops+1>4)continue; addBool(`(!${B[i].name})`,2,B[i].ops+1,i,0,3); }
 addPtr('call_brick()',0,0,0,3);
 for(let i=0;i<V.length;i++)for(let t=0;t<3;t++) addPtr(`${TM[t]}(${V[i].name})`,V[i].depth+1,V[i].ops+1,i,t);
-const tBuild=now()-t0, tSearchStart=now();
+const tBuild=now(), tSearchStart=now();
 const stride=pairPct>0?Math.floor(100/pairPct):1;
 const perfect=[];
 for(let ti=0;ti<P.length;ti++){
@@ -104,7 +104,7 @@ for(let ti=0;ti<P.length;ti++){
   }
 }
 perfect.sort((a,b)=>a.ops-b.ops||cmpStr(B[a.c].name,B[b.c].name)||cmpStr(P[a.t].name,P[b.t].name)||cmpStr(P[a.e].name,P[b.e].name));
-const tSearch=now()-tSearchStart, tTotal=now()-t0;
+const tSearch=now()-tSearchStart, tTotal=now();
 const CT=[[0,0,2],[0,1,2],[0,2,2]];
 const cmpCls=(a,b)=>b>a?0:(b===a?1:2);
 function arithDigits(A,B,la,lb,L){const D=new Uint8Array(L);let s=1;for(let r=0;r<L;r++){const av=r<la?A[r]:0,bv=r<lb?B[r]:0,borrow=s===0?1:0;let d=av-bv-borrow;if(d<0)d+=10;D[r]=d;s=CT[s][cmpCls(av,bv)];}return {D,neg:s};}

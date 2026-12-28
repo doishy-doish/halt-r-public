@@ -20,7 +20,7 @@ static double nowSec(void){ return (double)clock()/CLOCKS_PER_SEC; }
 #define NS 4
 #define NP0 3
 #define NPAR (NE+NC+NR+NS+NP0)
-#define MAXNODE 32768
+#define MAXNODE 65536
 #define MAXL 8
 #define NSEQ 3000
 
@@ -36,7 +36,7 @@ static int irand(int n){ return (int)(urand()*n); }
 
 static int node(double v,int op,int a,int b){ int i=NN++; if(i>=MAXNODE){ fprintf(stderr,"TAPE_OVERFLOW\n"); exit(3); } T[i].v=v; T[i].g=0; T[i].op=op; T[i].a=a; T[i].b=b; return i; }
 static int cst(double v){ return node(v,OP_CONST,-1,-1); }
-static int par(int idx){ return node(W[idx],OP_PARAM,idx,-1); }
+static int par(int idx){ return PNODE[idx]; }
 static int add(int a,int b){ return node(T[a].v+T[b].v,OP_ADD,a,b); }
 static int sub(int a,int b){ return node(T[a].v-T[b].v,OP_SUB,a,b); }
 static int mul(int a,int b){ return node(T[a].v*T[b].v,OP_MUL,a,b); }
@@ -99,6 +99,7 @@ static void makeData(int n,uint32_t seed){
 }
 static int forwardSeq(const Seq*s,double*lossOut){
   NN=0;
+  for(int i=0;i<NPAR;i++) PNODE[i]=node(W[i],OP_PARAM,i,-1);
   int p0[3]; softmaxNodes((int[]){par(NE+NC+NR+NS),par(NE+NC+NR+NS+1),par(NE+NC+NR+NS+2)},3,p0);
   int pLeft[3]; memcpy(pLeft,p0,sizeof(p0));
   int loss=-1;

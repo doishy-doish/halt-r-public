@@ -1,0 +1,67 @@
+name: HR1181 D7/F-08/F-09 same-host C-vs-JS parity pair (GH-C native + GH-JS reference)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "hr1181-f09-parity"
+        required: false
+permissions:
+  contents: write
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PARITY_RUNTIME: "R2 GH-JS"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; clang --version | head -1; node --version
+      - name: Compile C kernels (pinned flags) + same-host parity slices
+        run: |
+          clang -O3 -march=x86-64-v3 -ffp-contract=off -std=c11 -Wall -o io_only_ad tiny-thinkact/io-only-ad.c -lm > hr1181-io-compile.log 2>&1 || { echo COMPILE-FAIL; cat hr1181-io-compile.log; exit 1; }
+          echo CLANG-OK >> hr1181-io-compile.log
+          clang -O3 -march=x86-64-v3 -ffp-contract=off -std=c11 -Wall -o track2_routing tiny-thinkact/track2-routing-ad.c -lm > hr1181-t2-compile.log 2>&1 || { echo COMPILE-FAIL; cat hr1181-t2-compile.log; exit 1; }
+          echo CLANG-OK >> hr1181-t2-compile.log
+          ./io_only_ad --parity 3 --epochs 120 --n 3000 > tiny-thinkact/hr1181-io-parity-C.json
+          node tiny-thinkact/io-only-ad-ref.js --parity 3 --epochs 120 --n 3000 > tiny-thinkact/hr1181-io-parity-JS.json
+          ./track2_routing --parity 3 --epochs 3000 > tiny-thinkact/hr1181-t2-parity-C.json
+          node tiny-thinkact/track2-routing-ad-ref.js --parity 3 --epochs 3000 > tiny-thinkact/hr1181-t2-parity-JS.json
+          ./io_only_ad --gradcheck --detail > tiny-thinkact/hr1181-io-gradcheck-C.jsonl
+          node tiny-thinkact/io-only-ad-ref.js --gradcheck > tiny-thinkact/hr1181-io-gradcheck-JS.jsonl
+          ./track2_routing --gradcheck --detail > tiny-thinkact/hr1181-t2-gradcheck-C.jsonl
+          node tiny-thinkact/track2-routing-ad-ref.js --gradcheck > tiny-thinkact/hr1181-t2-gradcheck-JS.jsonl
+          PARITY_RUNTIME="R3 GH-C" node -e '
+            const fs=require("fs");
+            const rd=p=>JSON.parse(fs.readFileSync(p,"utf8"));
+            const pairs=[["io-only-ad","./tiny-thinkact/hr1181-io-parity-C.json","./tiny-thinkact/hr1181-io-parity-JS.json"],["track2-routing-ad","./tiny-thinkact/hr1181-t2-parity-C.json","./tiny-thinkact/hr1181-t2-parity-JS.json"]];
+            const out=pairs.map(([name,cp,jp])=>{const c=rd(cp),j=rd(jp),pass=c.projected_total_sec<j.projected_total_sec;return {name,runtime_C:"R3 GH-C",runtime_JS:"R2 GH-JS",planned_epochs:c.planned_epochs,slice_epochs:c.slice_epochs,C_projected_sec:c.projected_total_sec,JS_projected_sec:j.projected_total_sec,speedup:+(j.projected_total_sec/c.projected_total_sec).toFixed(3),F09_C_STRICTLY_FASTER:pass};});
+            const verdict=out.every(x=>x.F09_C_STRICTLY_FASTER)?"GREEN":"INCONCLUSIVE_OR_REJECT";
+            fs.writeFileSync("./tiny-thinkact/hr1181-f09-verdict.json",JSON.stringify({verdict,pairs},null,2));
+            console.log(JSON.stringify({verdict,pairs}));
+          ' | tee tiny-thinkact/hr1181-f09-summary.json
+      - name: Publish compile logs + parity artifacts
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add hr1181-io-compile.log hr1181-t2-compile.log tiny-thinkact/hr1181-*
+          git commit -m "HR1181 D7/F-08/F-09 same-host parity pair receipts" || true
+          git push
+      - name: Scramble artifacts
+        env:
+          SCRAMBLE_KEY: ${{ secrets.SCRAMBLE }}
+        run: |
+          test -n "$SCRAMBLE_KEY" || { echo "FAIL SCRAMBLE key missing"; exit 1; }
+          cp tiny-thinkact/scramble.mjs .
+          node scramble.mjs encrypt hr1181-io-compile.log hr1181-t2-compile.log tiny-thinkact/hr1181-*.json tiny-thinkact/hr1181-*.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr1181-parity-${{ inputs.tag }}
+          path: |
+            hr1181-io-compile.log
+            hr1181-t2-compile.log
+            tiny-thinkact/hr1181-*
+          if-no-files-found: warn

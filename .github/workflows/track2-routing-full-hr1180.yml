@@ -1,0 +1,48 @@
+name: HR1180 Track 2 routing controller 3-seed full + exhaustive closure (GH-C native)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "hr1180-full"
+        required: false
+permissions:
+  contents: write
+jobs:
+  routing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: nproc; clang --version | head -1
+      - name: Compile + 3-seed training + exhaustive held-out closure
+        run: |
+          clang -O3 -march=x86-64-v3 -ffp-contract=off -std=c11 -Wall -o track2_routing tiny-thinkact/track2-routing-ad.c -lm > track2-full.log 2>&1 || { echo COMPILE-FAIL; cat track2-full.log; exit 1; }
+          echo CLANG-OK >> track2-full.log
+          for s in 314159 271828 161803; do
+            ./track2_routing --epochs 300 --seed $s 2>&1
+          done | tee tiny-thinkact/track2-seeds-hr1180.jsonl
+      - name: Publish receipts
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add tiny-thinkact/track2-seeds-hr1180.jsonl
+          git commit -m "HR1180 3-seed routing + exhaustive closure receipts" || true
+          git push
+      - name: Scramble artifacts
+        env:
+          SCRAMBLE_KEY: ${{ secrets.SCRAMBLE }}
+        run: |
+          test -n "$SCRAMBLE_KEY" || { echo "FAIL SCRAMBLE key missing"; exit 1; }
+          cp tiny-thinkact/scramble.mjs .
+          node scramble.mjs encrypt tiny-thinkact/track2-seeds-hr1180.jsonl track2-full.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: track2-routing-${{ inputs.tag }}
+          path: |
+            tiny-thinkact/track2-seeds-hr1180.jsonl
+            track2-full.log
+          if-no-files-found: warn

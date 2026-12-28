@@ -6,3 +6,16 @@ DBG trained
 DBG cert table done
 DBG cert wide done
 DBG cert stress start
+DBG L=1
+DBG L=2
+DBG L=4
+DBG L=8
+DBG L=16
+DBG L=32
+DBG L=64
+DBG L=128
+DBG L=256
+DBG L=512
+DBG L=999
+DBG l9
+DBG edit

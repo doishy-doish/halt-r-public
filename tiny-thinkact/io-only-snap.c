@@ -23,8 +23,8 @@ static double nowSec(void){ return (double)clock()/CLOCKS_PER_SEC; }
 
 static double W[NPAR], G[NPAR], M[NPAR], V[NPAR];
 static double *PE=W, *PC=W+NE, *PR=W+NE+NC, *PS=W+NE+NC+NR, *PP0=W+NE+NC+NR+NS;
+static double *GE=G, *GC=G+NE, *GR=G+NE+NC;
 static int stepT=0;
-static int badSignD=0,badSignP=0;
 
 static uint32_t rngS=314159;
 static double urand(void){ rngS^=rngS<<13; rngS^=rngS>>17; rngS^=rngS<<5; return ((double)rngS)/4294967296.0; }
@@ -52,8 +52,7 @@ static void adam(double lr){
   double nrm=0; for(int i=0;i<NPAR;i++) nrm+=G[i]*G[i]; nrm=sqrt(nrm);
   if(!isfinite(nrm)){
     int first=-1; for(int i=0;i<NPAR;i++) if(!isfinite(G[i])){ first=i; break; }
-    int off=NE+NC+NR;
-    printf("{\"NAN_GRAD\":true,\"step\":%d,\"first_idx\":%d,\"badSignD\":%d,\"badSignP\":%d,\"signG\":[%.4g,%.4g,%.4g,%.4g],\"p0G\":[%.4g,%.4g,%.4g],\"signW\":[%.4g,%.4g,%.4g,%.4g]}\n",stepT,first,badSignD,badSignP,G[off],G[off+1],G[off+2],G[off+3],G[off+4],G[off+5],G[off+6],PS[0],PS[1],PS[2],PS[3]);
+    printf("{\"NAN_GRAD\":true,\"step\":%d,\"first_idx\":%d}\n",stepT,first);
     fflush(stdout); exit(2);
   }
   const double clip=5.0;
@@ -80,10 +79,10 @@ static void encBwd(const int a,const int b,const Enc*s,const double*de){
   double x[20]; memset(x,0,sizeof(x)); x[a]=1; x[10+b]=1;
   double mean=0; for(int k=0;k<3;k++) mean+=s->e[k]*de[k];
   double dl[3]; for(int k=0;k<3;k++) dl[k]=s->e[k]*(de[k]-mean);
-  linBwd(PE+20*HE+HE,PE+20*HE+HE+HE*3,PE+20*HE+HE,s->h,dl,HE,3);
+  linBwd(GE+20*HE+HE,GE+20*HE+HE+HE*3,PE+20*HE+HE,s->h,dl,HE,3);
   double dh[HE]; linVjp(PE+20*HE+HE,dl,dh,HE,3);
   for(int i=0;i<HE;i++) dh[i]*=(1-s->h[i]*s->h[i]);
-  linBwd(PE,PE+20*HE,PE,x,dh,20,HE);
+  linBwd(GE,GE+20*HE,PE,x,dh,20,HE);
 }
 typedef struct { double h[HC], lg[3], q[3]; } Comb;
 static void combFwd(const double*p,const double*e,Comb*s){
@@ -93,10 +92,10 @@ static void combFwd(const double*p,const double*e,Comb*s){
 }
 static void combBwd(const double*p,const double*e,const Comb*s,const double*dq,double*dp,double*de){
   double x[6]; memcpy(x,p,3*sizeof(double)); memcpy(x+3,e,3*sizeof(double));
-  linBwd(PC+6*HC+HC,PC+6*HC+HC+HC*3,PC+6*HC,s->h,dq,HC,3);
+  linBwd(GC+6*HC+HC,GC+6*HC+HC+HC*3,PC+6*HC,s->h,dq,HC,3);
   double dh[HC]; linVjp(PC+6*HC+HC,dq,dh,HC,3);
   for(int i=0;i<HC;i++) dh[i]*=(1-s->h[i]*s->h[i]);
-  double dx[6]; linBwd(PC,PC+6*HC,PC,x,dh,6,HC);
+  double dx[6]; linBwd(GC,GC+6*HC,PC,x,dh,6,HC);
   memcpy(dp,dx,3*sizeof(double)); memcpy(de,dx+3,3*sizeof(double));
 }
 typedef struct { double h[HR], lg[10], d[10]; } Read;
@@ -108,16 +107,14 @@ static void readFwd(const int a,const int b,const double*p,Read*s){
 static void readBwd(const int a,const int b,const double*p,const Read*s,const int target,double*dpOut){
   double x[23]; memset(x,0,sizeof(x)); x[a]=1; x[10+b]=1; memcpy(x+20,p,3*sizeof(double));
   double dl[10]; for(int k=0;k<10;k++) dl[k]=s->d[k]-(k==target?1.0:0.0);
-  linBwd(PR+23*HR+HR,PR+23*HR+HR+HR*10,PR+23*HR,s->h,dl,HR,10);
+  linBwd(GR+23*HR+HR,GR+23*HR+HR+HR*10,PR+23*HR,s->h,dl,HR,10);
   double dh[HR]; linVjp(PR+23*HR+HR,dl,dh,HR,10);
   for(int i=0;i<HR;i++) dh[i]*=(1-s->h[i]*s->h[i]);
-  double dx[23]; linBwd(PR,PR+23*HR,PR,x,dh,23,HR);
+  double dx[23]; linBwd(GR,GR+23*HR,PR,x,dh,23,HR);
   memcpy(dpOut,dx+20,3*sizeof(double));
 }
 static double signFwd(const double*p){ double s=PS[3]; for(int i=0;i<3;i++) s+=PS[i]*p[i]; return 1.0/(1.0+exp(-s)); }
 static void signBwd(const double*p,double d){
-  if(!isfinite(d)) badSignD=1;
-  for(int i=0;i<3;i++) if(!isfinite(p[i])) badSignP=1;
   int off=NE+NC+NR; for(int i=0;i<3;i++) G[off+i]+=d*p[i]; G[off+3]+=d;
 }
 
@@ -161,17 +158,9 @@ static double trainEpoch(int n,double lr){
     Seq*s=&DATA[k];
     for(int t=0;t<s->L;t++){
       encFwd(s->A[t],s->B[t],&enc[t]); combFwd(p[t],enc[t].e,&comb[t]);
-      if(!isfinite(comb[t].q[0])||!isfinite(enc[t].e[0])||!isfinite(p[t][0])){
-        printf("{\"NAN_STEP\":true,\"k\":%d,\"t\":%d,\"L\":%d,\"p\":[%.6g,%.6g,%.6g],\"e\":[%.6g,%.6g,%.6g],\"q\":[%.6g,%.6g,%.6g]}\n",k,t,s->L,p[t][0],p[t][1],p[t][2],enc[t].e[0],enc[t].e[1],enc[t].e[2],comb[t].q[0],comb[t].q[1],comb[t].q[2]);
-        fflush(stdout); exit(4);
-      }
       memcpy(p[t+1],comb[t].q,3*sizeof(double)); readFwd(s->A[t],s->B[t],p[t],&read[t]);
     }
     double ps=signFwd(p[s->L]); double ds=ps-(double)s->sign;
-    if(!isfinite(ds)||!isfinite(p[s->L][0])){
-      printf("{\"NAN_FWD\":true,\"k\":%d,\"L\":%d,\"ps\":%.6g,\"ds\":%.6g,\"pL\":[%.6g,%.6g,%.6g]}\n",k,s->L,ps,ds,p[s->L][0],p[s->L][1],p[s->L][2]);
-      fflush(stdout); exit(3);
-    }
     signBwd(p[s->L],ds);
     for(int j=0;j<3;j++) adj[s->L][j]=ds*PS[j];
     for(int t=s->L-1;t>=0;t--){
@@ -244,8 +233,7 @@ int main(int argc,char**argv){
   double t0=nowSec();
   if(debug){
     double f0=forwardLoss(8), mx=0; for(int i=0;i<NPAR;i++) if(fabs(W[i])>mx) mx=fabs(W[i]);
-    double f1=trainEpoch(8,0.0);
-    printf("{\"debug\":true,\"seed\":%u,\"init_loss\":%.6f,\"after_grad_loss\":%.6f,\"max_abs_W\":%.6f,\"seq0_L\":%d,\"seq0_A0\":%d,\"seq0_B0\":%d,\"seq0_D0\":%d}\n",seed,f0,f1,mx,DATA[0].L,DATA[0].A[0],DATA[0].B[0],DATA[0].D[0]);
+    printf("{\"debug\":true,\"seed\":%u,\"init_loss\":%.6f,\"max_abs_W\":%.6f,\"seq0_L\":%d}\n",seed,f0,mx,DATA[0].L);
     return 0;
   }
   if(gradcheck){

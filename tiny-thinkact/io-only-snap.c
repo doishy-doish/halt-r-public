@@ -177,7 +177,7 @@ static double trainEpoch(int n,double lr){
     int off=NE+NC+NR+NS;
     for(int j=0;j<3;j++) G[off+j]+=p[0][j]*(adj[0][j]-dot0);
   }
-  adam(lr);
+  if(lr>0.0) adam(lr);
   return forwardLoss(n);
 }
 
@@ -240,7 +240,7 @@ int main(int argc,char**argv){
     int ns=8; makeData(ns,seed); initParams(seed);
     double base=trainEpoch(ns,0.0);
     double ga[NPAR]; memcpy(ga,G,sizeof(ga));
-    double maxRel=0,maxAbs=0; int idxs[]={0,7,20,NE,NE+5,NE+NC,NE+NC+17,NE+NC+NR,NE+NC+NR+2,NE+NC+NR+NS+1};
+    double maxRel=0,maxAbs=0; char det[600]; strcpy(det,""); int idxs[]={0,7,20,NE,NE+5,NE+NC,NE+NC+17,NE+NC+NR,NE+NC+NR+2,NE+NC+NR+NS+1};
     for(int q=0;q<10;q++){
       int i=idxs[q]; double eps=1e-6;
       double save=W[i]; W[i]=save+eps; double lp=forwardLoss(ns);
@@ -248,8 +248,9 @@ int main(int argc,char**argv){
       double num=(lp-lm)/(2*eps); double d=fabs(num-ga[i])/(fabs(num)+fabs(ga[i])+1e-9);
       if(!isfinite(num)||!isfinite(ga[i])){ maxRel=INFINITY; break; }
       if(d>maxRel) maxRel=d; if(fabs(num-ga[i])>maxAbs) maxAbs=fabs(num-ga[i]);
+      sprintf(det+strlen(det),"%s{\"i\":%d,\"an\":%.4g,\"num\":%.4g}",q?",":"",i,ga[i],num);
     }
-    printf("{\"arch\":\"io-only-snap-C\",\"gradcheck\":true,\"base_loss\":%.6f,\"max_rel_err\":%.3e,\"max_abs_err\":%.3e,\"pass\":%s}\n",base,maxRel,maxAbs,(isfinite(base)&&maxRel<1e-3)?"true":"false");
+    printf("{\"arch\":\"io-only-snap-C\",\"gradcheck\":true,\"base_loss\":%.6f,\"max_rel_err\":%.3e,\"max_abs_err\":%.3e,\"pass\":%s,\"per_idx\":[%s]}\n",base,maxRel,maxAbs,(isfinite(base)&&maxRel<1e-3)?"true":"false",det);
     return 0;
   }
   if(parityN>0){

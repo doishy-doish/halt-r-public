@@ -1,47 +1,10 @@
-name: HR1183 Shot 1 STE diagnostic (C-only, NOT DONE)
+name: HR1183 STE diagnostic DISABLED (HR1184 browser resource budget)
 on:
-  workflow_dispatch:
-    inputs:
-      tag:
-        default: "hr1183-ste-smoke"
-        required: false
+  workflow_call:
 permissions:
-  contents: write
+  contents: read
 jobs:
-  ste-smoke:
+  disabled:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: cpu-stack-tests
-      - name: CPU identity
-        run: |
-          set -euo pipefail
-          nproc; clang --version | head -1
-      - name: Compile C STE kernel (pinned flags)
-        run: |
-          set -euo pipefail
-          clang -O3 -march=x86-64-v3 -ffp-contract=off -std=c11 -Wall -o ptree_ste tiny-thinkact/ptree-ste-c.c -lm > tiny-thinkact/hr1183-ste-compile.log 2>&1
-          echo CLANG-OK >> tiny-thinkact/hr1183-ste-compile.log
-      - name: Warm-start I/O-only STE diagnostic (200 steps, 1 seed, certify)
-        run: |
-          set -euo pipefail
-          ./ptree_ste --loadP tiny-thinkact/ptreeC5full-ckpt.json --steSteps 15000 --batchN 16 --Wmax 64 --lr 0.001 --tau0 1.0 --tau1 0.15 --gumbel 0 --chainFrac 0.25 --saveP tiny-thinkact/hr1183-ste-I-s1.json --out tiny-thinkact/hr1183-ste-I-s1.json > tiny-thinkact/hr1183-ste-I-s1.log 2>&1
-          ./ptree_ste --loadP tiny-thinkact/hr1183-ste-I-s1.json --steSteps 3000 --batchN 16 --Wmax 64 --lr 0.0003 --tau0 0.15 --tau1 0.03 --gumbel 0 --chainFrac 0.25 --certify --out tiny-thinkact/hr1183-ste-I-s2.json > tiny-thinkact/hr1183-ste-I-s2.log 2>&1
-          echo "ARM I"; tail -2 tiny-thinkact/hr1183-ste-I-s2.log
-          ./ptree_ste --loadP tiny-thinkact/ptreeC5full-ckpt.json --steSteps 15000 --batchN 16 --Wmax 64 --lr 0.001 --tau0 1.0 --tau1 0.15 --gumbel 0 --chainFrac 0.25 --saveP tiny-thinkact/hr1183-ste-J-s1.json --out tiny-thinkact/hr1183-ste-J-s1.json > tiny-thinkact/hr1183-ste-J-s1.log 2>&1
-          ./ptree_ste --loadP tiny-thinkact/hr1183-ste-J-s1.json --steSteps 6000 --batchN 16 --Wmax 64 --lr 0.0005 --tau0 0.15 --tau1 0.05 --gumbel 0 --chainFrac 0.25 --certify --out tiny-thinkact/hr1183-ste-J-s2.json > tiny-thinkact/hr1183-ste-J-s2.log 2>&1
-          echo "ARM J"; tail -2 tiny-thinkact/hr1183-ste-J-s2.log
-          ./ptree_ste --loadP tiny-thinkact/ptreeC5full-ckpt.json --steSteps 20000 --batchN 16 --Wmax 64 --lr 0.001 --tau0 1.0 --tau1 0.12 --gumbel 0 --chainFrac 0.25 --saveP tiny-thinkact/hr1183-ste-K-s1.json --out tiny-thinkact/hr1183-ste-K-s1.json > tiny-thinkact/hr1183-ste-K-s1.log 2>&1
-          ./ptree_ste --loadP tiny-thinkact/hr1183-ste-K-s1.json --steSteps 4000 --batchN 16 --Wmax 64 --lr 0.0003 --tau0 0.12 --tau1 0.03 --gumbel 0 --chainFrac 0.25 --certify --out tiny-thinkact/hr1183-ste-K-s2.json > tiny-thinkact/hr1183-ste-K-s2.log 2>&1
-          echo "ARM K"; tail -2 tiny-thinkact/hr1183-ste-K-s2.log
-          tail -3 tiny-thinkact/hr1183-ste-smoke-c.log
-      - name: Commit artifacts
-        if: always()
-        run: |
-          set -euo pipefail
-          git config user.name "halt-r-bot"; git config user.email "halt-r-bot@users.noreply.github.com"
-          git add tiny-thinkact/hr1183-ste-compile.log tiny-thinkact/hr1183-ste-I*.json tiny-thinkact/hr1183-ste-J*.json tiny-thinkact/hr1183-ste-K*.json tiny-thinkact/hr1183-ste-I*.log tiny-thinkact/hr1183-ste-J*.log tiny-thinkact/hr1183-ste-K*.log
-          git add -A tiny-thinkact/ || true; git commit -m "HR1183 Shot 1 STE diagnostic" || true
-          git push origin cpu-stack-tests
+      - run: echo DISABLED

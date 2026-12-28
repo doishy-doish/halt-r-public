@@ -320,7 +320,10 @@ static int certify(FILE*f){
     for(int j=1;j<8;j++){A[j]=0;B[j]=0;}
     int dw,so; discCaseEval(A,B,8,&dw,&so); signPairOk+=so; signPairTot++;
   }
+  fprintf(stderr,"DBG cert table done\n");
   double w100=discEvalExact(100,30,775),w1000=discEvalExact(1000,20,774),w10000=discEvalExact(10000,5,773);
+  fprintf(stderr,"DBG cert wide done\n");
+  fprintf(stderr,"DBG cert stress start\n");
   int Ls[11]={1,2,4,8,16,32,64,128,256,512,999}; double stress[11];
   for(int i=0;i<11;i++)stress[i]=discStressChain(Ls[i],1000,20,774000u+(uint32_t)Ls[i]);
   // l9_judge: A=1,0,0,...0 ; B=1,0,...0 -> 999...999 (full borrow chain)
@@ -365,6 +368,7 @@ int main(int argc,char**argv){
   }
   initParams(seed);
   if(!load||loadP(load)!=0){ fprintf(stderr,"loadP failed\n"); return 2; }
+  fprintf(stderr,"DBG loaded\n");
   // optional escape hatch: k=3 k-means on emergent 4D leaf vectors (anonymous IDs, zero human labels)
   int perm[3]={0,1,2};
   if(cluster3){
@@ -396,6 +400,7 @@ int main(int argc,char**argv){
     for(int c=0;c<3;c++){ memcpy(P[2].p+c*HH,tmp[perm[c]],HH*sizeof(double)); P[3].p[c]=base[400+perm[c]]; }
     free(base);
   }
+  fprintf(stderr,"DBG pretrain steps=%d\n",steps);
   if(parity>0) steps=parity;
   double t0=nowSec(),bestScore=-1; double* bestSnap=NULL;
   Opt opt=makeOpt(lr);
@@ -410,6 +415,7 @@ int main(int argc,char**argv){
       fflush(stdout);
     }
   }
+  fprintf(stderr,"DBG trained\n");
   if(bestSnap){ restoreAll(bestSnap); free(bestSnap); }
   freeOpt(&opt);
   STE_GUMBEL=0; STE_TAU=1.0;

@@ -27,17 +27,17 @@ jobs:
       - name: Warm-start I/O-only STE diagnostic (200 steps, 1 seed, certify)
         run: |
           set -euo pipefail
-          ./ptree_ste --loadP tiny-thinkact/ptreeC5full-ckpt.json --steSteps 2000 --batchN 16 --Wmax 64 --lr 0.002 --tau0 1.0 --tau1 0.05 --gumbel 0 --certify --out tiny-thinkact/hr1183-ste-A.json > tiny-thinkact/hr1183-ste-A.log 2>&1
-          ./ptree_ste --loadP tiny-thinkact/ptreeC5full-ckpt.json --steSteps 6000 --batchN 16 --Wmax 64 --lr 0.002 --tau0 1.0 --tau1 0.05 --gumbel 0 --certify --out tiny-thinkact/hr1183-ste-B.json > tiny-thinkact/hr1183-ste-B.log 2>&1
-          ./ptree_ste --loadP tiny-thinkact/ptreeC5full-ckpt.json --steSteps 6000 --batchN 16 --Wmax 64 --lr 0.002 --tau0 1.0 --tau1 0.05 --gumbel 0 --cluster3 --certify --out tiny-thinkact/hr1183-ste-C.json > tiny-thinkact/hr1183-ste-C.log 2>&1
-          ./ptree_ste --loadP tiny-thinkact/ptreeC5full-ckpt.json --steSteps 6000 --batchN 16 --Wmax 64 --lr 0.001 --tau0 1.0 --tau1 0.02 --gumbel 1 --certify --out tiny-thinkact/hr1183-ste-D.json > tiny-thinkact/hr1183-ste-D.log 2>&1
-          for a in A B C D; do echo "ARM $a"; tail -2 tiny-thinkact/hr1183-ste-$a.log; done
+          ./ptree_ste --loadP tiny-thinkact/ptreeC5full-ckpt.json --steSteps 15000 --batchN 16 --Wmax 64 --lr 0.001 --tau0 1.0 --tau1 0.15 --gumbel 0 --chainFrac 0.25  --certify --out tiny-thinkact/hr1183-ste-E.json > tiny-thinkact/hr1183-ste-E.log 2>&1
+          ./ptree_ste --loadP tiny-thinkact/ptreeC5full-ckpt.json --steSteps 15000 --batchN 16 --Wmax 64 --lr 0.001 --tau0 1.0 --tau1 0.10 --gumbel 0 --chainFrac 0.25  --certify --out tiny-thinkact/hr1183-ste-F.json > tiny-thinkact/hr1183-ste-F.log 2>&1
+          ./ptree_ste --loadP tiny-thinkact/ptreeC5full-ckpt.json --steSteps 15000 --batchN 16 --Wmax 64 --lr 0.0005 --tau0 1.0 --tau1 0.20 --gumbel 0 --chainFrac 0.25 --cluster3 --certify --out tiny-thinkact/hr1183-ste-G.json > tiny-thinkact/hr1183-ste-G.log 2>&1
+          ./ptree_ste --loadP tiny-thinkact/ptreeC5full-ckpt.json --steSteps 30000 --batchN 16 --Wmax 64 --lr 0.0007 --tau0 1.0 --tau1 0.15 --gumbel 0 --chainFrac 0.25  --certify --out tiny-thinkact/hr1183-ste-H.json > tiny-thinkact/hr1183-ste-H.log 2>&1
+          for a in E F G H; do echo "ARM $a"; tail -2 tiny-thinkact/hr1183-ste-$a.log; done
           tail -3 tiny-thinkact/hr1183-ste-smoke-c.log
       - name: Commit artifacts
         if: always()
         run: |
           set -euo pipefail
           git config user.name "halt-r-bot"; git config user.email "halt-r-bot@users.noreply.github.com"
-          git add tiny-thinkact/hr1183-ste-compile.log tiny-thinkact/hr1183-ste-{A,B,C,D}.json tiny-thinkact/hr1183-ste-{A,B,C,D}.log
+          git add tiny-thinkact/hr1183-ste-compile.log tiny-thinkact/hr1183-ste-{E,F,G,H}.json tiny-thinkact/hr1183-ste-{A,B,C,D}.log
           git add -A tiny-thinkact/ || true; git commit -m "HR1183 Shot 1 STE diagnostic" || true
           git push origin cpu-stack-tests

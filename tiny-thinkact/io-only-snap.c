@@ -24,6 +24,7 @@ static double nowSec(void){ return (double)clock()/CLOCKS_PER_SEC; }
 static double W[NPAR], G[NPAR], M[NPAR], V[NPAR];
 static double *PE=W, *PC=W+NE, *PR=W+NE+NC, *PS=W+NE+NC+NR, *PP0=W+NE+NC+NR+NS;
 static int stepT=0;
+static int badSignD=0,badSignP=0;
 
 static uint32_t rngS=314159;
 static double urand(void){ rngS^=rngS<<13; rngS^=rngS>>17; rngS^=rngS<<5; return ((double)rngS)/4294967296.0; }
@@ -51,7 +52,8 @@ static void adam(double lr){
   double nrm=0; for(int i=0;i<NPAR;i++) nrm+=G[i]*G[i]; nrm=sqrt(nrm);
   if(!isfinite(nrm)){
     int first=-1; for(int i=0;i<NPAR;i++) if(!isfinite(G[i])){ first=i; break; }
-    printf("{\"NAN_GRAD\":true,\"step\":%d,\"first_idx\":%d,\"NE\":%d,\"NC\":%d,\"NR\":%d,\"NS\":%d}\n",stepT,first,NE,NC,NR,NS);
+    int off=NE+NC+NR;
+    printf("{\"NAN_GRAD\":true,\"step\":%d,\"first_idx\":%d,\"badSignD\":%d,\"badSignP\":%d,\"signG\":[%.4g,%.4g,%.4g,%.4g],\"p0G\":[%.4g,%.4g,%.4g],\"signW\":[%.4g,%.4g,%.4g,%.4g]}\n",stepT,first,badSignD,badSignP,G[off],G[off+1],G[off+2],G[off+3],G[off+4],G[off+5],G[off+6],PS[0],PS[1],PS[2],PS[3]);
     fflush(stdout); exit(2);
   }
   const double clip=5.0;
@@ -114,6 +116,8 @@ static void readBwd(const int a,const int b,const double*p,const Read*s,const in
 }
 static double signFwd(const double*p){ double s=PS[3]; for(int i=0;i<3;i++) s+=PS[i]*p[i]; return 1.0/(1.0+exp(-s)); }
 static void signBwd(const double*p,double d){
+  if(!isfinite(d)) badSignD=1;
+  for(int i=0;i<3;i++) if(!isfinite(p[i])) badSignP=1;
   int off=NE+NC+NR; for(int i=0;i<3;i++) G[off+i]+=d*p[i]; G[off+3]+=d;
 }
 

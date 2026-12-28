@@ -1,1 +1,1 @@
-{"NAN_GRAD":true,"step":1,"first_idx":0}
+{"arch":"io-only-snap-C","gradcheck":true,"base_loss":15.624331,"max_rel_err":inf,"max_abs_err":0.000e+00,"pass":false,"per_idx":[]}

@@ -1,1 +1,1 @@
-{"arch":"io-only-snap-C","gradcheck":true,"base_loss":15.624331,"max_rel_err":inf,"max_abs_err":0.000e+00,"pass":false,"per_idx":[]}
+{"arch":"io-only-snap-C","gradcheck":true,"base_loss":15.624331,"max_rel_err":inf,"max_abs_err":0.000e+00,"pass":false,"badAdj":132,"badDq":132,"badDe":0,"badDl":156,"badDh":1248,"badDpr":0,"per_idx":[]}

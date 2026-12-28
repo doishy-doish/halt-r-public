@@ -1,0 +1,3 @@
+{"arch":"track2-routing-ad-JS-ref","gradcheck":true,"ns":1,"base_loss":12.082400616466584,"max_abs_err":1.271383741341392e-9,"max_scaled_err":1.2671612695324091e-9,"pass":true}
+{"arch":"track2-routing-ad-JS-ref","gradcheck":true,"ns":2,"base_loss":7.775720122402941,"max_abs_err":1.1465468652618882e-9,"max_scaled_err":1.1336093800461835e-9,"pass":true}
+{"arch":"track2-routing-ad-JS-ref","gradcheck":true,"ns":8,"base_loss":10.012396703032437,"max_abs_err":1.0318300658340718e-9,"max_scaled_err":7.261521043374477e-10,"pass":true}

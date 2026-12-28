@@ -49,7 +49,11 @@ static void adam(double lr){
   const double b1=0.9,b2=0.999,eps=1e-8; stepT++;
   double bc1=1-pow(b1,stepT),bc2=1-pow(b2,stepT);
   double nrm=0; for(int i=0;i<NPAR;i++) nrm+=G[i]*G[i]; nrm=sqrt(nrm);
-  if(!isfinite(nrm)){ fprintf(stderr,"NAN_GRAD at step %d\n",stepT); exit(2); }
+  if(!isfinite(nrm)){
+    int first=-1; for(int i=0;i<NPAR;i++) if(!isfinite(G[i])){ first=i; break; }
+    printf("{\"NAN_GRAD\":true,\"step\":%d,\"first_idx\":%d,\"NE\":%d,\"NC\":%d,\"NR\":%d,\"NS\":%d}\n",stepT,first,NE,NC,NR,NS);
+    fflush(stdout); exit(2);
+  }
   const double clip=5.0;
   if(nrm>clip){ double sc=clip/(nrm+1e-12); for(int i=0;i<NPAR;i++) G[i]*=sc; }
   for(int i=0;i<NPAR;i++){
@@ -227,7 +231,8 @@ int main(int argc,char**argv){
   double t0=nowSec();
   if(debug){
     double f0=forwardLoss(8), mx=0; for(int i=0;i<NPAR;i++) if(fabs(W[i])>mx) mx=fabs(W[i]);
-    printf("{\"debug\":true,\"seed\":%u,\"init_loss\":%.6f,\"max_abs_W\":%.6f,\"seq0_L\":%d,\"seq0_A0\":%d,\"seq0_B0\":%d,\"seq0_D0\":%d}\n",seed,f0,mx,DATA[0].L,DATA[0].A[0],DATA[0].B[0],DATA[0].D[0]);
+    double f1=trainEpoch(8,0.0);
+    printf("{\"debug\":true,\"seed\":%u,\"init_loss\":%.6f,\"after_grad_loss\":%.6f,\"max_abs_W\":%.6f,\"seq0_L\":%d,\"seq0_A0\":%d,\"seq0_B0\":%d,\"seq0_D0\":%d}\n",seed,f0,f1,mx,DATA[0].L,DATA[0].A[0],DATA[0].B[0],DATA[0].D[0]);
     return 0;
   }
   if(gradcheck){

@@ -200,6 +200,9 @@ int main(int argc,char**argv){
     int ns=8; makeData(ns,seed); initParams(seed);
     double base=trainEpoch(ns,0.0);
     double ga[NPAR]; memcpy(ga,WG,sizeof(ga));
+    double chk=forwardLoss(ns);
+    memset(WG,0,sizeof(WG)); double l0; int r0=forwardSeq(&DATA[0],&l0); backward(r0); double one=WG[742];
+    printf("DIAG base=%.6f fwdLoss=%.6f WG742=%.6g one742=%.6g ratio=%.4f ns=%d\n",base,chk,ga[742],one,ga[742]/(one+1e-300),ns);
     double maxRel=0,maxAbs=0; char det[600]; strcpy(det,""); int idxs[]={0,7,20,NE,NE+5,NE+NC,NE+NC+17,NE+NC+NR,NE+NC+NR+2,NE+NC+NR+NS+1};
     for(int q=0;q<10;q++){
       int i=idxs[q]; double eps=1e-6, save=W[i];

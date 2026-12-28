@@ -21,16 +21,17 @@ jobs:
         run: |
           clang -O3 -march=x86-64-v3 -ffp-contract=off -std=c11 -Wall -o io_only_snap tiny-thinkact/io-only-snap.c -lm > io-only-snap.log 2>&1 || { echo COMPILE-FAIL; cat io-only-snap.log; exit 1; }
           echo CLANG-OK >> io-only-snap.log
-          ./io_only_snap --parity 3 --epochs 120 --n 3000 | tee tiny-thinkact/io-only-parity-hr1178.json
+          ./io_only_snap --gradcheck | tee tiny-thinkact/io-only-gradcheck-hr1178b.json
+          ./io_only_snap --parity 3 --epochs 120 --n 3000 | tee tiny-thinkact/io-only-parity-hr1178b.json
           for s in 314159 271828 161803; do
             ./io_only_snap --epochs 120 --n 3000 --seed $s
-          done | tee tiny-thinkact/io-only-seeds-hr1178.jsonl
+          done | tee tiny-thinkact/io-only-seeds-hr1178b.jsonl
       - name: Publish numeric receipts to cpu-stack-tests (fast readback)
         run: |
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add tiny-thinkact/io-only-parity-hr1178.json tiny-thinkact/io-only-seeds-hr1178.jsonl
-          git commit -m "HR1178 I/O-only purity receipts" || true
+          git add tiny-thinkact/io-only-gradcheck-hr1178b.json tiny-thinkact/io-only-parity-hr1178b.json tiny-thinkact/io-only-seeds-hr1178b.jsonl
+          git commit -m "HR1178b I/O-only purity receipts + gradcheck" || true
           git push
       - name: Scramble artifacts (refuse plaintext)
         env:
@@ -38,13 +39,14 @@ jobs:
         run: |
           test -n "$SCRAMBLE_KEY" || { echo "FAIL SCRAMBLE key missing"; exit 1; }
           cp tiny-thinkact/scramble.mjs .
-          node scramble.mjs encrypt tiny-thinkact/io-only-parity-hr1178.json tiny-thinkact/io-only-seeds-hr1178.jsonl io-only-snap.log
+          node scramble.mjs encrypt tiny-thinkact/io-only-gradcheck-hr1178b.json tiny-thinkact/io-only-parity-hr1178b.json tiny-thinkact/io-only-seeds-hr1178b.jsonl io-only-snap.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: io-only-${{ inputs.tag }}
           path: |
-            tiny-thinkact/io-only-parity-hr1178.json
-            tiny-thinkact/io-only-seeds-hr1178.jsonl
+            tiny-thinkact/io-only-gradcheck-hr1178b.json
+            tiny-thinkact/io-only-parity-hr1178b.json
+            tiny-thinkact/io-only-seeds-hr1178b.jsonl
             io-only-snap.log
           if-no-files-found: warn

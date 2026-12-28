@@ -325,11 +325,13 @@ static int certify(FILE*f){
   fprintf(stderr,"DBG cert wide done\n");
   fprintf(stderr,"DBG cert stress start\n");
   int Ls[11]={1,2,4,8,16,32,64,128,256,512,999}; double stress[11];
-  for(int i=0;i<11;i++)stress[i]=discStressChain(Ls[i],1000,20,774000u+(uint32_t)Ls[i]);
+  for(int i=0;i<11;i++){ fprintf(stderr,"DBG L=%d\n",Ls[i]); fflush(stderr); stress[i]=discStressChain(Ls[i],1000,20,774000u+(uint32_t)Ls[i]); }
   // l9_judge: A=1,0,0,...0 ; B=1,0,...0 -> 999...999 (full borrow chain)
   uint8_t A[1000],B[1000]; memset(A,0,1000);memset(B,0,1000);A[0]=1;B[0]=1;
+  fprintf(stderr,"DBG l9\n"); fflush(stderr);
   int l9dw=0,l9so=0; int l9ok=discCaseEval(A,B,1000,&l9dw,&l9so);
   // single-digit edit probe: flip one digit at random position, require exact oracle
+  fprintf(stderr,"DBG edit\n"); fflush(stderr);
   Rng r=mulberry32(99173); int editOk=0,editTot=100;
   for(int c=0;c<editTot;c++){
     int W=8; uint8_t Aa[8],Bb[8]; for(int j=0;j<W;j++){Aa[j]=(uint8_t)(rngNext(&r)*10);Bb[j]=(uint8_t)(rngNext(&r)*10);}

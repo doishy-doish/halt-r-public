@@ -48,6 +48,9 @@ static void linVjp(const double*wt,const double*go,double*dx,int nin,int nout){
 static void adam(double lr){
   const double b1=0.9,b2=0.999,eps=1e-8; stepT++;
   double bc1=1-pow(b1,stepT),bc2=1-pow(b2,stepT);
+  double nrm=0; for(int i=0;i<NPAR;i++) nrm+=G[i]*G[i]; nrm=sqrt(nrm);
+  const double clip=5.0;
+  if(nrm>clip){ double sc=clip/(nrm+1e-12); for(int i=0;i<NPAR;i++) G[i]*=sc; }
   for(int i=0;i<NPAR;i++){
     M[i]=b1*M[i]+(1-b1)*G[i]; V[i]=b2*V[i]+(1-b2)*G[i]*G[i];
     W[i]-=lr*(M[i]/bc1)/(sqrt(V[i]/bc2)+eps);
@@ -95,13 +98,14 @@ static void readFwd(const int a,const int b,const double*p,Read*s){
   lin(PR,PR+23*HR,x,s->h,23,HR); for(int i=0;i<HR;i++) s->h[i]=tanh(s->h[i]);
   lin(PR+23*HR+HR,PR+23*HR+HR*10,s->h,s->lg,HR,10); softmax(s->lg,10,s->d);
 }
-static void readBwd(const int a,const int b,const double*p,const Read*s,const int target){
+static void readBwd(const int a,const int b,const double*p,const Read*s,const int target,double*dpOut){
   double x[23]; memset(x,0,sizeof(x)); x[a]=1; x[10+b]=1; memcpy(x+20,p,3*sizeof(double));
   double dl[10]; for(int k=0;k<10;k++) dl[k]=s->d[k]-(k==target?1.0:0.0);
   linBwd(PR+23*HR+HR,PR+23*HR+HR+HR*10,PR+23*HR,s->h,dl,HR,10);
   double dh[HR]; linVjp(PR+23*HR+HR,dl,dh,HR,10);
   for(int i=0;i<HR;i++) dh[i]*=(1-s->h[i]*s->h[i]);
-  linBwd(PR,PR+23*HR,PR,x,dh,23,HR);
+  double dx[23]; linBwd(PR,PR+23*HR,PR,x,dh,23,HR);
+  memcpy(dpOut,dx+20,3*sizeof(double));
 }
 static double signFwd(const double*p){ double s=PS[3]; for(int i=0;i<3;i++) s+=PS[i]*p[i]; return 1.0/(1.0+exp(-s)); }
 static void signBwd(const double*p,double d){
@@ -159,7 +163,8 @@ static double trainEpoch(int n,double lr){
       combBwd(p[t],enc[t].e,c,dq,dp,de);
       for(int j=0;j<3;j++) adj[t][j]=dp[j];
       encBwd(s->A[t],s->B[t],&enc[t],de);
-      readBwd(s->A[t],s->B[t],p[t],&read[t],s->D[t]);
+      double dpr[3]; readBwd(s->A[t],s->B[t],p[t],&read[t],s->D[t],dpr);
+      for(int j=0;j<3;j++) adj[t][j]+=dpr[j];
     }
     double dot0=p[0][0]*adj[0][0]+p[0][1]*adj[0][1]+p[0][2]*adj[0][2];
     int off=NE+NC+NR+NS;
@@ -206,17 +211,33 @@ static int cmpCls(int a,int b){ return b>a?0:(b==a?1:2); }
 static int semanticTable[3][3]={{0,0,2},{0,1,2},{0,2,2}}; // comparison-only reference, checked AFTER training
 
 int main(int argc,char**argv){
-  int epochs=120,n=NSEQ,parityN=0; double lr=0.012; uint32_t seed=314159;
+  int epochs=120,n=NSEQ,parityN=0,gradcheck=0; double lr=0.005; uint32_t seed=314159;
   for(int i=1;i<argc;i++){
     if(!strcmp(argv[i],"--epochs")&&i+1<argc) epochs=atoi(argv[++i]);
     else if(!strcmp(argv[i],"--n")&&i+1<argc) n=atoi(argv[++i]);
     else if(!strcmp(argv[i],"--lr")&&i+1<argc) lr=atof(argv[++i]);
     else if(!strcmp(argv[i],"--seed")&&i+1<argc) seed=(uint32_t)strtoul(argv[++i],NULL,10);
     else if(!strcmp(argv[i],"--parity")&&i+1<argc) parityN=atoi(argv[++i]);
+    else if(!strcmp(argv[i],"--gradcheck")) gradcheck=1;
   }
   if(n>NSEQ) n=NSEQ;
   makeData(n,seed); initParams(seed);
   double t0=nowSec();
+  if(gradcheck){
+    int ns=8; makeData(ns,seed); initParams(seed);
+    double base=trainEpoch(ns,0.0);
+    double ga[NPAR]; memcpy(ga,G,sizeof(ga));
+    double maxRel=0,maxAbs=0; int idxs[]={0,7,20,NE,NE+5,NE+NC,NE+NC+17,NE+NC+NR,NE+NC+NR+2,NE+NC+NR+NS+1};
+    for(int q=0;q<10;q++){
+      int i=idxs[q]; double eps=1e-6;
+      double save=W[i]; W[i]=save+eps; double lp=forwardLoss(ns);
+      W[i]=save-eps; double lm=forwardLoss(ns); W[i]=save;
+      double num=(lp-lm)/(2*eps); double d=fabs(num-ga[i])/(fabs(num)+fabs(ga[i])+1e-9);
+      if(d>maxRel) maxRel=d; if(fabs(num-ga[i])>maxAbs) maxAbs=fabs(num-ga[i]);
+    }
+    printf("{\"arch\":\"io-only-snap-C\",\"gradcheck\":true,\"base_loss\":%.6f,\"max_rel_err\":%.3e,\"max_abs_err\":%.3e,\"pass\":%s}\n",base,maxRel,maxAbs,(maxRel<1e-3)?"true":"false");
+    return 0;
+  }
   if(parityN>0){
     double sec0=nowSec(); for(int e=0;e<parityN;e++) trainEpoch(n,lr);
     double sec=nowSec()-sec0;

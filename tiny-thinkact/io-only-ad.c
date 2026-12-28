@@ -36,6 +36,7 @@ static int irand(int n){ return (int)(urand()*n); }
 
 static int node(double v,int op,int a,int b){ int i=NN++; if(i>=MAXNODE){ fprintf(stderr,"TAPE_OVERFLOW\n"); exit(3); } T[i].v=v; T[i].g=0; T[i].op=op; T[i].a=a; T[i].b=b; return i; }
 static int cst(double v){ return node(v,OP_CONST,-1,-1); }
+static int PNODE[NPAR];
 static int par(int idx){ return PNODE[idx]; }
 static int add(int a,int b){ return node(T[a].v+T[b].v,OP_ADD,a,b); }
 static int sub(int a,int b){ return node(T[a].v-T[b].v,OP_SUB,a,b); }

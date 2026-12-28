@@ -1,5 +1,5 @@
 {"arch":"io-only-ad-C","gradcheck":true,"ns":1,"base_loss":14.417001,"max_rel_err":1.449e-06,"max_abs_err":5.134e-10,"ratio742":-0.0000,"pass":true}
-SEQ k=0 L=6 an=0 num=0 A=[9,5,4,4,8,5] B=[7,1,0,7,1,9]
-SEQ k=1 L=7 an=-0.0537024 num=0 A=[6,3,7,0,9,7,4] B=[6,8,8,2,4,7,5]
+DBG sv=0.069093 W+eps=0.069094 W-eps=0.069092 lp=20548.000000000 lm=20548.000000000 SEQ k=0 L=6 an=0 num=0 A=[9,5,4,4,8,5] B=[7,1,0,7,1,9]
+DBG sv=0.069093 W+eps=0.069094 W-eps=0.069092 lp=23705.000000000 lm=23705.000000000 SEQ k=1 L=7 an=-0.0537024 num=0 A=[6,3,7,0,9,7,4] B=[6,8,8,2,4,7,5]
 {"arch":"io-only-ad-C","gradcheck":true,"ns":2,"base_loss":15.685109,"max_rel_err":3.334e-01,"max_abs_err":1.744e-01,"ratio742":53.7024,"pass":false}
 {"arch":"io-only-ad-C","gradcheck":true,"ns":8,"base_loss":15.651259,"max_rel_err":6.977e-01,"max_abs_err":9.522e-02,"ratio742":63.4016,"pass":false}

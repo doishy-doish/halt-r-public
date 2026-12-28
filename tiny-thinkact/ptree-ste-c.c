@@ -361,6 +361,7 @@ int main(int argc,char**argv){
     else if(!strcmp(argv[i],"--certify"))doCertify=1;
     else if(!strcmp(argv[i],"--cluster3"))cluster3=1;
   }
+  int gumbelArg=STE_GUMBEL;
   initParams(seed);
   if(!load||loadP(load)!=0){ fprintf(stderr,"loadP failed\n"); return 2; }
   int perm[3]={0,1,2};
@@ -398,19 +399,19 @@ int main(int argc,char**argv){
   for(int it=1;it<=steps;it++){
     STE_TAU=tau0*pow(tau1/tau0,(double)(it-1)/(steps>1?steps-1:1));
     Case*batch=makeBatch(batchN,Wmax); double loss,acc; trainStep(batch,batchN,&opt,&loss,&acc); freeBatch(batch,batchN);
-    if(it==1||it%200==0||it==steps){
-      STE_GUMBEL=0; STE_TAU=1.0;
+    if(it==1||it%1000==0||it==steps){
+      double curTau=STE_TAU; int curG=STE_GUMBEL; STE_GUMBEL=0; STE_TAU=1.0;
       double e100=discEvalExact(100,20,998), e1000=Wmax>=64?discEvalExact(1000,10,774):0;
       double score=e100+e1000; if(score>bestScore){bestScore=score;free(bestSnap);bestSnap=snapshotAll();}
-      printf("iter %d tau %.4f loss %.4f ioAcc %.3f discW100 %.3f discW1000 %.3f sec %.1f\n",it,STE_TAU,loss,acc,e100,e1000,nowSec()-t0);
-      fflush(stdout);
+      printf("iter %d tau %.4f loss %.4f ioAcc %.3f discW100 %.3f discW1000 %.3f sec %.1f\n",it,curTau,loss,acc,e100,e1000,nowSec()-t0);
+      fflush(stdout); STE_GUMBEL=curG; STE_TAU=curTau;
     }
   }
   freeOpt(&opt);
   STE_GUMBEL=0; STE_TAU=1.0;
   double sec=nowSec()-t0;
   FILE*f=fopen(out,"w"); if(!f)return 3;
-  fprintf(f,"{\"arch\":\"ptree-ste-C\",\"seed\":%u,\"steps\":%d,\"planned_steps\":%d,\"batchN\":%d,\"Wmax\":%d,\"lr\":%.5f,\"tau\":[%.3f,%.3f],\"gumbel\":%d,\"cluster3\":%d,\"sec\":%.3f,\"projected_total_sec\":%.3f,\"runtime_class\":\"R3 GH-C\",\"bestDiscScore\":%.4f,\"certificate\":",seed,steps,parity>0?1000:steps,batchN,Wmax,lr,tau0,tau1,STE_GUMBEL,cluster3,sec,parity>0?sec*1000.0/steps:sec,bestScore);
+  fprintf(f,"{\"arch\":\"ptree-ste-C\",\"seed\":%u,\"steps\":%d,\"planned_steps\":%d,\"batchN\":%d,\"Wmax\":%d,\"lr\":%.5f,\"tau\":[%.3f,%.3f],\"gumbel\":%d,\"cluster3\":%d,\"sec\":%.3f,\"projected_total_sec\":%.3f,\"runtime_class\":\"R3 GH-C\",\"bestDiscScore\":%.4f,\"certificate\":",seed,steps,parity>0?1000:steps,batchN,Wmax,lr,tau0,tau1,gumbelArg,cluster3,sec,parity>0?sec*1000.0/steps:sec,bestScore);
   fflush(stdout);
   int pass=doCertify?certify(f):0;
   if(!doCertify) fprintf(f,"null");

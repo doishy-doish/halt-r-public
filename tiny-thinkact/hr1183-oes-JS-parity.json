@@ -1,0 +1,72 @@
+{
+  "arch": "track2-oes-atomic-JS-ref",
+  "runtime_class": "R2 GH-JS",
+  "pairPct": 10,
+  "grammar": {
+    "valAtoms": [
+      "r",
+      "k",
+      "delta",
+      "m",
+      "la",
+      "lb",
+      "0",
+      "1"
+    ],
+    "valOps": [
+      "+",
+      "-",
+      "*",
+      "min",
+      "max"
+    ],
+    "boolOps": [
+      "<",
+      "<=",
+      "==",
+      "&&",
+      "||",
+      "!"
+    ],
+    "tape": [
+      "read_ctrl",
+      "read_a",
+      "read_b",
+      "call_brick"
+    ],
+    "program": "if(cond,T,E)",
+    "bounds": "value<=2ops, bool<=4ops, W<=8"
+  },
+  "witnessRows": 1878,
+  "valClasses": 3226,
+  "boolClasses": 144269,
+  "ptrClasses": 9039,
+  "distinctWitnessPerfect": 0,
+  "timings": {
+    "buildSec": -61.923432863,
+    "searchSec": 0.9461697370000053,
+    "totalSec": -60.977255962,
+    "projected_total_sec": -52.46173549299995
+  },
+  "champion": null,
+  "scopeA_exhaustive_W8": {
+    "ptr": "0/0",
+    "seq": "0/0",
+    "payload": "0/0",
+    "arith": "0/0"
+  },
+  "scopeB_largeW1000_m50_deltaPos": {
+    "ptr": "0/0",
+    "seq": "0/0",
+    "payload": "0/0",
+    "arith": "0/0"
+  },
+  "scopeC_largeW1000_m50_deltaNeg": {
+    "ptr": "0/0",
+    "seq": "0/0",
+    "payload": "0/0",
+    "arith": "0/0",
+    "borrowSpillover": "0/0"
+  },
+  "verdict": "FAIL_OR_SLICE"
+}

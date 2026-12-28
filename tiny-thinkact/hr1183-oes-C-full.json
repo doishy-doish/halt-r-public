@@ -1,0 +1,11 @@
+{
+ "arch": "track2-oes-atomic-C", "runtime_class": "R3 GH-C", "pairPct": 100,
+ "grammar": {"valAtoms": ["r","k","delta","m","la","lb","0","1"], "valOps": ["+","-","*","min","max"], "boolOps": ["<","<=","==","&&","||","!"], "tape": ["read_ctrl","read_a","read_b","call_brick"], "program": "if(cond,T,E)", "bounds": "value<=2ops, bool<=4ops, W<=8"},
+ "witnessRows": 1878, "valClasses": 3226, "boolClasses": 144269, "ptrClasses": 9039, "distinctWitnessPerfect": 3,
+ "timings": {"buildSec": 29.0370, "searchSec": 1.0940, "totalSec": 30.1311, "projected_total_sec": 30.1311},
+ "champion": {"cond": "(((r-delta)<m)&&(delta<=r))", "T": "read_ctrl(((k+r)-delta))", "E": "call_brick()", "ops": 7},
+ "scopeA_exhaustive_W8": {"ptr": "113652/113652", "seq": "113652/113652", "payload": "23100/23100", "arith": "90552/90552"},
+ "scopeB_largeW1000_m50_deltaPos": {"ptr": "539820/539820", "seq": "539820/539820", "payload": "27000/27000", "arith": "512820/512820"},
+ "scopeC_largeW1000_m50_deltaNeg": {"ptr": "539820/539820", "seq": "539820/539820", "payload": "16560/16560", "arith": "523260/523260", "borrowSpillover": "108/108"},
+ "verdict": "PASS_EXHAUSTIVE_CERT"
+}

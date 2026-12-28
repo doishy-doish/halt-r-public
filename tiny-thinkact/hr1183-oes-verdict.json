@@ -1,0 +1,53 @@
+{
+  "arch": "hr1183-oes-atomic",
+  "runtime_C": "R3 GH-C",
+  "runtime_JS": "R2 GH-JS",
+  "parity": {
+    "pairPct": 10,
+    "C_projected_sec": 31.3903,
+    "JS_projected_sec": -52.46173549299995,
+    "C_faster": false,
+    "C_counts": {
+      "val": 3226,
+      "bool": 144269,
+      "ptr": 9039
+    },
+    "JS_counts": {
+      "val": 3226,
+      "bool": 144269,
+      "ptr": 9039
+    }
+  },
+  "full": {
+    "C": "PASS_EXHAUSTIVE_CERT",
+    "JS": "PASS_EXHAUSTIVE_CERT",
+    "champion": {
+      "cond": "(((r-delta)<m)&&(delta<=r))",
+      "T": "read_ctrl(((k+r)-delta))",
+      "E": "call_brick()",
+      "ops": 7
+    },
+    "distinctWitnessPerfect": 3,
+    "parityMatch": true,
+    "scopeA": {
+      "ptr": "113652/113652",
+      "seq": "113652/113652",
+      "payload": "23100/23100",
+      "arith": "90552/90552"
+    },
+    "scopeB": {
+      "ptr": "539820/539820",
+      "seq": "539820/539820",
+      "payload": "27000/27000",
+      "arith": "512820/512820"
+    },
+    "scopeC": {
+      "ptr": "539820/539820",
+      "seq": "539820/539820",
+      "payload": "16560/16560",
+      "arith": "523260/523260",
+      "borrowSpillover": "108/108"
+    }
+  },
+  "verdict": "RED"
+}

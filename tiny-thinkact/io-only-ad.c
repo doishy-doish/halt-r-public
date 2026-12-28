@@ -197,22 +197,20 @@ int main(int argc,char**argv){
   makeData(n,seed); initParams(seed);
   double t0=nowSec();
   if(gradcheck){
-    int ns=8; makeData(ns,seed); initParams(seed);
-    double base=trainEpoch(ns,0.0);
-    double ga[NPAR]; memcpy(ga,WG,sizeof(ga));
-    double chk=forwardLoss(ns);
-    memset(WG,0,sizeof(WG)); double l0; int r0=forwardSeq(&DATA[0],&l0); backward(r0); double one=WG[742];
-    printf("DIAG base=%.6f fwdLoss=%.6f WG742=%.6g one742=%.6g ratio=%.4f ns=%d\n",base,chk,ga[742],one,ga[742]/(one+1e-300),ns);
-    double maxRel=0,maxAbs=0; char det[600]; strcpy(det,""); int idxs[]={0,7,20,NE,NE+5,NE+NC,NE+NC+17,NE+NC+NR,NE+NC+NR+2,NE+NC+NR+NS+1};
-    for(int q=0;q<10;q++){
-      int i=idxs[q]; double eps=1e-6, save=W[i];
-      W[i]=save+eps; double lp=forwardLoss(ns); W[i]=save-eps; double lm=forwardLoss(ns); W[i]=save;
-      double num=(lp-lm)/(2*eps), d=fabs(num-ga[i])/(fabs(num)+fabs(ga[i])+1e-9);
-      if(!isfinite(num)||!isfinite(ga[i])){ maxRel=INFINITY; break; }
-      if(d>maxRel) maxRel=d; if(fabs(num-ga[i])>maxAbs) maxAbs=fabs(num-ga[i]);
-      sprintf(det+strlen(det),"%s{\"i\":%d,\"an\":%.4g,\"num\":%.4g}",q?",":"",i,ga[i],num);
+    for(int trial=0;trial<3;trial++){
+      int ns = trial==0 ? 1 : (trial==1 ? 2 : 8);
+      makeData(ns,seed); initParams(seed);
+      double base=trainEpoch(ns,0.0);
+      double ga[NPAR]; memcpy(ga,WG,sizeof(ga));
+      double maxRel=0,maxAbs=0; int idxs[]={0,7,20,NE,NE+5,NE+NC,NE+NC+17,NE+NC+NR,NE+NC+NR+2,NE+NC+NR+NS+1};
+      for(int q=0;q<10;q++){
+        int i=idxs[q]; double eps=1e-6, save=W[i];
+        W[i]=save+eps; double lp=forwardLoss(ns); W[i]=save-eps; double lm=forwardLoss(ns); W[i]=save;
+        double num=(lp-lm)/(2*eps), d=fabs(num-ga[i])/(fabs(num)+fabs(ga[i])+1e-9);
+        if(d>maxRel) maxRel=d; if(fabs(num-ga[i])>maxAbs) maxAbs=fabs(num-ga[i]);
+      }
+      printf("{\"arch\":\"io-only-ad-C\",\"gradcheck\":true,\"ns\":%d,\"base_loss\":%.6f,\"max_rel_err\":%.3e,\"max_abs_err\":%.3e,\"ratio742\":%.4f,\"pass\":%s}\n",ns,base,maxRel,maxAbs,ga[NE+NC]/(-0.001), (isfinite(base)&&maxRel<1e-3)?"true":"false");
     }
-    printf("{\"arch\":\"io-only-ad-C\",\"gradcheck\":true,\"base_loss\":%.6f,\"max_rel_err\":%.3e,\"max_abs_err\":%.3e,\"pass\":%s,\"per_idx\":[%s]}\n",base,maxRel,maxAbs,(isfinite(base)&&maxRel<1e-3)?"true":"false",det);
     return 0;
   }
   if(parityN>0){

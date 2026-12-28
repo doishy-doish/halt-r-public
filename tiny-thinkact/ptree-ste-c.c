@@ -38,6 +38,16 @@ static void initParams(uint32_t seed){
 }
 static double* snapshotAll(void){ int tot=0; for(int i=0;i<NP_;i++)tot+=P[i].n; double*s=malloc(tot*sizeof(double));int o=0;for(int i=0;i<NP_;i++){memcpy(s+o,P[i].p,P[i].n*sizeof(double));o+=P[i].n;}return s; }
 static void restoreAll(double*s){ int o=0; for(int i=0;i<NP_;i++){memcpy(P[i].p,s+o,P[i].n*sizeof(double));o+=P[i].n;} }
+static int saveP(const char*path){
+  FILE*f=fopen(path,"w"); if(!f)return -1;
+  fprintf(f,"{\n");
+  for(int i=0;i<NP_;i++){
+    fprintf(f," \"%s\": [",P[i].name);
+    for(int j=0;j<P[i].n;j++) fprintf(f,"%s%.17g",j?",":"",P[i].p[j]);
+    fprintf(f,"]%s\n",i+1<NP_?",":"");
+  }
+  fprintf(f,"}\n"); fclose(f); return 0;
+}
 static int loadP(const char*path){
   FILE*f=fopen(path,"rb"); if(!f)return -1;
   fseek(f,0,SEEK_END); long sz=ftell(f); fseek(f,0,SEEK_SET);
@@ -342,11 +352,12 @@ static int certify(FILE*f){
   return pass;
 }
 int main(int argc,char**argv){
-  const char*load=NULL,*out="scratch/halt-r/ptree-ste-c.json";
+  const char*load=NULL,*savePath=NULL,*out="scratch/halt-r/ptree-ste-c.json";
   uint32_t seed=314159; int steps=1000,batchN=8,Wmax=64,parity=0,doCertify=0,cluster3=0;
   double lr=0.001,tau0=1.0,tau1=0.05;
   for(int i=1;i<argc;i++){
     if(!strcmp(argv[i],"--loadP")&&i+1<argc)load=argv[++i];
+    else if(!strcmp(argv[i],"--saveP")&&i+1<argc)savePath=argv[++i];
     else if(!strcmp(argv[i],"--out")&&i+1<argc)out=argv[++i];
     else if(!strcmp(argv[i],"--seed")&&i+1<argc)seed=(uint32_t)strtoul(argv[++i],NULL,10);
     else if(!strcmp(argv[i],"--steSteps")&&i+1<argc)steps=atoi(argv[++i]);
@@ -408,6 +419,7 @@ int main(int argc,char**argv){
     }
   }
   freeOpt(&opt);
+  if(savePath && saveP(savePath)!=0){ fprintf(stderr,"saveP failed\n"); return 4; }
   STE_GUMBEL=0; STE_TAU=1.0;
   double sec=nowSec()-t0;
   FILE*f=fopen(out,"w"); if(!f)return 3;

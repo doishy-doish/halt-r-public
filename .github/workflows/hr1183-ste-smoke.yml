@@ -22,7 +22,7 @@ jobs:
       - name: Compile C STE kernel (pinned flags)
         run: |
           set -euo pipefail
-          clang -O3 -march=x86-64-v3 -ffp-contract=off -std=c11 -Wall -o ptree_ste tiny-thinkact/ptree-ste-c.c -lm > tiny-thinkact/hr1183-ste-compile.log 2>&1
+          clang -g -O1 -fsanitize=address -std=c11 -Wall -o ptree_ste tiny-thinkact/ptree-ste-c.c -lm > tiny-thinkact/hr1183-ste-compile.log 2>&1
           echo CLANG-OK >> tiny-thinkact/hr1183-ste-compile.log
       - name: Warm-start I/O-only STE diagnostic (200 steps, 1 seed, certify)
         run: |

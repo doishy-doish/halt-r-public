@@ -1,0 +1,61 @@
+name: HR1183 Shot 2 atomic OES + F-09 same-host C-vs-JS pair
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: "hr1183-oes-atomic"
+        required: false
+permissions:
+  contents: write
+jobs:
+  atomic-oes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpu-stack-tests
+      - name: CPU identity
+        run: |
+          set -euo pipefail
+          nproc; clang --version | head -1; node --version
+      - name: Compile C kernel (pinned flags)
+        run: |
+          set -euo pipefail
+          clang -O3 -march=x86-64-v3 -ffp-contract=off -std=c11 -Wall -o track2_oes tiny-thinkact/track2-oes-atomic.c -lm > tiny-thinkact/hr1183-oes-compile.log 2>&1
+          echo CLANG-OK >> tiny-thinkact/hr1183-oes-compile.log
+      - name: F-08 parity slice + F-09 same-host pair + full certificate
+        run: |
+          set -euo pipefail
+          PARITY_RUNTIME="R3 GH-C" ./track2_oes --parity 10 --out tiny-thinkact/hr1183-oes-C-parity.json
+          node tiny-thinkact/track2-oes-atomic-ref.js --parity 10 --out tiny-thinkact/hr1183-oes-JS-parity.json
+          PARITY_RUNTIME="R3 GH-C" ./track2_oes --parity 100 --out tiny-thinkact/hr1183-oes-C-full.json
+          node tiny-thinkact/track2-oes-atomic-ref.js --parity 100 --out tiny-thinkact/hr1183-oes-JS-full.json
+      - name: Verdict from committed artifacts
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+const fs=require('fs');
+const rd=p=>JSON.parse(fs.readFileSync(p,'utf8'));
+const cp=rd('tiny-thinkact/hr1183-oes-C-parity.json'), jp=rd('tiny-thinkact/hr1183-oes-JS-parity.json');
+const cf=rd('tiny-thinkact/hr1183-oes-C-full.json'), jf=rd('tiny-thinkact/hr1183-oes-JS-full.json');
+const keys=['witnessRows','valClasses','boolClasses','ptrClasses','distinctWitnessPerfect','verdict'];
+const fullMatch=keys.every(k=>cf[k]===jf[k])&&JSON.stringify(cf.champion)===JSON.stringify(jf.champion)&&JSON.stringify(cf.scopeA_exhaustive_W8)===JSON.stringify(jf.scopeA_exhaustive_W8)&&JSON.stringify(cf.scopeB_largeW1000_m50_deltaPos)===JSON.stringify(jf.scopeB_largeW1000_m50_deltaPos)&&JSON.stringify(cf.scopeC_largeW1000_m50_deltaNeg)===JSON.stringify(jf.scopeC_largeW1000_m50_deltaNeg);
+const cFaster=cp.timings.projected_total_sec<jp.timings.projected_total_sec;
+const out={arch:'hr1183-oes-atomic',runtime_C:'R3 GH-C',runtime_JS:'R2 GH-JS',
+  parity:{pairPct:cp.pairPct,C_projected_sec:cp.timings.projected_total_sec,JS_projected_sec:jp.timings.projected_total_sec,C_faster:cFaster,
+    C_counts:{val:cp.valClasses,bool:cp.boolClasses,ptr:cp.ptrClasses},JS_counts:{val:jp.valClasses,bool:jp.boolClasses,ptr:jp.ptrClasses}},
+  full:{C:cf.verdict,JS:jf.verdict,champion:cf.champion,distinctWitnessPerfect:cf.distinctWitnessPerfect,parityMatch:fullMatch,
+    scopeA:cf.scopeA_exhaustive_W8,scopeB:cf.scopeB_largeW1000_m50_deltaPos,scopeC:cf.scopeC_largeW1000_m50_deltaNeg},
+  verdict:(cFaster&&fullMatch&&cf.verdict==='PASS_EXHAUSTIVE_CERT'&&jf.verdict==='PASS_EXHAUSTIVE_CERT')?'GREEN':'RED'};
+fs.writeFileSync('tiny-thinkact/hr1183-oes-verdict.json',JSON.stringify(out,null,2)+'\n');
+console.log('VERDICT '+out.verdict);
+NODE
+
+      - name: Commit artifacts
+        run: |
+          set -euo pipefail
+          git config user.name "halt-r-bot"; git config user.email "halt-r-bot@users.noreply.github.com"
+          git add tiny-thinkact/hr1183-oes-*.json tiny-thinkact/hr1183-oes-compile.log
+          git commit -m "HR1183 atomic OES F-09 pair and full certificate" || true
+          git push origin cpu-stack-tests

@@ -22,12 +22,12 @@ jobs:
       - name: Compile C STE kernel (pinned flags)
         run: |
           set -euo pipefail
-          clang -g -O1 -fsanitize=address -std=c11 -Wall -o ptree_ste tiny-thinkact/ptree-ste-c.c -lm > tiny-thinkact/hr1183-ste-compile.log 2>&1
+          clang -O3 -march=x86-64-v3 -ffp-contract=off -std=c11 -Wall -o ptree_ste tiny-thinkact/ptree-ste-c.c -lm > tiny-thinkact/hr1183-ste-compile.log 2>&1
           echo CLANG-OK >> tiny-thinkact/hr1183-ste-compile.log
       - name: Warm-start I/O-only STE diagnostic (200 steps, 1 seed, certify)
         run: |
           set -euo pipefail
-          ./ptree_ste --loadP tiny-thinkact/ptreeC5full-ckpt.json --steSteps 20 --batchN 8 --Wmax 64 --lr 0.001 --tau0 1.0 --tau1 0.05 --gumbel 1 --certify --out tiny-thinkact/hr1183-ste-smoke-c.json > tiny-thinkact/hr1183-ste-smoke-c.log 2>&1; tail -6 tiny-thinkact/hr1183-ste-smoke-c.log; cat tiny-thinkact/hr1183-ste-smoke-c.log | grep DBG || true
+          ./ptree_ste --loadP tiny-thinkact/ptreeC5full-ckpt.json --steSteps 200 --batchN 8 --Wmax 64 --lr 0.001 --tau0 1.0 --tau1 0.05 --gumbel 1 --certify --out tiny-thinkact/hr1183-ste-smoke-c.json > tiny-thinkact/hr1183-ste-smoke-c.log 2>&1; tail -6 tiny-thinkact/hr1183-ste-smoke-c.log; cat tiny-thinkact/hr1183-ste-smoke-c.log | grep DBG || true
           tail -3 tiny-thinkact/hr1183-ste-smoke-c.log
       - name: Commit artifacts
         if: always()

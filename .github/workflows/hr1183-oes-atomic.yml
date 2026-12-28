@@ -35,22 +35,22 @@ jobs:
         run: |
           set -euo pipefail
           node - <<'NODE'
-const fs=require('fs');
-const rd=p=>JSON.parse(fs.readFileSync(p,'utf8'));
-const cp=rd('tiny-thinkact/hr1183-oes-C-parity.json'), jp=rd('tiny-thinkact/hr1183-oes-JS-parity.json');
-const cf=rd('tiny-thinkact/hr1183-oes-C-full.json'), jf=rd('tiny-thinkact/hr1183-oes-JS-full.json');
-const keys=['witnessRows','valClasses','boolClasses','ptrClasses','distinctWitnessPerfect','verdict'];
-const fullMatch=keys.every(k=>cf[k]===jf[k])&&JSON.stringify(cf.champion)===JSON.stringify(jf.champion)&&JSON.stringify(cf.scopeA_exhaustive_W8)===JSON.stringify(jf.scopeA_exhaustive_W8)&&JSON.stringify(cf.scopeB_largeW1000_m50_deltaPos)===JSON.stringify(jf.scopeB_largeW1000_m50_deltaPos)&&JSON.stringify(cf.scopeC_largeW1000_m50_deltaNeg)===JSON.stringify(jf.scopeC_largeW1000_m50_deltaNeg);
-const cFaster=cp.timings.projected_total_sec<jp.timings.projected_total_sec;
-const out={arch:'hr1183-oes-atomic',runtime_C:'R3 GH-C',runtime_JS:'R2 GH-JS',
-  parity:{pairPct:cp.pairPct,C_projected_sec:cp.timings.projected_total_sec,JS_projected_sec:jp.timings.projected_total_sec,C_faster:cFaster,
-    C_counts:{val:cp.valClasses,bool:cp.boolClasses,ptr:cp.ptrClasses},JS_counts:{val:jp.valClasses,bool:jp.boolClasses,ptr:jp.ptrClasses}},
-  full:{C:cf.verdict,JS:jf.verdict,champion:cf.champion,distinctWitnessPerfect:cf.distinctWitnessPerfect,parityMatch:fullMatch,
-    scopeA:cf.scopeA_exhaustive_W8,scopeB:cf.scopeB_largeW1000_m50_deltaPos,scopeC:cf.scopeC_largeW1000_m50_deltaNeg},
-  verdict:(cFaster&&fullMatch&&cf.verdict==='PASS_EXHAUSTIVE_CERT'&&jf.verdict==='PASS_EXHAUSTIVE_CERT')?'GREEN':'RED'};
-fs.writeFileSync('tiny-thinkact/hr1183-oes-verdict.json',JSON.stringify(out,null,2)+'\n');
-console.log('VERDICT '+out.verdict);
-NODE
+          const fs=require('fs');
+          const rd=p=>JSON.parse(fs.readFileSync(p,'utf8'));
+          const cp=rd('tiny-thinkact/hr1183-oes-C-parity.json'), jp=rd('tiny-thinkact/hr1183-oes-JS-parity.json');
+          const cf=rd('tiny-thinkact/hr1183-oes-C-full.json'), jf=rd('tiny-thinkact/hr1183-oes-JS-full.json');
+          const keys=['witnessRows','valClasses','boolClasses','ptrClasses','distinctWitnessPerfect','verdict'];
+          const fullMatch=keys.every(k=>cf[k]===jf[k])&&JSON.stringify(cf.champion)===JSON.stringify(jf.champion)&&JSON.stringify(cf.scopeA_exhaustive_W8)===JSON.stringify(jf.scopeA_exhaustive_W8)&&JSON.stringify(cf.scopeB_largeW1000_m50_deltaPos)===JSON.stringify(jf.scopeB_largeW1000_m50_deltaPos)&&JSON.stringify(cf.scopeC_largeW1000_m50_deltaNeg)===JSON.stringify(jf.scopeC_largeW1000_m50_deltaNeg);
+          const cFaster=cp.timings.projected_total_sec<jp.timings.projected_total_sec;
+          const out={arch:'hr1183-oes-atomic',runtime_C:'R3 GH-C',runtime_JS:'R2 GH-JS',
+            parity:{pairPct:cp.pairPct,C_projected_sec:cp.timings.projected_total_sec,JS_projected_sec:jp.timings.projected_total_sec,C_faster:cFaster,
+              C_counts:{val:cp.valClasses,bool:cp.boolClasses,ptr:cp.ptrClasses},JS_counts:{val:jp.valClasses,bool:jp.boolClasses,ptr:jp.ptrClasses}},
+            full:{C:cf.verdict,JS:jf.verdict,champion:cf.champion,distinctWitnessPerfect:cf.distinctWitnessPerfect,parityMatch:fullMatch,
+              scopeA:cf.scopeA_exhaustive_W8,scopeB:cf.scopeB_largeW1000_m50_deltaPos,scopeC:cf.scopeC_largeW1000_m50_deltaNeg},
+            verdict:(cFaster&&fullMatch&&cf.verdict==='PASS_EXHAUSTIVE_CERT'&&jf.verdict==='PASS_EXHAUSTIVE_CERT')?'GREEN':'RED'};
+          fs.writeFileSync('tiny-thinkact/hr1183-oes-verdict.json',JSON.stringify(out,null,2)+'\n');
+          console.log('VERDICT '+out.verdict);
+          NODE
 
       - name: Commit artifacts
         run: |

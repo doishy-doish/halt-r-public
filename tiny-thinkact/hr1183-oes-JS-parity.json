@@ -43,10 +43,10 @@
   "ptrClasses": 9039,
   "distinctWitnessPerfect": 0,
   "timings": {
-    "buildSec": -61.923432863,
-    "searchSec": 0.9461697370000053,
-    "totalSec": -60.977255962,
-    "projected_total_sec": -52.46173549299995
+    "buildSec": 27.58208133,
+    "searchSec": 1.3129763469999993,
+    "totalSec": 28.895063424,
+    "projected_total_sec": 40.711844799999994
   },
   "champion": null,
   "scopeA_exhaustive_W8": {

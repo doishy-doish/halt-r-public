@@ -2,7 +2,7 @@
  "arch": "track2-oes-atomic-C", "runtime_class": "R3 GH-C", "pairPct": 10,
  "grammar": {"valAtoms": ["r","k","delta","m","la","lb","0","1"], "valOps": ["+","-","*","min","max"], "boolOps": ["<","<=","==","&&","||","!"], "tape": ["read_ctrl","read_a","read_b","call_brick"], "program": "if(cond,T,E)", "bounds": "value<=2ops, bool<=4ops, W<=8"},
  "witnessRows": 1878, "valClasses": 3226, "boolClasses": 144269, "ptrClasses": 9039, "distinctWitnessPerfect": 0,
- "timings": {"buildSec": 28.7593, "searchSec": 0.2631, "totalSec": 29.0224, "projected_total_sec": 31.3903},
+ "timings": {"buildSec": 18.7956, "searchSec": 0.2150, "totalSec": 19.0106, "projected_total_sec": 20.9454},
  "champion": null,
  "scopeA_exhaustive_W8": {"ptr": "0/0", "seq": "0/0", "payload": "0/0", "arith": "0/0"},
  "scopeB_largeW1000_m50_deltaPos": {"ptr": "0/0", "seq": "0/0", "payload": "0/0", "arith": "0/0"},

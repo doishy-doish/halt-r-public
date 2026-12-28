@@ -4,9 +4,9 @@
   "runtime_JS": "R2 GH-JS",
   "parity": {
     "pairPct": 10,
-    "C_projected_sec": 31.3903,
-    "JS_projected_sec": -52.46173549299995,
-    "C_faster": false,
+    "C_projected_sec": 20.9454,
+    "JS_projected_sec": 40.711844799999994,
+    "C_faster": true,
     "C_counts": {
       "val": 3226,
       "bool": 144269,
@@ -49,5 +49,5 @@
       "borrowSpillover": "108/108"
     }
   },
-  "verdict": "RED"
+  "verdict": "GREEN"
 }

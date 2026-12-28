@@ -43,10 +43,10 @@
   "ptrClasses": 9039,
   "distinctWitnessPerfect": 3,
   "timings": {
-    "buildSec": 17.943720746000004,
-    "searchSec": 4.076636465,
-    "totalSec": 22.020363944000003,
-    "projected_total_sec": 22.020357211000004
+    "buildSec": 27.343847363,
+    "searchSec": 3.5108669630000016,
+    "totalSec": 30.854719450999998,
+    "projected_total_sec": 30.854714326
   },
   "champion": {
     "cond": "(((r-delta)<m)&&(delta<=r))",

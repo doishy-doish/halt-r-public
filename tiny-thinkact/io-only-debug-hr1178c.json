@@ -1,1 +1,1 @@
-{"NAN_STEP":true,"k":1,"t":0,"L":7,"p":[0.333333,0.333333,0.333333],"e":[nan,nan,nan],"q":[nan,nan,nan]}
+{"debug":true,"seed":314159,"init_loss":15.624331,"max_abs_W":0.079887,"seq0_L":6}

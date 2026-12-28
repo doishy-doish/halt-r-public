@@ -161,6 +161,10 @@ static double trainEpoch(int n,double lr){
     Seq*s=&DATA[k];
     for(int t=0;t<s->L;t++){
       encFwd(s->A[t],s->B[t],&enc[t]); combFwd(p[t],enc[t].e,&comb[t]);
+      if(!isfinite(comb[t].q[0])||!isfinite(enc[t].e[0])||!isfinite(p[t][0])){
+        printf("{\"NAN_STEP\":true,\"k\":%d,\"t\":%d,\"L\":%d,\"p\":[%.6g,%.6g,%.6g],\"e\":[%.6g,%.6g,%.6g],\"q\":[%.6g,%.6g,%.6g]}\n",k,t,s->L,p[t][0],p[t][1],p[t][2],enc[t].e[0],enc[t].e[1],enc[t].e[2],comb[t].q[0],comb[t].q[1],comb[t].q[2]);
+        fflush(stdout); exit(4);
+      }
       memcpy(p[t+1],comb[t].q,3*sizeof(double)); readFwd(s->A[t],s->B[t],p[t],&read[t]);
     }
     double ps=signFwd(p[s->L]); double ds=ps-(double)s->sign;

@@ -209,7 +209,7 @@ int main(int argc,char**argv){
         double num=(lp-lm)/(2*eps), d=fabs(num-ga[i])/(fabs(num)+fabs(ga[i])+1e-9);
         if(d>maxRel) maxRel=d; if(fabs(num-ga[i])>maxAbs) maxAbs=fabs(num-ga[i]);
       }
-      if(trial==1){ for(int k=0;k<ns;k++){ memset(WG,0,sizeof(WG)); double lk; int rk=forwardSeq(&DATA[k],&lk); backward(rk); double an=WG[NE+NC]; double eps=1e-6,sv=W[NE+NC]; W[NE+NC]=sv+eps; double lp=forwardSeq(&DATA[k],&lk); W[NE+NC]=sv-eps; double lm=forwardSeq(&DATA[k],&lk); W[NE+NC]=sv; double num=(lp-lm)/(2*eps); printf("SEQ k=%d L=%d an=%.6g num=%.6g\n",k,DATA[k].L,an,num); } }
+      if(trial==1){ for(int k=0;k<ns;k++){ memset(WG,0,sizeof(WG)); double lk; int rk=forwardSeq(&DATA[k],&lk); backward(rk); double an=WG[NE+NC]; double eps=1e-6,sv=W[NE+NC]; W[NE+NC]=sv+eps; double lp=forwardSeq(&DATA[k],&lk); W[NE+NC]=sv-eps; double lm=forwardSeq(&DATA[k],&lk); W[NE+NC]=sv; double num=(lp-lm)/(2*eps); printf("SEQ k=%d L=%d an=%.6g num=%.6g A=[",k,DATA[k].L,an,num); for(int d=0;d<DATA[k].L;d++) printf("%d%s",DATA[k].A[d],d+1<DATA[k].L?",":""); printf("] B=["); for(int d=0;d<DATA[k].L;d++) printf("%d%s",DATA[k].B[d],d+1<DATA[k].L?",":""); printf("]\n"); } }
       printf("{\"arch\":\"io-only-ad-C\",\"gradcheck\":true,\"ns\":%d,\"base_loss\":%.6f,\"max_rel_err\":%.3e,\"max_abs_err\":%.3e,\"ratio742\":%.4f,\"pass\":%s}\n",ns,base,maxRel,maxAbs,ga[NE+NC]/(-0.001), (isfinite(base)&&maxRel<1e-3)?"true":"false");
     }
     return 0;

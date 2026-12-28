@@ -163,7 +163,12 @@ static double trainEpoch(int n,double lr){
       encFwd(s->A[t],s->B[t],&enc[t]); combFwd(p[t],enc[t].e,&comb[t]);
       memcpy(p[t+1],comb[t].q,3*sizeof(double)); readFwd(s->A[t],s->B[t],p[t],&read[t]);
     }
-    double ps=signFwd(p[s->L]); double ds=ps-(double)s->sign; signBwd(p[s->L],ds);
+    double ps=signFwd(p[s->L]); double ds=ps-(double)s->sign;
+    if(!isfinite(ds)||!isfinite(p[s->L][0])){
+      printf("{\"NAN_FWD\":true,\"k\":%d,\"L\":%d,\"ps\":%.6g,\"ds\":%.6g,\"pL\":[%.6g,%.6g,%.6g]}\n",k,s->L,ps,ds,p[s->L][0],p[s->L][1],p[s->L][2]);
+      fflush(stdout); exit(3);
+    }
+    signBwd(p[s->L],ds);
     for(int j=0;j<3;j++) adj[s->L][j]=ds*PS[j];
     for(int t=s->L-1;t>=0;t--){
       const Comb*c=&comb[t]; double dot=c->q[0]*adj[t+1][0]+c->q[1]*adj[t+1][1]+c->q[2]*adj[t+1][2];

@@ -1,4 +1,4 @@
-name: HR1178 I/O-only 3-state bottleneck purity check (GH-C native)
+name: HR1179b I/O-only + labeled positive control 3-state bottleneck purity check (GH-C native)
 on:
   workflow_dispatch:
     inputs:

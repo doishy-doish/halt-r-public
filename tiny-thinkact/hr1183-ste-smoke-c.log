@@ -1,0 +1,8 @@
+DBG loaded
+DBG pretrain steps=20
+iter 1 tau 1.0000 loss 3.6423 ioAcc 0.543 discW100 0.000 discW1000 0.000 sec 0.0
+iter 20 tau 1.0000 loss 2.4876 ioAcc 0.517 discW100 0.000 discW1000 0.000 sec 0.1
+DBG trained
+DBG cert table done
+DBG cert wide done
+DBG cert stress start

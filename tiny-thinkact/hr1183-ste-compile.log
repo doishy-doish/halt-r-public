@@ -1,1 +1,63 @@
-CLANG-OK
+tiny-thinkact/ptree-ste-c.c:328:17: error: use of undeclared identifier 'editTot'
+  328 |   for(int c=0;c<editTot;c++){
+      |                 ^~~~~~~
+tiny-thinkact/ptree-ste-c.c:329:81: error: use of undeclared identifier 'r'
+  329 |     int W=8; uint8_t Aa[8],Bb[8]; for(int j=0;j<W;j++){Aa[j]=(uint8_t)(rngNext(&r)*10);Bb[j]=(uint8_t)(rngNext(&r)*10);}
+      |                                                                                 ^
+tiny-thinkact/ptree-ste-c.c:329:113: error: use of undeclared identifier 'r'
+  329 |     int W=8; uint8_t Aa[8],Bb[8]; for(int j=0;j<W;j++){Aa[j]=(uint8_t)(rngNext(&r)*10);Bb[j]=(uint8_t)(rngNext(&r)*10);}
+      |                                                                                                                 ^
+tiny-thinkact/ptree-ste-c.c:330:28: error: use of undeclared identifier 'r'
+  330 |     int pos=(int)(rngNext(&r)*W), delta=(rngNext(&r)<0.5)?1:9;
+      |                            ^
+tiny-thinkact/ptree-ste-c.c:330:51: error: use of undeclared identifier 'r'
+  330 |     int pos=(int)(rngNext(&r)*W), delta=(rngNext(&r)<0.5)?1:9;
+      |                                                   ^
+tiny-thinkact/ptree-ste-c.c:331:17: error: use of undeclared identifier 'r'
+  331 |     if(rngNext(&r)<0.5) Aa[pos]=(uint8_t)((Aa[pos]+delta)%10); else Bb[pos]=(uint8_t)((Bb[pos]+delta)%10);
+      |                 ^
+tiny-thinkact/ptree-ste-c.c:332:49: error: use of undeclared identifier 'editOk'
+  332 |     int dw,so; if(discCaseEval(Aa,Bb,W,&dw,&so))editOk++;
+      |                                                 ^~~~~~
+tiny-thinkact/ptree-ste-c.c:333:15: error: use of undeclared identifier 'w100'
+  333 |               w100==1.0&&w1000==1.0&&w10000==1.0&&stressAll&&l9ok&&editOk==editTot);
+      |               ^~~~
+tiny-thinkact/ptree-ste-c.c:333:26: error: use of undeclared identifier 'w1000'
+  333 |               w100==1.0&&w1000==1.0&&w10000==1.0&&stressAll&&l9ok&&editOk==editTot);
+      |                          ^~~~~
+tiny-thinkact/ptree-ste-c.c:333:38: error: use of undeclared identifier 'w10000'
+  333 |               w100==1.0&&w1000==1.0&&w10000==1.0&&stressAll&&l9ok&&editOk==editTot);
+      |                                      ^~~~~~
+tiny-thinkact/ptree-ste-c.c:333:51: error: use of undeclared identifier 'stressAll'; did you mean 'stress'?
+  333 |               w100==1.0&&w1000==1.0&&w10000==1.0&&stressAll&&l9ok&&editOk==editTot);
+      |                                                   ^~~~~~~~~
+      |                                                   stress
+tiny-thinkact/ptree-ste-c.c:323:57: note: 'stress' declared here
+  323 |   int Ls[11]={1,2,4,8,16,32,64,128,256,512,999}; double stress[11];
+      |                                                         ^
+tiny-thinkact/ptree-ste-c.c:333:62: error: use of undeclared identifier 'l9ok'
+  333 |               w100==1.0&&w1000==1.0&&w10000==1.0&&stressAll&&l9ok&&editOk==editTot);
+      |                                                              ^~~~
+tiny-thinkact/ptree-ste-c.c:333:68: error: use of undeclared identifier 'editOk'
+  333 |               w100==1.0&&w1000==1.0&&w10000==1.0&&stressAll&&l9ok&&editOk==editTot);
+      |                                                                    ^~~~~~
+tiny-thinkact/ptree-ste-c.c:333:76: error: use of undeclared identifier 'editTot'
+  333 |               w100==1.0&&w1000==1.0&&w10000==1.0&&stressAll&&l9ok&&editOk==editTot);
+      |                                                                            ^~~~~~~
+tiny-thinkact/ptree-ste-c.c:334:92: error: use of undeclared identifier 'w100'
+  334 |     identN,identE,readConflict,300-readConflict,borrowS,signStateOk,signPairOk,signPairTot,w100,w1000,w10000,l9ok,editOk,editTot);
+      |                                                                                            ^~~~
+tiny-thinkact/ptree-ste-c.c:334:97: error: use of undeclared identifier 'w1000'
+  334 |     identN,identE,readConflict,300-readConflict,borrowS,signStateOk,signPairOk,signPairTot,w100,w1000,w10000,l9ok,editOk,editTot);
+      |                                                                                                 ^~~~~
+tiny-thinkact/ptree-ste-c.c:334:103: error: use of undeclared identifier 'w10000'
+  334 |     identN,identE,readConflict,300-readConflict,borrowS,signStateOk,signPairOk,signPairTot,w100,w1000,w10000,l9ok,editOk,editTot);
+      |                                                                                                       ^~~~~~
+tiny-thinkact/ptree-ste-c.c:334:110: error: use of undeclared identifier 'l9ok'
+  334 |     identN,identE,readConflict,300-readConflict,borrowS,signStateOk,signPairOk,signPairTot,w100,w1000,w10000,l9ok,editOk,editTot);
+      |                                                                                                              ^~~~
+tiny-thinkact/ptree-ste-c.c:334:115: error: use of undeclared identifier 'editOk'
+  334 |     identN,identE,readConflict,300-readConflict,borrowS,signStateOk,signPairOk,signPairTot,w100,w1000,w10000,l9ok,editOk,editTot);
+      |                                                                                                                   ^~~~~~
+fatal error: too many errors emitted, stopping now [-ferror-limit=]
+20 errors generated.

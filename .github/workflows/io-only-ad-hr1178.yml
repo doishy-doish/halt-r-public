@@ -21,10 +21,10 @@ jobs:
         run: |
           clang -O3 -march=x86-64-v3 -ffp-contract=off -std=c11 -Wall -o io_only_ad tiny-thinkact/io-only-ad.c -lm > io-only-snap.log 2>&1 || { echo COMPILE-FAIL; cat io-only-snap.log; exit 1; }
           echo CLANG-OK >> io-only-snap.log
-          ./io_only_ad --gradcheck | tee tiny-thinkact/io-only-gradcheck-hr1178f.json
-          ./io_only_ad --parity 3 --epochs 120 --n 3000 | tee tiny-thinkact/io-only-parity-hr1178f.json
+          ./io_only_ad --gradcheck 2>&1 | tee tiny-thinkact/io-only-gradcheck-hr1178f.json
+          ./io_only_ad --parity 3 --epochs 120 --n 3000 2>&1 | tee tiny-thinkact/io-only-parity-hr1178f.json
           for s in 314159 271828 161803; do
-            ./io_only_ad --epochs 120 --n 3000 --seed $s
+            ./io_only_ad --epochs 120 --n 3000 --seed $s 2>&1
           done | tee tiny-thinkact/io-only-seeds-hr1178f.jsonl
       - name: Publish numeric receipts to cpu-stack-tests (fast readback)
         run: |

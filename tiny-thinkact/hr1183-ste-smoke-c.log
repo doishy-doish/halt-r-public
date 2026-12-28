@@ -1,7 +1,7 @@
 DBG loaded
 DBG pretrain steps=20
 iter 1 tau 1.0000 loss 3.6423 ioAcc 0.543 discW100 0.000 discW1000 0.000 sec 0.0
-iter 20 tau 1.0000 loss 2.4876 ioAcc 0.517 discW100 0.000 discW1000 0.000 sec 0.1
+iter 20 tau 1.0000 loss 2.4876 ioAcc 0.517 discW100 0.000 discW1000 0.000 sec 0.2
 DBG trained
 DBG cert table done
 DBG cert wide done
@@ -122,3 +122,24 @@ DBG edit c=99 ok=1
 DBG edit done
 DBG pre-pass
 DBG fprintf
+AddressSanitizer:DEADLYSIGNAL
+=================================================================
+==2362==ERROR: AddressSanitizer: SEGV on unknown address 0x0000000000c0 (pc 0x7eff24878175 bp 0x7ffdeda50ba0 sp 0x7ffdeda50a80 T0)
+==2362==The signal is caused by a READ memory access.
+==2362==Hint: address points to the zero page.
+    #0 0x7eff24878175  (/usr/lib/x86_64-linux-gnu/libc.so.6+0x78175) (BuildId: 59404906d6b64e1a5560431434746ec88c2237dc)
+    #1 0x565037de5a70 in fprintf (/home/runner/work/halt-r-public/halt-r-public/ptree_ste+0x60a70) (BuildId: a01e95821382fcdb99b4b3f31a77056bb1b89d44)
+    #2 0x565037edec6f in certify /home/runner/work/halt-r-public/halt-r-public/tiny-thinkact/ptree-ste-c.c:349:3
+    #3 0x565037edec6f in main /home/runner/work/halt-r-public/halt-r-public/tiny-thinkact/ptree-ste-c.c:432:22
+    #4 0x7eff2482a8c0  (/usr/lib/x86_64-linux-gnu/libc.so.6+0x2a8c0) (BuildId: 59404906d6b64e1a5560431434746ec88c2237dc)
+    #5 0x7eff2482a9d7 in __libc_start_main (/usr/lib/x86_64-linux-gnu/libc.so.6+0x2a9d7) (BuildId: 59404906d6b64e1a5560431434746ec88c2237dc)
+    #6 0x565037db33d4 in _start (/home/runner/work/halt-r-public/halt-r-public/ptree_ste+0x2e3d4) (BuildId: a01e95821382fcdb99b4b3f31a77056bb1b89d44)
+
+==2362==Register values:
+rax = 0x0000000000000000  rbx = 0x0000000000000000  rcx = 0x0000000000000000  rdx = 0x00007ffdeda50bb0  
+rdi = 0x0000000000000000  rsi = 0x0000565037efaae0  rbp = 0x00007ffdeda50ba0  rsp = 0x00007ffdeda50a80  
+ r8 = 0xffffffffffffffff   r9 = 0x0000000000000036  r10 = 0x0000000000000017  r11 = 0x00000aca86fd7578  
+r12 = 0x0000000000000000  r13 = 0x0000565037efaae0  r14 = 0x0000000000000000  r15 = 0x00007eff24a18660  
+AddressSanitizer can not provide additional info.
+SUMMARY: AddressSanitizer: SEGV (/usr/lib/x86_64-linux-gnu/libc.so.6+0x78175) (BuildId: 59404906d6b64e1a5560431434746ec88c2237dc) 
+==2362==ABORTING

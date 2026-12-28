@@ -1,0 +1,21 @@
+{"MISS":true,"src":0,"k":0,"m":1,"delta":0,"la":1,"lb":2,"r":0,"got":16,"want":0}
+{"MISS":true,"src":0,"k":0,"m":1,"delta":0,"la":1,"lb":3,"r":0,"got":16,"want":0}
+{"MISS":true,"src":0,"k":0,"m":1,"delta":0,"la":1,"lb":4,"r":0,"got":16,"want":0}
+{"MISS":true,"src":0,"k":0,"m":1,"delta":0,"la":1,"lb":5,"r":0,"got":16,"want":0}
+{"MISS":true,"src":0,"k":0,"m":1,"delta":0,"la":1,"lb":6,"r":0,"got":16,"want":0}
+{"MISS":true,"src":0,"k":0,"m":1,"delta":0,"la":1,"lb":7,"r":0,"got":16,"want":0}
+{"arch":"track2-routing-ad-C","status":"FAIL","seed":314159,"params":737,"epochs":300,"n_ex":320,"lr":0.003,"final_loss":3.80624,"sec":3.745,"witness_ptr":1399/1878,"heldout_ptr_exhaustive":28055/36006,"heldout_seq":15/184,"payload_exact":15/184,"arith_exact":155/184,"digit_equivariance":"BY_CONSTRUCTION (pointer logits use control+coordinate tokens only)"}
+{"MISS":true,"src":0,"k":0,"m":1,"delta":0,"la":1,"lb":2,"r":0,"got":16,"want":0}
+{"MISS":true,"src":0,"k":0,"m":1,"delta":0,"la":1,"lb":2,"r":1,"got":2,"want":16}
+{"MISS":true,"src":0,"k":0,"m":1,"delta":0,"la":1,"lb":3,"r":0,"got":16,"want":0}
+{"MISS":true,"src":0,"k":0,"m":1,"delta":0,"la":1,"lb":3,"r":2,"got":2,"want":16}
+{"MISS":true,"src":0,"k":0,"m":1,"delta":0,"la":1,"lb":4,"r":0,"got":16,"want":0}
+{"MISS":true,"src":0,"k":0,"m":1,"delta":0,"la":1,"lb":5,"r":0,"got":16,"want":0}
+{"arch":"track2-routing-ad-C","status":"FAIL","seed":271828,"params":737,"epochs":300,"n_ex":320,"lr":0.003,"final_loss":3.65465,"sec":3.672,"witness_ptr":1418/1878,"heldout_ptr_exhaustive":27805/36006,"heldout_seq":10/203,"payload_exact":10/203,"arith_exact":169/203,"digit_equivariance":"BY_CONSTRUCTION (pointer logits use control+coordinate tokens only)"}
+{"MISS":true,"src":0,"k":0,"m":1,"delta":0,"la":1,"lb":2,"r":0,"got":16,"want":0}
+{"MISS":true,"src":0,"k":0,"m":1,"delta":0,"la":1,"lb":3,"r":0,"got":16,"want":0}
+{"MISS":true,"src":0,"k":0,"m":1,"delta":0,"la":1,"lb":4,"r":0,"got":16,"want":0}
+{"MISS":true,"src":0,"k":0,"m":1,"delta":0,"la":1,"lb":5,"r":0,"got":16,"want":0}
+{"MISS":true,"src":0,"k":0,"m":1,"delta":0,"la":1,"lb":6,"r":0,"got":16,"want":0}
+{"MISS":true,"src":0,"k":0,"m":1,"delta":0,"la":1,"lb":7,"r":0,"got":16,"want":0}
+{"arch":"track2-routing-ad-C","status":"FAIL","seed":161803,"params":737,"epochs":300,"n_ex":320,"lr":0.003,"final_loss":3.91701,"sec":3.793,"witness_ptr":1399/1878,"heldout_ptr_exhaustive":28006/36006,"heldout_seq":11/185,"payload_exact":11/185,"arith_exact":148/185,"digit_equivariance":"BY_CONSTRUCTION (pointer logits use control+coordinate tokens only)"}

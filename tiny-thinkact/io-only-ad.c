@@ -204,7 +204,7 @@ static int runFSM(const uint8_t*A,const uint8_t*B,uint8_t*D,int L){
 }
 static int semanticTable[3][3]={{0,0,2},{0,1,2},{0,2,2}};
 int main(int argc,char**argv){
-  int epochs=120,n=NSEQ,parityN=0,gradcheck=0; double lr=0.005; uint32_t seed=314159;
+  int epochs=120,n=NSEQ,parityN=0,gradcheck=0,detail=0; double lr=0.005; uint32_t seed=314159;
   for(int i=1;i<argc;i++){
     if(!strcmp(argv[i],"--epochs")&&i+1<argc) epochs=atoi(argv[++i]);
     else if(!strcmp(argv[i],"--n")&&i+1<argc) n=atoi(argv[++i]);
@@ -213,6 +213,7 @@ int main(int argc,char**argv){
     else if(!strcmp(argv[i],"--parity")&&i+1<argc) parityN=atoi(argv[++i]);
     else if(!strcmp(argv[i],"--gradcheck")) gradcheck=1;
     else if(!strcmp(argv[i],"--labeled")) labeled=1;
+    else if(!strcmp(argv[i],"--detail")) detail=1;
   }
   if(n>NSEQ) n=NSEQ;
   makeData(n,seed); initParams(seed);
@@ -224,14 +225,17 @@ int main(int argc,char**argv){
       double base=trainEpoch(ns,0.0);
       double ga[NPAR]; memcpy(ga,WG,sizeof(ga));
       double maxRel=0,maxAbs=0,maxScaled=0; int idxs[]={0,7,20,NE,NE+5,NE+NC,NE+NC+17,NE+NC+NR,NE+NC+NR+2,NE+NC+NR+NS+1};
-      for(int q=0;q<10;q++){
-        int i=idxs[q]; double eps=1e-6, save=W[i];
+      int Nchk=detail?NPAR:10;
+      int worstI=-1; double worstAbs=-1,worstNum=0,worstGa=0;
+      for(int q=0;q<Nchk;q++){
+        int i=detail?q:idxs[q]; double eps=1e-6, save=W[i];
         W[i]=save+eps; double lp=forwardLoss(ns); W[i]=save-eps; double lm=forwardLoss(ns); W[i]=save;
         double num=(lp-lm)/(2*eps), d=fabs(num-ga[i])/(fabs(num)+fabs(ga[i])+1e-9);
         if(d>maxRel) maxRel=d; if(fabs(num-ga[i])>maxAbs) maxAbs=fabs(num-ga[i]);
+        if(fabs(num-ga[i])>worstAbs){worstAbs=fabs(num-ga[i]);worstI=i;worstNum=num;worstGa=ga[i];}
         double sc=fabs(num-ga[i])/(1.0+fabs(num)+fabs(ga[i])); if(sc>maxScaled) maxScaled=sc;
       }
-      printf("{\"arch\":\"io-only-ad-C\",\"gradcheck\":true,\"mode\":%s,\"ns\":%d,\"base_loss\":%.6f,\"max_rel_err\":%.3e,\"max_abs_err\":%.3e,\"max_scaled_err\":%.3e,\"tolerance\":\"max_abs<1e-6 && max_scaled<1e-3\",\"ratio742\":%.4f,\"pass\":%s}\n",labeled?"labeled":"io-only",ns,base,maxRel,maxAbs,maxScaled,ga[NE+NC]/(-0.001), (isfinite(base)&&maxAbs<1e-6&&maxScaled<1e-3)?"true":"false");
+      printf("{\"arch\":\"io-only-ad-C\",\"gradcheck\":true,\"mode\":%s,\"ns\":%d,\"n_checked\":%d,\"base_loss\":%.6f,\"fd_at_base\":%.6f,\"max_rel_err\":%.3e,\"max_abs_err\":%.3e,\"max_scaled_err\":%.3e,\"worst_i\":%d,\"worst_num\":%.6e,\"worst_ga\":%.6e,\"tolerance\":\"max_abs<1e-6 && max_scaled<1e-3\",\"ratio742\":%.4f,\"pass\":%s}\n",labeled?"labeled":"io-only",ns,Nchk,base,forwardLoss(ns),maxRel,maxAbs,maxScaled,worstI,worstNum,worstGa,ga[NE+NC]/(-0.001), (isfinite(base)&&maxAbs<1e-6&&maxScaled<1e-3)?"true":"false");
     }
     return 0;
   }

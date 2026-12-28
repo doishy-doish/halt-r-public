@@ -50,10 +50,10 @@ static uint64_t hashBytes(const void*p,size_t n){
   for(size_t i=0;i<n;i++){h^=b[i];h*=1099511628211ULL;}
   return h;
 }
-typedef struct { uint64_t*keys; int*idx; int cap; } HMap;
-static void hmInit(HMap*h,int cap){h->cap=1;while(h->cap<cap*4)h->cap<<=1;h->keys=calloc(h->cap,sizeof(uint64_t));h->idx=malloc(h->cap*sizeof(int));}
+typedef struct { uint64_t*keys; int*idx; int cap,used; } HMap;
+static void hmInit(HMap*h,int cap){h->cap=1;while(h->cap<cap*4)h->cap<<=1;h->keys=calloc(h->cap,sizeof(uint64_t));h->idx=malloc(h->cap*sizeof(int));h->used=0;}
 static int hmGet(HMap*h,uint64_t key){size_t p=key&(h->cap-1);while(h->keys[p]){if(h->keys[p]==key)return h->idx[p];p=(p+1)&(h->cap-1);}return -1;}
-static void hmPut(HMap*h,uint64_t key,int val){size_t p=key&(h->cap-1);while(h->keys[p]){if(h->keys[p]==key)return;p=(p+1)&(h->cap-1);}h->keys[p]=key?key:1;h->idx[p]=val;}
+static void hmPut(HMap*h,uint64_t key,int val){if(h->used>=h->cap/2){fprintf(stderr,"HMap overflow used=%d cap=%d\n",h->used,h->cap);exit(8);}size_t p=key&(h->cap-1);while(h->keys[p]){if(h->keys[p]==key)return;p=(p+1)&(h->cap-1);}h->keys[p]=key?key:1;h->idx[p]=val;h->used++;}
 
 typedef struct { char name[96]; uint8_t depth,ops,op; int a,b; } Val;
 static Val* V=NULL; static int nV=0,capV=0; static HMap hmV;
@@ -122,7 +122,7 @@ static const char* BOPN[3]={"<","<=","=="};
 static const char* TM[3]={"read_ctrl","read_a","read_b"};
 
 static void buildExpressions(void){
-  hmInit(&hmV,12000); hmInit(&hmB,12000); hmInit(&hmP,40000);
+  hmInit(&hmV,12000); hmInit(&hmB,250000); hmInit(&hmP,40000);
   int atomId[8]; for(int a=0;a<8;a++) atomId[a]=addVal(VAN[a],0,0,a,0,0);
   for(int a=0;a<8;a++)for(int b=0;b<8;b++)for(int op=0;op<5;op++){
     char nm[96]; snprintf(nm,sizeof(nm),"(%s%s%s)",VAN[a],VOPN[op],VAN[b]);

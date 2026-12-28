@@ -157,10 +157,12 @@ static double trainEpoch(int n,double lr){
   double bc1=1-pow(b1,stepT),bc2=1-pow(b2,stepT),nrm=0;
   for(int i=0;i<NPAR;i++) nrm+=WG[i]*WG[i]; nrm=sqrt(nrm);
   if(!isfinite(nrm)){ printf("{\"NAN_GRAD\":true,\"step\":%d}\n",stepT); exit(2); }
-  if(nrm>5.0){ double sc=5.0/(nrm+1e-12); for(int i=0;i<NPAR;i++) WG[i]*=sc; }
-  if(lr>0) for(int i=0;i<NPAR;i++){
+  if(lr>0){
+    if(nrm>5.0){ double sc=5.0/(nrm+1e-12); for(int i=0;i<NPAR;i++) WG[i]*=sc; }
+    for(int i=0;i<NPAR;i++){
     M[i]=b1*M[i]+(1-b1)*WG[i]; V[i]=b2*V[i]+(1-b2)*WG[i]*WG[i];
     W[i]-=lr*(M[i]/bc1)/(sqrt(V[i]/bc2)+eps);
+    }
   }
   return total/n;
 }

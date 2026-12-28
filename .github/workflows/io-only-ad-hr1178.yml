@@ -1,9 +1,9 @@
-name: HR1179c full-param gradcheck detail 3-state bottleneck purity check (GH-C native)
+name: HR1179d per-sequence gradcheck debug 3-state bottleneck purity check (GH-C native)
 on:
   workflow_dispatch:
     inputs:
       tag:
-        default: "hr1179c-detail"
+        default: "hr1179d-seqdebug"
         required: false
 permissions:
   contents: write
@@ -21,17 +21,16 @@ jobs:
         run: |
           clang -O3 -march=x86-64-v3 -ffp-contract=off -std=c11 -Wall -o io_only_ad tiny-thinkact/io-only-ad.c -lm > io-only-snap.log 2>&1 || { echo COMPILE-FAIL; cat io-only-snap.log; exit 1; }
           echo CLANG-OK >> io-only-snap.log
-          ./io_only_ad --gradcheck --detail 2>&1 | tee tiny-thinkact/io-only-detail-hr1179c.jsonl
-          ./io_only_ad --gradcheck --labeled --detail 2>&1 | tee tiny-thinkact/io-only-labeled-detail-hr1179c.jsonl
-          ./io_only_ad --parity 3 --epochs 120 --n 3000 2>&1 | tee tiny-thinkact/io-only-parity-hr1179c.json
+          ./io_only_ad --gradcheck --labeled --detail --seqdebug 2>&1 | tee tiny-thinkact/io-only-seqdebug-hr1179d.jsonl
+          ./io_only_ad --parity 3 --epochs 120 --n 3000 2>&1 | tee tiny-thinkact/io-only-parity-hr1179d.json
           for s in 314159 271828 161803; do
             ./io_only_ad --epochs 120 --n 3000 --seed $s 2>&1
-          done | tee tiny-thinkact/io-only-seeds-hr1179c.jsonl
+          done | tee tiny-thinkact/io-only-seeds-hr1179d.jsonl
       - name: Publish numeric receipts to cpu-stack-tests (fast readback)
         run: |
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add tiny-thinkact/io-only-detail-hr1179c.jsonl tiny-thinkact/io-only-labeled-detail-hr1179c.jsonl
+          git add tiny-thinkact/io-only-seqdebug-hr1179d.jsonl
           git commit -m "HR1178f AD I/O-only purity receipts + debug" || true
           git push
       - name: Scramble artifacts (refuse plaintext)
@@ -40,14 +39,13 @@ jobs:
         run: |
           test -n "$SCRAMBLE_KEY" || { echo "FAIL SCRAMBLE key missing"; exit 1; }
           cp tiny-thinkact/scramble.mjs .
-          node scramble.mjs encrypt tiny-thinkact/io-only-detail-hr1179c.jsonl tiny-thinkact/io-only-labeled-detail-hr1179c.jsonl io-only-snap.log
+          node scramble.mjs encrypt tiny-thinkact/io-only-seqdebug-hr1179d.jsonl io-only-snap.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: io-only-${{ inputs.tag }}
           path: |
            
-            tiny-thinkact/io-only-detail-hr1179c.jsonl
-            tiny-thinkact/io-only-labeled-detail-hr1179c.jsonl
+            tiny-thinkact/io-only-seqdebug-hr1179d.jsonl
             io-only-snap.log
           if-no-files-found: warn

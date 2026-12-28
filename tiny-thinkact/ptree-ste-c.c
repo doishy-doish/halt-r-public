@@ -269,7 +269,7 @@ static int discCaseEval(const uint8_t*a,const uint8_t*b,int W,int*digitWrong,int
     if(i==0){prefs[i]=0;continue;}
     int segs[64],nseg=0,pos=0; while(pos<i){int lvl=0;while(pos+(1<<(lvl+1))<=i&&pos%((1<<(lvl+1)))==0)lvl++;segs[nseg++]=levels[lvl][pos>>lvl];pos+=1<<lvl;}
     int acc=segs[0]; double u[S]={0},v[S]={0},o[S];
-    for(int k=1;k<nseg;k++){ u[acc]=1; v[segs[k]]=1; combState(u,v,o); acc=argmaxS(o); u[acc]=0; v[segs[k]]=0; }
+    for(int k=1;k<nseg;k++){ int old=acc; u[old]=1; v[segs[k]]=1; combState(u,v,o); acc=argmaxS(o); u[old]=0; v[segs[k]]=0; }
     prefs[i]=acc;
   }
   uint8_t*tgt=(uint8_t*)malloc(W); int neg; targetDigits(a,b,W,tgt,&neg);
@@ -338,10 +338,14 @@ static int certify(FILE*f){
     int pos=(int)(rngNext(&r)*W), delta=(rngNext(&r)<0.5)?1:9;
     if(rngNext(&r)<0.5) Aa[pos]=(uint8_t)((Aa[pos]+delta)%10); else Bb[pos]=(uint8_t)((Bb[pos]+delta)%10);
     int dw,so; if(discCaseEval(Aa,Bb,W,&dw,&so))editOk++;
+    fprintf(stderr,"DBG edit c=%d ok=%d\n",c,editOk); fflush(stderr);
   }
+  fprintf(stderr,"DBG edit done\n"); fflush(stderr);
   int stressAll=1; for(int i=0;i<11;i++) if(stress[i]<1.0)stressAll=0;
+  fprintf(stderr,"DBG pre-pass\n"); fflush(stderr);
   int pass=(identN==6&&readConflict==0&&signStateOk==3&&signPairOk==signPairTot&&
             w100==1.0&&w1000==1.0&&w10000==1.0&&stressAll&&l9ok&&editOk==editTot);
+  fprintf(stderr,"DBG fprintf\n"); fflush(stderr);
   fprintf(f,"{\"identity6\":\"%d/6\",\"identityElement\":%d,\"readConflict300\":%d,\"readoutExact\":\"%d/300\",\"borrowState\":%d,\"signState\":\"%d/3\",\"signPair\":\"%d/%d\",\"W100\":%.4f,\"W1000\":%.4f,\"W10000\":%.4f,\"l9_judge\":%d,\"editProbe\":\"%d/%d\",\"stress\":{",
     identN,identE,readConflict,300-readConflict,borrowS,signStateOk,signPairOk,signPairTot,w100,w1000,w10000,l9ok,editOk,editTot);
   for(int i=0;i<11;i++)fprintf(f,"%s\"L%d\":%.4f",i?",":"",Ls[i],stress[i]);

@@ -34,7 +34,7 @@ static uint32_t rngS=314159;
 static double urand(void){ rngS^=rngS<<13; rngS^=rngS>>17; rngS^=rngS<<5; return ((double)rngS)/4294967296.0; }
 static int irand(int n){ return (int)(urand()*n); }
 
-static int node(double v,int op,int a,int b){ int i=NN++; if(i>=MAXNODE){ fprintf(stderr,"TAPE_OVERFLOW\n"); exit(3); } T[i].v=v; T[i].g=0; T[i].op=op; T[i].a=a; T[i].b=b; return i; }
+static int node(double v,int op,int a,int b){ int i=NN; if(i>=MAXNODE){ fprintf(stderr,"TAPE_OVERFLOW\n"); exit(3); } NN++; T[i].v=v; T[i].g=0; T[i].op=op; T[i].a=a; T[i].b=b; return i; }
 static int cst(double v){ return node(v,OP_CONST,-1,-1); }
 static int PNODE[NPAR];
 static int par(int idx){ return PNODE[idx]; }
@@ -132,6 +132,7 @@ static double trainEpoch(int n,double lr){
   memset(WG,0,sizeof(WG));
   double total=0;
   for(int k=0;k<n;k++){ double l; int root=forwardSeq(&DATA[k],&l); total+=l; backward(root); }
+  for(int i=0;i<NPAR;i++) WG[i]/=(double)n; // gradient of returned mean loss (I-05 gradcheck)
   const double b1=0.9,b2=0.999,eps=1e-8; stepT++;
   double bc1=1-pow(b1,stepT),bc2=1-pow(b2,stepT),nrm=0;
   for(int i=0;i<NPAR;i++) nrm+=WG[i]*WG[i]; nrm=sqrt(nrm);

@@ -1,1 +1,1 @@
-TAPE_OVERFLOW
+{"arch":"io-only-ad-C","gradcheck":true,"base_loss":15.651259,"max_rel_err":6.977e-01,"max_abs_err":9.522e-02,"pass":false}

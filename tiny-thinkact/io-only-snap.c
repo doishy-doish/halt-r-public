@@ -257,7 +257,7 @@ int main(int argc,char**argv){
       if(d>maxRel) maxRel=d; if(fabs(num-ga[i])>maxAbs) maxAbs=fabs(num-ga[i]);
       sprintf(det+strlen(det),"%s{\"i\":%d,\"an\":%.4g,\"num\":%.4g}",q?",":"",i,ga[i],num);
     }
-    printf("{\"arch\":\"io-only-snap-C\",\"gradcheck\":true,\"base_loss\":%.6f,\"max_rel_err\":%.3e,\"max_abs_err\":%.3e,\"pass\":%s,\"per_idx\":[%s]}\n",base,maxRel,maxAbs,(isfinite(base)&&maxRel<1e-3)?"true":"false",det);
+    printf("{\"arch\":\"io-only-snap-C\",\"gradcheck\":true,\"base_loss\":%.6f,\"max_rel_err\":%.3e,\"max_abs_err\":%.3e,\"pass\":%s,\"badAdj\":%d,\"badDq\":%d,\"badDe\":%d,\"badDl\":%d,\"badDh\":%d,\"badDpr\":%d,\"per_idx\":[%s]}\n",base,maxRel,maxAbs,(isfinite(base)&&maxRel<1e-3)?"true":"false",nBadAdj,nBadDq,nBadDe,nBadDl,nBadDh,nBadDpr,det);
     return 0;
   }
   if(parityN>0){

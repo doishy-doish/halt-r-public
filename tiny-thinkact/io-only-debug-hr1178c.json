@@ -1,1 +1,1 @@
-{"debug":true,"seed":314159,"init_loss":15.624331,"max_abs_W":0.079887,"seq0_L":6,"seq0_A0":9,"seq0_B0":7,"seq0_D0":2}
+{"NAN_GRAD":true,"step":1,"first_idx":1568,"NE":579,"NC":163,"NR":826,"NS":4}
